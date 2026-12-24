@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { PartType } from '../circuit/types'
-import { partText, ui, useText, type InfoTopic } from '../i18n'
+import { partText, ui, type InfoTopic } from '../texts'
 import type { View } from '../parts/art'
 import { Question } from './Icons'
 import { Mini } from './Mini'
@@ -30,7 +30,6 @@ interface Drag {
 }
 
 export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
-  const text = useText()
   const [drag, setDrag] = useState<Drag | null>(null)
   const active = useRef<number | null>(null)
 
@@ -49,7 +48,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
     if (!drag || e.pointerId !== active.current) return
     active.current = null
     setDrag(null)
-    if (drag.moved) onDrop(drag.type, e.clientX, e.clientY)
+    if (drag.moved || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) onDrop(drag.type, e.clientX, e.clientY)
     else onAdd(drag.type)
   }
   const cancel = () => {
@@ -58,9 +57,9 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
   }
 
   return (
-    <div className="tray" role="group" aria-label={text(ui.tray)}>
+    <div className="tray" role="group" aria-label={ui.tray}>
       {items.map(({ type, left }) => {
-        const name = text(partText[type].name)
+        const name = partText[type].name
         const empty = left !== undefined && left <= 0
         return (
           <div key={type} className={`tile${empty ? ' empty' : ''}${nudge && !empty ? ' nudge' : ''}`}>
@@ -72,9 +71,9 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
             >
               <Mini type={type} view={view} light={type === 'lamp' || type === 'led' ? 'bright' : 'dark'} />
               <span>{name}</span>
-              {left !== undefined && left > 1 && <b className="count">{left}×</b>}
+              {left !== undefined && left > 1 && <b className="count" translate="no">{`${left}×`}</b>}
             </button>
-            <button type="button" className="ask" aria-label={`${name}: ${text(ui.about)}`} title={text(ui.about)} onClick={() => onInfo(type)}>
+            <button type="button" className="ask" aria-label={`${name}: ${ui.about}`} title={ui.about} onClick={() => onInfo(type)}>
               <Question />
             </button>
           </div>

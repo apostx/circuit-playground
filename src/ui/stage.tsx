@@ -3,7 +3,7 @@ import { flipPart, stepValue, toggleBulb, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
 import type { Routes } from '../circuit/router'
 import type { Circuit, Part } from '../circuit/types'
-import { ui, useText } from '../i18n'
+import { ui } from '../texts'
 import { formatValue, type View } from '../parts/art'
 import { Flip, Minus, Plus, Unscrew } from './Icons'
 
@@ -98,22 +98,21 @@ export function Backdrop({ box, view }: { box: Box; view: View }) {
 
 /** Everything one can change on the part itself, the same on every kind of bench. */
 export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circuit; part: Part; onEdit: (c: Circuit) => void; onOperate?: (c: Circuit) => void }) {
-  const text = useText()
   const value = valueOf(part)
   return (
     <>
       {value && (
         <>
-          <Tool label={text(ui.less)} disabled={value.value === value.values[0]} onClick={() => onEdit(stepValue(circuit, part.id, -1))}><Minus /></Tool>
-          <output>{formatValue(part)}</output>
-          <Tool label={text(ui.more)} disabled={value.value === value.values.at(-1)} onClick={() => onEdit(stepValue(circuit, part.id, 1))}><Plus /></Tool>
+          <Tool label={ui.less} disabled={value.value === value.values[0]} onClick={() => onEdit(stepValue(circuit, part.id, -1))}><Minus /></Tool>
+          <output translate="no">{formatValue(part)}</output>
+          <Tool label={ui.more} disabled={value.value === value.values.at(-1)} onClick={() => onEdit(stepValue(circuit, part.id, 1))}><Plus /></Tool>
         </>
       )}
       {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor') && (
-        <Tool label={text(ui.flip)} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
+        <Tool label={ui.flip} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
       )}
       {part.type === 'lamp' && (
-        <Tool label={text(part.out ? ui.screwIn : ui.unscrew)} pressed={!!part.out} onClick={() => onOperate?.(toggleBulb(circuit, part.id))}><Unscrew /></Tool>
+        <Tool label={part.out ? ui.screwIn : ui.unscrew} pressed={!!part.out} onClick={() => onOperate?.(toggleBulb(circuit, part.id))}><Unscrew /></Tool>
       )}
     </>
   )

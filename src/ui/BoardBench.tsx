@@ -7,12 +7,14 @@ import { distanceToPath, type Box } from '../circuit/geometry'
 import { COLS, colOf, hole, holeAt, holeName, holePosition, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Point } from '../circuit/types'
-import { partText, ui, useText } from '../i18n'
+import { partText, ui } from '../texts'
 import { formatValue } from '../parts/art'
 import { PullHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, placementOf } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
 import { Backdrop, fit, PartTools, Tool, useSize } from './stage'
+import { useDoubleTap } from './useDoubleTap'
+import { useGesture } from './useGesture'
 import type { WorkbenchProps } from './Workbench'
 
 /** The board with the battery on its left and room for the wires that arch above it. */
@@ -34,7 +36,6 @@ function lifted(circuit: Circuit, sim: Sim, owner: string): Sim {
 }
 
 export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, ref }: WorkbenchProps) {
-  const text = useText()
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
@@ -43,11 +44,12 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     const roomy = fit(REGION, size, timed)
     return roomy.scale >= 1 ? roomy : fit(REGION, size, timed, 14)
   }, [size, timed])
-  const [gesture, setGesture] = useState<Gesture | null>(null)
+  const [gesture, now, setGesture] = useGesture<Gesture>()
   const [pending, setPending] = useState<Held | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [cursor, setCursor] = useState(hole('a1'))
+  const isSecondTap = useDoubleTap()
 
   const used = useMemo(() => plugged(circuit), [circuit])
   const from = (held: Held) => ('hole' in held ? held.hole : leadHole(circuit, held.lead)!)
@@ -123,7 +125,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   }
 
   function onPointerDown(e: PointerEvent) {
-    if (e.button !== 0 || gesture) return
+    if (e.button !== 0 || now.current) return
     const p = toLocal(e.clientX, e.clientY)
     svg.current!.setPointerCapture(e.pointerId)
     const body = bodyAt(p)
@@ -138,7 +140,8 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     const free = nearestHole(p, 15)
     if (free !== null) return hold({ hole: free }, p, wire)
     setPending(null)
-    setSelected(wire)
+    if (wire && isSecondTap(wire)) remove(wire)
+    else setSelected(wire)
   }
 
   function hold(held: Held, p: Point, wire: string | null) {
@@ -148,6 +151,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   }
 
   function onPointerMove(e: PointerEvent) {
+    const gesture = now.current
     const p = toLocal(e.clientX, e.clientY)
     if (!gesture) {
       if (e.pointerType === 'mouse') setHover(bodyAt(p) ? null : nearestHole(p, 14))
@@ -164,11 +168,12 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   }
 
   function onPointerUp() {
+    const gesture = now.current
     if (!gesture) return
     setGesture(null)
     if (gesture.kind === 'part') {
       if (gesture.moved) {
-        edit(shown)
+        edit(moveOnBoard(circuit, gesture.id, gesture.at.x - gesture.start.x, gesture.at.y - gesture.start.y))
         setSelected(gesture.id)
       } else tapPart(gesture.id)
       return
@@ -176,8 +181,13 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     if (gesture.moved) {
       if (gesture.target !== null) edit(put(gesture.held, gesture.target))
       else setPending(null)
-    } else if (gesture.wire && !pending) setSelected(gesture.wire)
-    else tapHole(from(gesture.held))
+      return
+    }
+    const { held, wire } = gesture
+    const owner = 'lead' in held ? ownerOf(held.lead) : pending ? null : wire
+    if (owner && isSecondTap(owner) && !isSwitch(owner)) remove(owner)
+    else if (wire && !pending) setSelected(wire)
+    else tapHole(from(held))
   }
 
   function tapHole(h: number) {
@@ -192,10 +202,14 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     setSelected(lead ? ownerOf(lead) : null)
   }
 
+  const isSwitch = (id: string) => circuit.parts.find((p) => p.id === id)?.type === 'switch'
+
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
-    if (circuit.parts.find((p) => p.id === id)?.type === 'switch') onOperate?.(toggleSwitch(circuit, id))
+    // A switch is meant to be flipped back and forth quickly, so two taps never remove it.
+    if (isSwitch(id)) onOperate?.(toggleSwitch(circuit, id))
+    else if (isSecondTap(id)) remove(id)
   }
 
   function remove(id: string) {
@@ -230,9 +244,9 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   const contents = (h: number) => {
     const lead = used.get(h)
     if (!lead) return ''
-    if ('wire' in lead) return text(partText.wire.name)
+    if ('wire' in lead) return partText.wire.name
     const part = circuit.parts.find((p) => p.id === lead.part)!
-    return `${text(partText[part.type].name)} ${lead.pin === 0 ? '+' : '−'}`
+    return `${partText[part.type].name} ${lead.pin === 0 ? '+' : '−'}`
   }
 
   const held = holding?.held ?? pending
@@ -245,7 +259,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   return (
     <div className="bench picture on-board" ref={box} tabIndex={-1} onKeyDown={onKeyDown}>
       <svg
-        ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={text(partText.board.name)}
+        ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={partText.board.name}
         className={gesture?.moved ? 'dragging' : ''}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)} onPointerLeave={() => setHover(null)}
       >
@@ -267,7 +281,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
-                aria-label={`${text(partText[p.type].name)} ${badges?.[p.id] ?? ''} ${state} ${p.holes!.map(holeName).join(' ')}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${p.holes!.map(holeName).join(' ')}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return
@@ -278,7 +292,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
             )
           })}
           <circle
-            className="cursor" {...at(holePosition(cursor))} r="9" tabIndex={0} role="button" aria-label={`${holeName(cursor)} ${text(ui.hole)} ${contents(cursor)}`}
+            className="cursor" {...at(holePosition(cursor))} r="9" tabIndex={0} role="button" aria-label={`${holeName(cursor)} ${ui.hole} ${contents(cursor)}`}
             onFocus={(e) => e.currentTarget.matches(':focus-visible') && setHover(cursor)} onBlur={() => setHover(null)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return
@@ -293,15 +307,15 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       {!gesture && selectedPart && (
         <div className="toolbar" role="toolbar">
           <PartTools circuit={circuit} part={selectedPart} onEdit={edit} onOperate={onOperate} />
-          {selectedPart.type !== 'battery' && <Tool label={text(ui.rotate)} onClick={() => edit(turnOnBoard(circuit, selectedPart.id))}><Rotate /></Tool>}
-          <Tool label={text(ui.remove)} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
-          <Tool label={text(ui.about)} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
+          {selectedPart.type !== 'battery' && <Tool label={ui.rotate} onClick={() => edit(turnOnBoard(circuit, selectedPart.id))}><Rotate /></Tool>}
+          <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
+          <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
         </div>
       )}
       {!gesture && selectedWire && (
         <div className="toolbar" role="toolbar">
-          <Tool label={text(ui.pull)} onClick={() => remove(selectedWire.id)}><Trash /></Tool>
-          <Tool label={text(ui.about)} onClick={() => onInfo('wire')}><Question /></Tool>
+          <Tool label={ui.pull} onClick={() => remove(selectedWire.id)}><Trash /></Tool>
+          <Tool label={ui.about} onClick={() => onInfo('wire')}><Question /></Tool>
         </div>
       )}
     </div>

@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
-import { lightText, partText, ui, useText } from '../i18n'
+import { lightText, partText, ui } from '../texts'
 import type { Roles, Row, Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
 import { Mini, MiniStrip } from './Mini'
 
 export function Mark({ verdict }: { verdict: Verdict | null }) {
-  const text = useText()
-  const label = verdict === 'pass' ? text(ui.passed) : verdict === 'fail' ? text(ui.failed) : ''
+  const label = verdict === 'pass' ? ui.passed : verdict === 'fail' ? ui.failed : ''
   return (
     <span className={`mark ${verdict ?? 'todo'}`} role="img" aria-label={label}>
       {verdict === 'pass' ? <Check /> : verdict === 'fail' ? <Cross /> : verdict === 'unknown' ? <Question /> : null}
@@ -28,7 +27,6 @@ interface Props {
 
 /** The goal as pictures: this switch position gives this light. */
 export function GoalRows({ rows, roles, view, numbers, marks, active, safe }: Props) {
-  const text = useText()
   return (
     <ul className="goal-rows">
       {rows.map((row, i) => {
@@ -43,8 +41,8 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe }: Pr
         const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, n: numbers[roles.leds[l]] ?? l + 1, many: row.leds!.length > 1 }))
         const outputs = [...lights, ...leds].filter((o) => o.light !== null).sort((a, b) => a.n - b.n)
         const spoken = [
-          ...(row.switches ?? []).map((closed, s) => `${text(partText.switch.name)} ${s + 1}: ${closed ? '●' : '○'}`),
-          ...outputs.map((o) => `${text(partText[o.type].name)} ${o.many ? o.n : ''}: ${text(lightText[o.light!])}`),
+          ...(row.switches ?? []).map((closed, s) => `${partText.switch.name} ${s + 1}: ${closed ? '●' : '○'}`),
+          ...outputs.map((o) => `${partText[o.type].name} ${o.many ? o.n : ''}: ${lightText[o.light!]}`),
         ].join(', ')
         return (
           <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
@@ -57,16 +55,16 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe }: Pr
                   <MiniStrip light={o.light!} />
                 </span>
               ))}
-              {row.glow && <b className="seconds">{row.glow} s</b>}
+              {row.glow && <b className="seconds" translate="no">{`${row.glow} s`}</b>}
             </span>
             <Mark verdict={marks[i] ?? null} />
           </li>
         )
       })}
       {safe && (
-        <li className="safe" aria-label={text(ui.noSmoke)}>
+        <li className="safe" aria-label={ui.noSmoke}>
           <span className="outputs"><Mini tight type="battery" view={view} over={safe.verdict === 'fail'} /></span>
-          <span className="safe-text">{text(ui.noSmoke)}</span>
+          <span className="safe-text">{ui.noSmoke}</span>
           <Mark verdict={safe.verdict} />
         </li>
       )}

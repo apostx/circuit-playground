@@ -13,7 +13,6 @@ export const Undo = icon(<path d="M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3" /
 export const Redo = icon(<path d="M15 5l5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3" />)
 export const Restart = icon(<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3v5h5" />)
 export const Rotate = icon(<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5" />)
-export const Tap = icon(<path d="M12 3v12M6.5 9.5L12 15l5.5-5.5M5 20.5h14" />)
 export const Flip = icon(<path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" />)
 export const Trash = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />)
 export const Scissors = icon(<><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M8.5 7.8L20 17M8.5 16.2L20 7" /></>)

@@ -74,9 +74,6 @@ export function matches(expected: Light, light: number): boolean {
   }
 }
 
-export const lightName = (light: number): 'dark' | 'dim' | 'bright' =>
-  light < DARK_BELOW ? 'dark' : light < DIM_BELOW ? 'dim' : 'bright'
-
 const lightsOf = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])]
 
 /** Seconds a goal row is watched when the circuit changes with time. */

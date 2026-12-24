@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { BOARD_PARTS, MAX_BATTERIES } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
 import { EMPTY, EMPTY_BOARD, PART_TYPES, type Circuit, type Part, type PartType } from '../circuit/types'
-import { partText, ui, useText } from '../i18n'
+import { partText, ui } from '../texts'
 import { board as onBoard, wires } from '../levels/levels'
 import { loadCircuit, saveCircuit } from '../storage'
 import type { BenchHandle } from './Bench'
@@ -31,8 +31,7 @@ const FIRST: Circuit = {
 const FIRST_ON_BOARD = onBoard(FIRST.parts, ['+1 -1', 'c4 c7', 'd7 d10'], '+4 a4', '-10 a10')
 
 /** The free bench, a table or a breadboard. A circuit brought in from a level is an ordinary edit, so undo brings the old one back. */
-export function PlayScreen({ view, onView, xray, onXray, onLang, onInfo, board, incoming }: ScreenProps & { board: boolean; incoming: Circuit | null }) {
-  const text = useText()
+export function PlayScreen({ view, onView, xray, onXray, onInfo, board, incoming }: ScreenProps & { board: boolean; incoming: Circuit | null }) {
   const place = board ? 'play-board' : 'play'
   const [history, dispatch] = useReducer(historyReducer, null, () => {
     const saved = startHistory(loadCircuit(place) ?? (board ? FIRST_ON_BOARD : FIRST))
@@ -52,10 +51,10 @@ export function PlayScreen({ view, onView, xray, onXray, onLang, onInfo, board, 
 
   return (
     <main className={`screen play ${view}`}>
-      <TopBar title={text(ui.play)} view={view} onView={onView} onLang={onLang} play {...(board && { xray, onXray })}>
+      <TopBar title={ui.play} view={view} onView={onView} play {...(board && { xray, onXray })}>
         <nav className="view-toggle">
-          <a href="#play" aria-current={!board} aria-label={text(ui.bench)} title={text(ui.bench)}><Table /></a>
-          <a href="#play-board" aria-current={board} aria-label={text(partText.board.name)} title={text(partText.board.name)}><Holes /></a>
+          <a href="#play" aria-current={!board} aria-label={ui.bench} title={ui.bench}><Table /></a>
+          <a href="#play-board" aria-current={board} aria-label={partText.board.name} title={partText.board.name}><Holes /></a>
         </nav>
       </TopBar>
       <section className="stage">

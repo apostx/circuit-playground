@@ -1,7 +1,7 @@
 import { IDLE } from '../circuit/simulate'
 import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
 import type { Light } from '../levels/evaluate'
-import type { InfoTopic } from '../i18n'
+import type { InfoTopic } from '../texts'
 import { PartArt, type View } from '../parts/art'
 
 const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1, fading: 1, flash: 1, blink: 1 }
@@ -36,7 +36,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
   const amount = LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
   return (
-    <svg className={`mini ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}`} viewBox={tight || type === 'relay' ? CROP[type] : '-66 -58 132 112'} aria-hidden="true">
+    <svg className={`mini notranslate ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}`} viewBox={tight || type === 'relay' ? CROP[type] : '-66 -58 132 112'} aria-hidden="true">
       {Array.from({ length: rays }, (_, i) => {
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
@@ -67,7 +67,7 @@ export function MiniStrip({ light }: { light: Light }) {
 /** The wire as a tray-sized picture. */
 export function MiniWire({ view }: { view: View }) {
   return (
-    <svg className={`mini ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
+    <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
       {view === 'picture' ? (
         <>
           <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#16263f" strokeWidth="15" strokeLinecap="round" />
@@ -95,7 +95,7 @@ export function MiniBoard({ view }: { view: View }) {
   const columns = [-36, -18, 0, 18, 36]
   const rows = [-29, -17, -5, 15, 27, 39]
   return (
-    <svg className={`mini ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
+    <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
       {view === 'picture' ? (
         <>
           <rect x="-54" y="-44" width="108" height="94" rx="10" fill="#f7f5ec" stroke="#16263f" strokeWidth="2.5" />

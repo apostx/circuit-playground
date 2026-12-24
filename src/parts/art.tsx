@@ -3,7 +3,6 @@ import { isVertical } from '../circuit/geometry'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { DEFAULT_OHMS, DEFAULT_UF, type Part } from '../circuit/types'
-import { useText } from '../i18n'
 
 export type View = 'picture' | 'schematic'
 
@@ -284,7 +283,6 @@ function RelayPicture({ sim, flow }: Inner) {
 const line = { stroke: INK, strokeWidth: 3, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 function BatterySymbol({ sim, upright, part }: Inner) {
-  const text = useText()
   return (
     <>
       <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
@@ -292,7 +290,7 @@ function BatterySymbol({ sim, upright, part }: Inner) {
         <path d="M7-12V12" strokeWidth="7" strokeLinecap="butt" />
         <path d="M-24-18V-6M-30-12H-18" strokeWidth="2.5" />
       </g>
-      <text className="value" transform={`${upright} translate(${isVertical(part) ? '46 5' : '0 44'})`}>{text({ hu: '4,5 V', en: '4.5 V' })}</text>
+      <text className="value" transform={`${upright} translate(${isVertical(part) ? '46 5' : '0 44'})`}>4.5 V</text>
       {sim.over && <Smoke upright={upright} />}
     </>
   )

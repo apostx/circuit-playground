@@ -12,14 +12,15 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ## What works today
 
-- **32 levels in 8 chapters**: the loop, switches, two lamps, resistors and LEDs, capacitors, relays and blinkers, the breadboard, and building on it from a schematic. Goals are shown as pictures: this switch position gives this light. Three of the levels ask for a prediction first.
+- **32 levels in 8 chapters**: first circuits, switches, two lamps, resistors and LEDs, capacitors, relays, the breadboard, and building on it from a schematic. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
 - **A free bench** with batteries, lamps, switches, resistors, LEDs, capacitors and relays. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
-- **A card for every part**: a live circuit with one thing to try, the picture next to its symbol, one short sentence, and a deeper line on request. A new part introduces itself the first time it appears.
+- **A card for every part**: what it is and how it works in a few plain sentences, a live circuit with one thing to try, the picture next to its symbol, and more details on request. A new part introduces itself the first time it appears.
 - **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole, and the board draws its own schematic while it is being built. Free play has a breadboard too.
 - **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, two legs in one strip are pointed out, and a failed test stops in the state that went wrong.
-- Hungarian and English, mouse, touch and keyboard. Progress is kept in the browser.
+- **Quick to change.** A double click cuts a wire or removes a part, and undo brings it back. Mouse, touch and keyboard all work. Progress is kept in the browser.
+- **Any language the browser can translate.** The page is written in plain English, and every text is built so that the translator of the browser can replace it while the circuit keeps running.
 
 PCB layout is not built yet. Relays do not fit the breadboard. The [original lamp demo](docs/lamp.html) is still in the repository.
 
@@ -47,6 +48,7 @@ Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/parts/art.tsx` | Both drawings of every part. |
+| `src/texts.ts` | All other words of the page. `translate.test.tsx` checks that a browser can translate them safely. |
 
 To add a level, add an entry to `levels.ts` and a working design to `solutions` in `levels.test.ts`. The tests check that it starts unsolved and can be solved with the parts provided.
 

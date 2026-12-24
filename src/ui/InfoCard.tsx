@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { schematicOf, schematicSim } from '../circuit/board'
 import { flipPart, removeWire, stepValue, toggleBulb, toggleSwitch, valueOf } from '../circuit/edit'
 import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
-import { partText, ui, useText, type InfoTopic } from '../i18n'
+import { partText, ui, type InfoTopic } from '../texts'
 import { board, wires } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
 import { BoardLayers } from './BoardView'
-import { CircuitLayers, useRoutes } from './CircuitView'
+import { CircuitLayers, pathData, useRoutes } from './CircuitView'
 import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
-import { MiniTopic, Mini } from './Mini'
+import { Mini, MiniTopic } from './Mini'
 import { useSim } from './useSim'
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, more: Partial<Part> = {}): Part => ({ id, type, x, y, rot, ...more })
@@ -55,7 +55,6 @@ const TWO_BATTERIES: Circuit = {
 }
 
 export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: View; onClose: () => void }) {
-  const text = useText()
   const dialog = useRef<HTMLDialogElement>(null)
   const [circuit, setCircuit] = useState(DEMO[topic])
   const [look, setLook] = useState(view)
@@ -78,7 +77,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   }
 
   const flick = (
-    <button type="button" className="chunky" aria-label={text(partText.switch.name)} aria-pressed={!!switched?.closed} onClick={() => operate('s1')}>
+    <button type="button" className="chunky" aria-label={partText.switch.name} aria-pressed={!!switched?.closed} onClick={() => operate('s1')}>
       <Mini type="switch" view={look} closed={!switched?.closed} />
     </button>
   )
@@ -87,9 +86,9 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     const v = p && valueOf(p)
     return v && (
       <>
-        <button type="button" className="chunky" aria-label={text(ui.less)} disabled={v.value === v.values[0]} onClick={() => setCircuit(stepValue(circuit, id, -1))}><Minus /></button>
-        <output>{formatValue(p)}</output>
-        <button type="button" className="chunky" aria-label={text(ui.more)} disabled={v.value === v.values.at(-1)} onClick={() => setCircuit(stepValue(circuit, id, 1))}><Plus /></button>
+        <button type="button" className="chunky" aria-label={ui.less} disabled={v.value === v.values[0]} onClick={() => setCircuit(stepValue(circuit, id, -1))}><Minus /></button>
+        <output translate="no">{formatValue(p)}</output>
+        <button type="button" className="chunky" aria-label={ui.more} disabled={v.value === v.values.at(-1)} onClick={() => setCircuit(stepValue(circuit, id, 1))}><Plus /></button>
       </>
     )
   }
@@ -98,27 +97,27 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     battery: (
       <>
         {[DEMO.battery, TWO_BATTERIES].map((c, i) => (
-          <button key={i} type="button" className="chunky" aria-pressed={circuit === c} aria-label={`${i + 1} × ${text(copy.name)}`} onClick={() => setCircuit(c)}>
+          <button key={i} type="button" className="chunky" aria-pressed={circuit === c} aria-label={`${i + 1} × ${copy.name}`} onClick={() => setCircuit(c)}>
             {Array.from({ length: i + 1 }, (_, k) => <Mini key={k} type="battery" view={look} />)}
           </button>
         ))}
       </>
     ),
     lamp: (
-      <button type="button" className="chunky" aria-label={text(circuit.parts[1].out ? ui.screwIn : ui.unscrew)} aria-pressed={!!circuit.parts[1].out} onClick={() => operate('l1')}><Unscrew /></button>
+      <button type="button" className="chunky" aria-label={circuit.parts[1].out ? ui.screwIn : ui.unscrew} aria-pressed={!!circuit.parts[1].out} onClick={() => operate('l1')}><Unscrew /></button>
     ),
     wire: (
-      <button type="button" className="chunky" aria-label={text(ui.cut)} aria-pressed={cut} onClick={() => setCircuit(cut ? DEMO.wire : removeWire(circuit, 'w2'))}><Scissors /></button>
+      <button type="button" className="chunky" aria-label={ui.cut} aria-pressed={cut} onClick={() => setCircuit(cut ? DEMO.wire : removeWire(circuit, 'w2'))}><Scissors /></button>
     ),
     switch: flick,
     resistor: stepper('r1'),
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
     board: (
-      <button type="button" className="chunky" aria-label={text(ui.xray)} aria-pressed={xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
+      <button type="button" className="chunky" aria-label={ui.xray} aria-pressed={xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
     ),
     led: (
-      <button type="button" className="chunky" aria-label={text(ui.flip)} onClick={() => setCircuit(flipPart(circuit, 'd1'))}><Flip /></button>
+      <button type="button" className="chunky" aria-label={ui.flip} onClick={() => setCircuit(flipPart(circuit, 'd1'))}><Flip /></button>
     ),
   }
 
@@ -126,21 +125,27 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     <dialog ref={dialog} className="info" aria-labelledby="info-title" onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="info-body">
         <header>
-          <h2 id="info-title">{text(copy.name)}</h2>
-          <button type="button" className="round" aria-label={text(ui.close)} onClick={onClose}><Close /></button>
+          <h2 id="info-title">{copy.name}</h2>
+          <button type="button" className="round" aria-label={ui.close} onClick={onClose}><Close /></button>
         </header>
+
+        <p className="what">{copy.what}</p>
 
         <div className={`demo ${look}`}>
           {circuit.board && look === 'picture' ? (
-            <svg viewBox="-240 -172 480 336" role="img" aria-label={text(copy.line)}><BoardLayers circuit={circuit} sim={sim} xray={xray} /></svg>
+            <svg viewBox="-240 -172 480 336" role="img" aria-label={copy.name}><BoardLayers circuit={circuit} sim={sim} xray={xray} /></svg>
           ) : (
-            <svg viewBox="-220 -178 440 320" role="img" aria-label={text(copy.line)}>
+            <svg viewBox="-240 -178 480 336" role="img" aria-label={copy.name}>
               <CircuitLayers circuit={drawn} sim={circuit.board ? schematicSim(drawn, sim) : sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
+              {topic === 'wire' && !cut && <path d={pathData(routes.paths.w2, 0)} fill="none" stroke="transparent" strokeWidth="40" style={{ cursor: 'pointer' }} onClick={() => setCircuit(removeWire(circuit, 'w2'))} />}
               {circuit.parts.map((p) => (
                 <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: p.id === operable ? 'pointer' : undefined }} />
               ))}
             </svg>
           )}
+        </div>
+        <div className="try">
+          <p>{copy.tryIt}</p>
           <div className="controls">{controls[topic]}</div>
         </div>
 
@@ -148,15 +153,14 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
           {(['picture', 'schematic'] as const).map((v) => (
             <button key={v} type="button" className={v} aria-pressed={look === v} onClick={() => setLook(v)}>
               <MiniTopic topic={topic} view={v} />
-              <span>{text(ui[v])}</span>
+              <span>{ui[v]}</span>
             </button>
           ))}
         </div>
 
-        <p className="line">{text(copy.line)}</p>
         <details>
-          <summary>{text(ui.deeper)}</summary>
-          <p>{text(copy.more)}</p>
+          <summary>{ui.deeper}</summary>
+          <p>{copy.more}</p>
         </details>
       </div>
     </dialog>

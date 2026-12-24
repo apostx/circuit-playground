@@ -1,0 +1,85 @@
+import type { ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { Engine } from './circuit/engine'
+import { levels } from './levels/levels'
+import { evaluate, naturalRoles } from './levels/evaluate'
+import { partText, reasonText, statusText, ui, type InfoTopic } from './texts'
+import { HistoryButtons, StatusChip } from './ui/Extras'
+import { GoalRows } from './ui/GoalCard'
+import { Home } from './ui/Home'
+import { InfoCard } from './ui/InfoCard'
+import { LevelScreen } from './ui/LevelScreen'
+import { PlayScreen } from './ui/PlayScreen'
+import { TimeBar } from './ui/TimeBar'
+import { WinCard } from './ui/WinCard'
+
+const nothing = () => {}
+const looks = { view: 'picture' as const, onView: nothing, xray: true, onXray: nothing, onInfo: nothing }
+
+/**
+ * A browser's translator wraps every piece of text in elements of its own. React can still update or remove
+ * a text after that, but only when the text is the single child of its element. This finds all other texts.
+ */
+function mixedTexts(node: ReactNode): string[] {
+  const html = renderToString(node)
+  const pieces = html.match(/<[^>]*>|[^<]+/g) ?? []
+  const wrong: string[] = []
+  let quiet = 0
+  pieces.forEach((piece, i) => {
+    // Drawings and numbers are marked, so a translator leaves them alone.
+    if (piece.startsWith('<')) {
+      if (quiet > 0) quiet += piece.startsWith('</') ? -1 : /\/>$|^<!/.test(piece) ? 0 : 1
+      else if (/translate="no"|notranslate/.test(piece) && !piece.endsWith('/>')) quiet = 1
+      return
+    }
+    if (quiet > 0 || !/\p{L}/u.test(piece)) return
+    const alone = /^<[^/!]/.test(pieces[i - 1]) && pieces[i + 1].startsWith('</')
+    if (!alone) wrong.push(piece)
+  })
+  return wrong
+}
+
+describe('browser translation', () => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: nothing })
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+
+  it('notices text that shares its element', () => {
+    expect(mixedTexts(<p>one {'two'}</p>)).not.toEqual([])
+    expect(mixedTexts(<p><b>one</b> two</p>)).toEqual([' two'])
+    expect(mixedTexts(<p><b>one</b><span>two</span></p>)).toEqual([])
+    expect(mixedTexts(<p><b translate="no">one <i>two</i></b><span>three</span></p>)).toEqual([])
+  })
+
+  it('finds every text alone in its element', () => {
+    const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
+    const screens: ReactNode[] = [
+      <Home done={['first-light']} onInfo={nothing} />,
+      <PlayScreen {...looks} board={false} incoming={null} />,
+      <PlayScreen {...looks} board incoming={null} />,
+      <WinCard heading={ui.allDone} learned="It works." next="switch" onPlay={nothing} onClose={nothing} />,
+      <HistoryButtons canUndo canRedo onUndo={nothing} onRedo={nothing} onReset={nothing} />,
+      <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,
+      ...(Object.keys(statusText) as (keyof typeof statusText)[]).map((status) => <StatusChip status={status} rate={2} />),
+      ...(Object.keys(partText) as InfoTopic[]).map((topic) => <InfoCard topic={topic} view="picture" onClose={nothing} />),
+      ...levels.map((level) => <LevelScreen {...looks} level={level} next={null} allDone onDone={nothing} onPlay={nothing} />),
+      ...levels.map((l) => (
+        <GoalRows
+          rows={l.rows} roles={naturalRoles(l.start)} view="schematic" numbers={{}} active={0} safe={{ verdict: 'fail' }}
+          marks={evaluate(l.start, l.rows).rows.map((r) => r.verdict)}
+        />
+      )),
+    ]
+    for (const screen of screens) expect(mixedTexts(screen)).toEqual([])
+  })
+
+  it('has short whole sentences to translate', () => {
+    const sentences = [
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...levels.flatMap((l) => [l.task, l.learned]),
+    ].flatMap((text) => text.split(/(?<=[.!?]) /))
+    for (const sentence of sentences) {
+      expect(sentence).toMatch(/^[A-Z].*[.!?]$/)
+      expect(sentence.split(' ').length, sentence).toBeLessThanOrEqual(24)
+    }
+  })
+})

@@ -1,8 +1,7 @@
 import type { Circuit, Part, PartType, Pin, Rotation, Wire } from '../circuit/types'
-import { removeWire, toggleBulb, toggleSwitch } from '../circuit/edit'
 import { end, hole } from '../circuit/holes'
-import type { InfoTopic, Text } from '../i18n'
-import { judge, watch, type Light, type Row } from './evaluate'
+import type { InfoTopic } from '../texts'
+import type { Row } from './evaluate'
 
 export type Hint =
   | { kind: 'connect'; from: [string, Pin]; to: [string, Pin] }
@@ -11,59 +10,28 @@ export type Hint =
   /** On a breadboard: from one hole to another, for a leg or a new wire. */
   | { kind: 'plug'; from: string; to: string }
 
-interface LevelBase {
+export interface Level {
   id: string
-  title: Text
-  /** At most one short sentence. The goal itself is shown in pictures. */
-  task: Text
-  /** What the learner just saw, shown after success. */
-  learned: Text
+  title: string
+  /** The problem to solve, in one short sentence. The goal itself is shown in pictures. */
+  task: string
+  /** Why the solution works, shown after success. */
+  learned: string
   start: Circuit
-  /** Part explained before the first try, because it appears here for the first time. */
-  introduces?: InfoTopic
-  hint?: Hint
-}
-
-export interface BuildLevel extends LevelBase {
-  kind: 'build'
   /** Everything the learner may use, including the parts already on the bench. */
   stock: Partial<Record<PartType, number>>
   rows: Row[]
   /** Schematic to build from. */
   plan?: Circuit
+  /** Part explained before the first try, because it appears here for the first time. */
+  introduces?: InfoTopic
+  hint?: Hint
 }
-
-/** Guess first, then watch it happen. The right answer comes from the simulator. */
-export interface PredictLevel extends LevelBase {
-  kind: 'predict'
-  event: { kind: 'cut'; wire: string } | { kind: 'unscrew'; lamp: string } | { kind: 'close'; switch: string }
-  /** Lamp the question is about. */
-  watch: string
-  /** Possible answers. Bright, dim or dark when left out. */
-  guesses?: Light[]
-}
-
-export const GUESSES: Light[] = ['bright', 'dim', 'dark']
-
-/** The circuit after the event of a prediction level. */
-export const afterEvent = ({ start, event }: PredictLevel): Circuit =>
-  event.kind === 'cut' ? removeWire(start, event.wire)
-    : event.kind === 'unscrew' ? toggleBulb(start, event.lamp) : toggleSwitch(start, event.switch)
-
-/** What the watched lamp does once the event has happened. */
-export function outcome(level: PredictLevel): Light | undefined {
-  const [, after] = watch([{ circuit: level.start, seconds: 1 }, { circuit: afterEvent(level), seconds: 2 }])
-  return (level.guesses ?? GUESSES).find((guess) => judge(after, level.watch, guess) === null)
-}
-
-export type Level = BuildLevel | PredictLevel
 
 export interface Chapter {
-  title: Text
+  title: string
   levels: Level[]
 }
-
-const t = (hu: string, en: string): Text => ({ hu, en })
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, extra: Partial<Part> = {}): Part => ({
   id, type, x, y, rot, ...extra,
@@ -105,61 +73,56 @@ const onOff: Row[] = [
 
 export const chapters: Chapter[] = [
   {
-    title: t('A kör', 'The loop'),
+    title: 'First circuits',
     levels: [
       {
-        kind: 'build',
         id: 'first-light',
-        title: t('Gyújts fényt!', 'Light it up!'),
-        task: t('Zárd be a kört.', 'Close the loop.'),
-        learned: t('Zárt körben folyik az áram.', 'Current flows in a closed loop.'),
+        title: 'Light the lamp',
+        task: 'Connect the second wire.',
+        learned: 'Current only flows when the circuit is closed all the way around.',
         start: { parts: [battery, lampRight], wires: wires('b1.0 l1.0') },
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
         hint: { kind: 'connect', from: ['b1', 1], to: ['l1', 1] },
       },
       {
-        kind: 'build',
         id: 'full-loop',
-        title: t('Oda és vissza', 'There and back'),
-        task: t('Most te kösd be az egészet.', 'Now wire it all yourself.'),
-        learned: t('Az áramnak oda és vissza is kell út.', 'Current needs a way out and a way back.'),
+        title: 'Two wires',
+        task: 'Connect the lamp to both ends of the battery.',
+        learned: 'Current leaves the battery at + and comes back at −.',
         start: { parts: [battery, part('l1', 'lamp', 100, -140)], wires: [] },
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
       },
       {
-        kind: 'predict',
-        id: 'what-if-cut',
-        title: t('Mi lesz, ha…?', 'What if…?'),
-        task: t('Elvágjuk ezt a vezetéket.', 'We cut this wire.'),
-        learned: t('Bárhol szakad meg a kör, a lámpa elalszik.', 'Break the loop anywhere and the lamp goes out.'),
-        start: { parts: [battery, lampRight], wires: wires('b1.0 l1.0', 'l1.1 b1.1') },
-        event: { kind: 'cut', wire: 'w2' },
-        watch: 'l1',
+        id: 'wrong-end',
+        title: 'Wrong connection',
+        task: 'Repair the circuit so the lamp lights up.',
+        learned: 'Both wires were connected to +. The current also needs a way back to −.',
+        start: { parts: [battery, lampRight], wires: wires('b1.0 l1.0', 'l1.1 b1.0') },
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+        hint: { kind: 'wire', id: 'w2' },
       },
       {
-        kind: 'build',
         id: 'short-circuit',
-        title: t('Forró elem', 'Hot battery'),
-        task: t('Melyik vezeték a hibás?', 'Which wire is wrong?'),
-        learned: t('Rövidzár: az áram kikerülte a lámpát.', 'Short circuit: the current skipped the lamp.'),
+        title: 'Hot battery',
+        task: 'Remove the wire that overheats the battery.',
+        learned: 'That was a short circuit: the current flowed through the extra wire, not through the lamp.',
         start: { parts: [battery, lampRight], wires: wires('b1.0 l1.0', 'l1.1 b1.1', 'l1.0 l1.1') },
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
-        hint: { kind: 'wire', id: 'w3' },
       },
     ],
   },
   {
-    title: t('Kapcsoló', 'Switches'),
+    title: 'Switches',
     levels: [
       {
-        kind: 'build',
         id: 'switch',
-        title: t('Ki-be', 'On and off'),
-        task: t('Kapcsolóval irányítsd a lámpát.', 'Control the lamp with a switch.'),
-        learned: t('A kapcsoló nyitja és zárja a kört.', 'A switch opens and closes the loop.'),
+        title: 'On and off',
+        task: 'Add a switch that turns the lamp on and off.',
+        learned: 'An open switch is a gap in the circuit, so the current stops.',
         start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, switch: 1 },
         rows: onOff,
@@ -167,11 +130,10 @@ export const chapters: Chapter[] = [
         hint: { kind: 'tray' },
       },
       {
-        kind: 'build',
         id: 'bypass',
-        title: t('Makacs lámpa', 'Stubborn lamp'),
-        task: t('Nem alszik el. Miért?', 'It won’t turn off. Why?'),
-        learned: t('Az áram a kapcsoló mellett is átjutott.', 'The current had a way around the switch.'),
+        title: 'Always on',
+        task: 'Make the switch turn this lamp off.',
+        learned: 'The current bypassed the open switch through the extra wire.',
         start: {
           parts: [battery, part('s1', 'switch', 0, -140, 0, { closed: false }), lampRight],
           wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1', 's1.0 s1.1'),
@@ -180,11 +142,10 @@ export const chapters: Chapter[] = [
         rows: onOff,
       },
       {
-        kind: 'build',
         id: 'both',
-        title: t('Csak együtt', 'Only together'),
-        task: t('Csak két zárt kapcsolóval égjen.', 'Lit only when both are closed.'),
-        learned: t('Egymás után kötve mindkettő kell.', 'One after the other: both are needed.'),
+        title: 'Two switches',
+        task: 'Light the lamp only if both switches are closed.',
+        learned: 'The switches are in one path, so each of them can stop the current.',
         start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, switch: 2 },
         rows: [
@@ -195,11 +156,10 @@ export const chapters: Chapter[] = [
         ],
       },
       {
-        kind: 'build',
         id: 'either',
-        title: t('Bármelyik', 'Either one'),
-        task: t('Bármelyik kapcsoló gyújtsa meg.', 'Any switch should light it.'),
-        learned: t('Egymás mellé kötve egy is elég.', 'Side by side: one is enough.'),
+        title: 'Either switch',
+        task: 'Each switch must light the lamp on its own.',
+        learned: 'The switches are in two separate paths, so one closed switch is enough.',
         start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, switch: 2 },
         rows: [
@@ -212,27 +172,26 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    title: t('Két lámpa', 'Two lamps'),
+    title: 'Two lamps',
     levels: [
       {
-        kind: 'predict',
-        id: 'what-if-unscrew',
-        title: t('Mi lesz, ha…?', 'What if…?'),
-        task: t('Kicsavarjuk az 1-es izzót.', 'We unscrew bulb 1.'),
-        learned: t('Sorban kötve egy úton osztoznak.', 'In series they share a single path.'),
-        start: {
-          parts: [battery, part('l1', 'lamp', 20, -140), part('l2', 'lamp', 200, 0, 90)],
-          wires: wires('b1.0 l1.0', 'l1.1 l2.0', 'l2.1 b1.1'),
-        },
-        event: { kind: 'unscrew', lamp: 'l1' },
-        watch: 'l2',
+        id: 'series',
+        title: 'Only together',
+        task: 'If one bulb goes out, the other must go out.',
+        learned: 'Both lamps are connected in one path. A gap at one lamp stops the current for both.',
+        start: { parts: [battery, part('l1', 'lamp', 20, -140), part('l2', 'lamp', 200, 0, 90)], wires: [] },
+        stock: { battery: 1, lamp: 2 },
+        rows: [
+          { lamps: ['dim', 'dim'] },
+          { out: [0], lamps: [null, 'dark'] },
+          { out: [1], lamps: ['dark', null] },
+        ],
       },
       {
-        kind: 'build',
         id: 'parallel',
-        title: t('Teljes fény', 'Full brightness'),
-        task: t('Égjenek fényesen, egymás nélkül is.', 'Both bright, even without each other.'),
-        learned: t('Párhuzamosan mindkettőnek saját útja van.', 'In parallel each has its own path.'),
+        title: 'Two bright lamps',
+        task: 'Each lamp must stay bright without the other.',
+        learned: 'Each lamp now has its own path from + to −.',
         start: { parts: [battery, part('l1', 'lamp', 20, 0, 90), part('l2', 'lamp', 200, 0, 90)], wires: [] },
         stock: { battery: 1, lamp: 2 },
         rows: [
@@ -242,11 +201,10 @@ export const chapters: Chapter[] = [
         ],
       },
       {
-        kind: 'build',
         id: 'own-switch',
-        title: t('Külön-külön', 'One each'),
-        task: t('Minden lámpának saját kapcsoló.', 'Every lamp gets its own switch.'),
-        learned: t('Külön út, külön kapcsoló.', 'Own path, own switch.'),
+        title: 'Two lamp switches',
+        task: 'Give each lamp its own switch.',
+        learned: 'A switch only controls the path it is in.',
         start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: [] },
         stock: { battery: 1, lamp: 2, switch: 2 },
         rows: [
@@ -257,11 +215,10 @@ export const chapters: Chapter[] = [
         ],
       },
       {
-        kind: 'build',
         id: 'main-switch',
-        title: t('Főkapcsoló', 'Main switch'),
-        task: t('Az egyik kapcsoló mindent lekapcsol.', 'One switch turns everything off.'),
-        learned: t('A közös út kapcsolója mindent irányít.', 'A switch on the shared path rules them all.'),
+        title: 'Main switch',
+        task: 'One of the switches must turn off both lamps.',
+        learned: 'A switch in the shared path controls everything behind it.',
         start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: [] },
         stock: { battery: 1, lamp: 2, switch: 2 },
         rows: [
@@ -274,14 +231,13 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    title: t('Ellenállás és LED', 'Resistors and LEDs'),
+    title: 'Resistors and LEDs',
     levels: [
       {
-        kind: 'build',
         id: 'dimmer',
-        title: t('Félhomály', 'Dim light'),
-        task: t('Égjen a lámpa, de halványan.', 'Lit, but only dimly.'),
-        learned: t('Az ellenállás csökkenti az áramot.', 'A resistor reduces the current.'),
+        title: 'Dim light',
+        task: 'Make the lamp glow, but only dimly.',
+        learned: 'A resistor reduces the current, so the lamp gives less light.',
         start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, resistor: 1 },
         rows: [{ lamps: ['dim'] }],
@@ -289,11 +245,10 @@ export const chapters: Chapter[] = [
         hint: { kind: 'tray' },
       },
       {
-        kind: 'build',
         id: 'one-way',
-        title: t('Egyirányú út', 'One-way street'),
-        task: t('Miért sötét a LED?', 'Why is the LED dark?'),
-        learned: t('A LED csak egy irányba vezet.', 'An LED conducts one way only.'),
+        title: 'Dark LED',
+        task: 'Make the LED light up.',
+        learned: 'Current passes through an LED in only one direction: from + to −.',
         start: {
           parts: [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 270)],
           wires: wires('b1.0 r1.0', 'r1.1 d1.1', 'd1.0 b1.1'),
@@ -303,11 +258,10 @@ export const chapters: Chapter[] = [
         introduces: 'led',
       },
       {
-        kind: 'build',
         id: 'save-led',
-        title: t('Mentsd meg!', 'Save it!'),
-        task: t('A LED túl sok áramot kap.', 'The LED gets too much current.'),
-        learned: t('Az ellenállás megvédi a LED-\u2060et.', 'The resistor protects the LED.'),
+        title: 'Too much current',
+        task: 'Protect the LED. It gets too much current.',
+        learned: 'The resistor limits the current, so the LED is not damaged.',
         start: {
           parts: [battery, part('d1', 'led', 200, 0, 90)],
           wires: wires('b1.0 d1.0', 'd1.1 b1.1'),
@@ -317,11 +271,10 @@ export const chapters: Chapter[] = [
         hint: { kind: 'tray' },
       },
       {
-        kind: 'build',
         id: 'night-light',
-        title: t('Éjjeli fény', 'Night light'),
-        task: t('Halvány vagy fényes: te kapcsolod.', 'Dim or bright: you switch it.'),
-        learned: t('Zárt kapcsolónál az áram kikerüli az ellenállást.', 'With the switch closed, current skips the resistor.'),
+        title: 'Dim and bright',
+        task: 'Switch the lamp between dim and bright.',
+        learned: 'Through the closed switch, the current bypasses the resistor.',
         start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, switch: 1, resistor: 1 },
         rows: [
@@ -332,14 +285,13 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    title: t('Kondenzátor', 'Capacitors'),
+    title: 'Capacitors',
     levels: [
       {
-        kind: 'build',
         id: 'afterglow',
-        title: t('Utófény', 'Afterglow'),
-        task: t('Lekapcsolás után még világítson.', 'Keep it glowing after switch-off.'),
-        learned: t('A kondenzátor töltést gyűjt, aztán visszaadja.', 'A capacitor stores charge and gives it back.'),
+        title: 'Afterglow',
+        task: 'Keep the LED glowing after you switch it off.',
+        learned: 'The capacitor stored charge. Then it powered the LED on its own.',
         start: {
           parts: [
             battery, part('s1', 'switch', -80, -140, 0, { closed: true }),
@@ -356,11 +308,10 @@ export const chapters: Chapter[] = [
         hint: { kind: 'tray' },
       },
       {
-        kind: 'build',
         id: 'longer',
-        title: t('Még tovább!', 'Longer!'),
-        task: t('Világítson 2 másodpercig egyedül.', 'Glow for 2 seconds on its own.'),
-        learned: t('Nagyobb kondenzátor, több töltés.', 'Bigger capacitor, more charge.'),
+        title: 'Longer light',
+        task: 'The LED must glow for 2 seconds after switch-off.',
+        learned: 'A larger capacitor stores more charge, so the light lasts longer.',
         start: {
           parts: [
             battery, part('s1', 'switch', -80, -140, 0, { closed: true }), part('c1', 'capacitor', 0, 0, 90, { uf: 470 }),
@@ -375,28 +326,25 @@ export const chapters: Chapter[] = [
         ],
       },
       {
-        kind: 'predict',
-        id: 'what-if-full',
-        title: t('Mi lesz, ha…?', 'What if…?'),
-        task: t('Zárjuk a kapcsolót.', 'We close the switch.'),
-        learned: t('Ha megtelt, nem enged át több áramot.', 'Once full, it lets no more current through.'),
+        id: 'one-flash',
+        title: 'One flash',
+        task: 'The lamp must flash once, then stay dark.',
+        learned: 'The capacitor was full after a moment. Then no more current could flow.',
         start: {
-          parts: [
-            battery, part('s1', 'switch', -80, -140, 0, { closed: false }),
-            part('c1', 'capacitor', 100, -140, 0, { uf: 10000 }), lampRight,
-          ],
-          wires: wires('b1.0 s1.0', 's1.1 c1.0', 'c1.1 l1.0', 'l1.1 b1.1'),
+          parts: [battery, part('s1', 'switch', -80, -140, 0, { closed: false }), lampRight],
+          wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1'),
         },
-        event: { kind: 'close', switch: 's1' },
-        watch: 'l1',
-        guesses: ['bright', 'flash', 'dark'],
+        stock: { battery: 1, switch: 1, lamp: 1, capacitor: 1 },
+        rows: [
+          { switches: [false], lamps: ['dark'] },
+          { switches: [true], lamps: ['flash'] },
+        ],
       },
       {
-        kind: 'build',
         id: 'camera-flash',
-        title: t('Vaku', 'Camera flash'),
-        task: t('Egyik kapcsoló tölt, a másik villant.', 'One switch charges, the other flashes.'),
-        learned: t('A töltés megvárja, amíg kell.', 'The charge waits until you need it.'),
+        title: 'Camera flash',
+        task: 'One switch charges the capacitor, one flashes the lamp.',
+        learned: 'A capacitor can store charge until you need it.',
         start: { parts: [battery, part('c1', 'capacitor', 0, 0, 90, { uf: 10000 }), lampRight], wires: wires('c1.1 b1.1', 'l1.1 c1.1') },
         stock: { battery: 1, lamp: 1, switch: 2, capacitor: 1 },
         rows: [
@@ -409,14 +357,13 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    title: t('Relé és villogó', 'Relays and blinkers'),
+    title: 'Relays',
     levels: [
       {
-        kind: 'build',
         id: 'inverse',
-        title: t('Fordítva', 'Backwards'),
-        task: t('Zárt kapcsolónál aludjon ki.', 'Closing the switch turns it off.'),
-        learned: t('A mágnes elhúzta a kart a lámpától.', 'The magnet pulled the lever off the lamp.'),
+        title: 'Reversed switch',
+        task: 'The lamp must go dark when the switch closes.',
+        learned: 'The magnet pulled the lever away from the contact of the lamp.',
         start: {
           parts: [battery, part('s1', 'switch', -60, 120, 180, { closed: false }), part('k1', 'relay', 0, -60), lampRight],
           wires: wires('b1.1 s1.1', 's1.0 k1.1', 'b1.0 k1.0', 'l1.1 b1.1'),
@@ -429,11 +376,10 @@ export const chapters: Chapter[] = [
         introduces: 'relay',
       },
       {
-        kind: 'build',
         id: 'changeover',
-        title: t('Ide vagy oda', 'This or that'),
-        task: t('Mindig csak az egyik lámpa égjen.', 'Only one lamp lit at a time.'),
-        learned: t('A relé karja két út között vált.', 'The relay lever picks one of two paths.'),
+        title: 'One or the other',
+        task: 'The switch must choose which lamp is lit.',
+        learned: 'The lever always touches one of two contacts.',
         start: {
           parts: [
             battery, part('s1', 'switch', -60, 120, 180, { closed: false }), part('k1', 'relay', 0, -60),
@@ -448,11 +394,10 @@ export const chapters: Chapter[] = [
         ],
       },
       {
-        kind: 'build',
         id: 'blinker',
-        title: t('Villogó', 'Blinker'),
-        task: t('A relé berreg. Lassítsd le!', 'The relay rattles. Slow it down!'),
-        learned: t('A kondenzátor egy ideig még tartja a mágnest.', 'The capacitor keeps the magnet on a bit longer.'),
+        title: 'Blinking lamp',
+        task: 'The relay moves too fast. Slow it down.',
+        learned: 'The capacitor keeps the magnet on for a little longer.',
         start: {
           parts: [battery, part('k1', 'relay', -40, -80), part('r1', 'resistor', 120, -80, 90, { ohms: 22 }), part('l1', 'lamp', 240, 20, 90)],
           wires: wires('b1.0 k1.2', 'k1.3 r1.0', 'r1.1 k1.1', 'k1.0 b1.1', 'k1.4 l1.0', 'l1.1 b1.1'),
@@ -462,11 +407,10 @@ export const chapters: Chapter[] = [
         hint: { kind: 'tray' },
       },
       {
-        kind: 'build',
         id: 'crossing',
-        title: t('Vasúti lámpa', 'Railway lights'),
-        task: t('Villogjanak felváltva!', 'Make them take turns!'),
-        learned: t('Áramkört építettél, ami magától dolgozik!', 'You built a circuit that runs by itself!'),
+        title: 'Railway lights',
+        task: 'Make the two lamps blink in turn.',
+        learned: 'You built a circuit that works on its own!',
         start: {
           parts: [
             battery, part('k1', 'relay', -40, -80), part('r1', 'resistor', 120, -80, 90, { ohms: 22 }),
@@ -480,14 +424,13 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    title: t('Próbapanel', 'Breadboard'),
+    title: 'Breadboard',
     levels: [
       {
-        kind: 'build',
         id: 'strips',
-        title: t('Rejtett sínek', 'Hidden strips'),
-        task: t('Tedd a lábat a jó oszlopba.', 'Put the leg in the right column.'),
-        learned: t('Egy oszlop öt lyuka össze van kötve.', 'The five holes of a column are joined.'),
+        title: 'Hidden strips',
+        task: 'Move one leg of the lamp so that it lights up.',
+        learned: 'The five holes of a column are connected.',
         start: board([battery, lampRight], ['a4 a10', 'd4 d9']),
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
@@ -495,32 +438,29 @@ export const chapters: Chapter[] = [
         hint: { kind: 'plug', from: 'd9', to: 'd10' },
       },
       {
-        kind: 'build',
         id: 'rails',
-        title: t('Végig a szélén', 'Along the edge'),
-        task: t('Húzz két vezetéket a sínekhez.', 'Run two wires to the rails.'),
-        learned: t('A szélső sín végig össze van kötve.', 'A rail is joined all the way along.'),
+        title: 'Long rails',
+        task: 'Connect the lamp to the + rail and the − rail.',
+        learned: 'All holes of a rail are connected.',
         start: board([battery, lampRight], ['+1 -1', 'c7 c10']),
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
         hint: { kind: 'plug', from: '+7', to: 'a7' },
       },
       {
-        kind: 'build',
         id: 'same-column',
-        title: t('Eltűnt fény', 'Lost light'),
-        task: t('Miért sötét a lámpa?', 'Why is the lamp dark?'),
-        learned: t('Egy oszlopban a két láb összeér.', 'In one column the two legs touch.'),
+        title: 'One shared strip',
+        task: 'Make the lamp light up.',
+        learned: 'Both legs were in one strip, so the current did not go through the lamp.',
         start: board([battery, lampRight], ['+1 -1', 'c6 d6'], '+6 a6', '-10 a10'),
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
       },
       {
-        kind: 'build',
         id: 'trench',
-        title: t('Az árok', 'The trench'),
-        task: t('Juttasd át az áramot az árkon.', 'Get the current across the trench.'),
-        learned: t('Az árok kettévágja az oszlopokat.', 'The trench cuts every column in two.'),
+        title: 'Across the gap',
+        task: 'Connect the battery to the lamp across the gap.',
+        learned: 'The gap separates the upper columns from the lower columns.',
         start: board([battery, lampRight], ['+1 -1', 'h6 h10'], '+6 a6', '-10 a10'),
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
@@ -528,14 +468,13 @@ export const chapters: Chapter[] = [
     ],
   },
   {
-    title: t('Rajzból panelre', 'From drawing to board'),
+    title: 'From schematic to board',
     levels: [
       {
-        kind: 'build',
         id: 'board-led',
-        title: t('Első rajz', 'First drawing'),
-        task: t('Építsd meg a rajz alapján.', 'Build it from the drawing.'),
-        learned: t('Ugyanaz az áramkör, más formában.', 'The same circuit in another shape.'),
+        title: 'First schematic',
+        task: 'Build the circuit from the schematic.',
+        learned: 'The same circuit can look very different.',
         start: board([battery], ['+1 -1']),
         plan: {
           parts: [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90)],
@@ -545,11 +484,10 @@ export const chapters: Chapter[] = [
         rows: [{ leds: ['lit'] }],
       },
       {
-        kind: 'build',
         id: 'board-switch',
-        title: t('Kapcsoló a panelen', 'Switch on board'),
-        task: t('Kövesd a rajzot.', 'Follow the drawing.'),
-        learned: t('A rajz azt mutatja, mi mivel ér össze.', 'A drawing shows what touches what.'),
+        title: 'Breadboard switch',
+        task: 'Build the circuit from the schematic.',
+        learned: 'A line in a schematic means that two parts are connected.',
         start: board([battery], ['+1 -1']),
         plan: {
           parts: [battery, part('s1', 'switch', 0, -140, 0, { closed: false }), lampRight],
@@ -559,11 +497,10 @@ export const chapters: Chapter[] = [
         rows: onOff,
       },
       {
-        kind: 'build',
         id: 'board-parallel',
-        title: t('Két út', 'Two paths'),
-        task: t('Égjenek egymás nélkül is.', 'Each lit without the other.'),
-        learned: t('Egy sínről sok út indulhat.', 'Many paths can start from one rail.'),
+        title: 'Two paths',
+        task: 'Each lamp must light up without the other.',
+        learned: 'Many paths can start at one rail.',
         start: board([battery], ['+1 -1']),
         plan: {
           parts: [battery, part('l1', 'lamp', 20, 0, 90), part('l2', 'lamp', 200, 0, 90)],
@@ -577,11 +514,10 @@ export const chapters: Chapter[] = [
         ],
       },
       {
-        kind: 'build',
         id: 'board-afterglow',
-        title: t('Mestermű', 'Masterpiece'),
-        task: t('Utófény a panelen.', 'Afterglow on the board.'),
-        learned: t('Rajzból működő áramkört építettél!', 'You turned a drawing into a circuit!'),
+        title: 'The last circuit',
+        task: 'Build an LED that glows after you switch it off.',
+        learned: 'You turned a schematic into a working circuit!',
         start: board([battery], ['+1 -1']),
         plan: {
           parts: [
@@ -602,7 +538,7 @@ export const chapters: Chapter[] = [
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)
 
-export const stockLeft = (level: BuildLevel, circuit: Circuit, type: PartType) =>
+export const stockLeft = (level: Level, circuit: Circuit, type: PartType) =>
   (level.stock[type] ?? 0) - circuit.parts.filter((p) => p.type === type).length
 
 /** A goal with no switches or bulbs to operate is met the moment the light is right. */

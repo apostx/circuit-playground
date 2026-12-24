@@ -72,7 +72,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
   }
 
   return (
-    <g className={`circuit ${view}${isTimed(circuit) ? ' live' : ''}`}>
+    <g className={`circuit notranslate ${view}${isTimed(circuit) ? ' live' : ''}`}>
       <Halos parts={circuit.parts} sim={sim} strength={picture ? 1 : 0.65} />
       {circuit.wires.map((w) => {
         const path = routes.paths[w.id]
