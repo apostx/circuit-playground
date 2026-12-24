@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { schematicOf, schematicSim } from '../circuit/board'
 import { flipPart, removeWire, stepValue, toggleBulb, toggleSwitch, valueOf } from '../circuit/edit'
 import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
 import { partText, ui, useText, type InfoTopic } from '../i18n'
-import { wires } from '../levels/levels'
+import { board, wires } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
+import { BoardLayers } from './BoardView'
 import { CircuitLayers, useRoutes } from './CircuitView'
-import { Close, Flip, Minus, Plus, Scissors, Unscrew } from './Icons'
-import { Mini, MiniWire } from './Mini'
+import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
+import { MiniTopic, Mini } from './Mini'
 import { useSim } from './useSim'
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, more: Partial<Part> = {}): Part => ({ id, type, x, y, rot, ...more })
@@ -44,6 +46,7 @@ const DEMO: Record<InfoTopic, Circuit> = {
     ],
     wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1', 'b1.0 k1.0', 'k1.1 s1.0', 's1.1 b1.1'),
   },
+  board: board([battery, lamp], ['+1 -1', 'c5 c9'], '+5 a5', '-9 a9'),
 }
 
 const TWO_BATTERIES: Circuit = {
@@ -56,8 +59,10 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   const dialog = useRef<HTMLDialogElement>(null)
   const [circuit, setCircuit] = useState(DEMO[topic])
   const [look, setLook] = useState(view)
+  const [xray, setXray] = useState(true)
   const { sim } = useSim(circuit)
-  const routes = useRoutes(circuit)
+  const drawn = circuit.board ? schematicOf(circuit) : circuit
+  const routes = useRoutes(drawn)
   const copy = partText[topic]
 
   useEffect(() => {
@@ -109,6 +114,9 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     resistor: stepper('r1'),
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
+    board: (
+      <button type="button" className="chunky" aria-label={text(ui.xray)} aria-pressed={xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
+    ),
     led: (
       <button type="button" className="chunky" aria-label={text(ui.flip)} onClick={() => setCircuit(flipPart(circuit, 'd1'))}><Flip /></button>
     ),
@@ -123,19 +131,23 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
         </header>
 
         <div className={`demo ${look}`}>
-          <svg viewBox="-220 -178 440 320" role="img" aria-label={text(copy.line)}>
-            <CircuitLayers circuit={circuit} sim={sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
-            {circuit.parts.map((p) => (
-              <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: p.id === operable ? 'pointer' : undefined }} />
-            ))}
-          </svg>
+          {circuit.board && look === 'picture' ? (
+            <svg viewBox="-240 -172 480 336" role="img" aria-label={text(copy.line)}><BoardLayers circuit={circuit} sim={sim} xray={xray} /></svg>
+          ) : (
+            <svg viewBox="-220 -178 440 320" role="img" aria-label={text(copy.line)}>
+              <CircuitLayers circuit={drawn} sim={circuit.board ? schematicSim(drawn, sim) : sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
+              {circuit.parts.map((p) => (
+                <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: p.id === operable ? 'pointer' : undefined }} />
+              ))}
+            </svg>
+          )}
           <div className="controls">{controls[topic]}</div>
         </div>
 
         <div className="looks" role="group">
           {(['picture', 'schematic'] as const).map((v) => (
             <button key={v} type="button" className={v} aria-pressed={look === v} onClick={() => setLook(v)}>
-              {topic === 'wire' ? <MiniWire view={v} /> : <Mini type={topic} view={v} light="bright" />}
+              <MiniTopic topic={topic} view={v} />
               <span>{text(ui[v])}</span>
             </button>
           ))}

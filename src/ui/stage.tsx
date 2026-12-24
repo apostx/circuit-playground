@@ -1,0 +1,120 @@
+import { useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
+import { flipPart, stepValue, toggleBulb, valueOf } from '../circuit/edit'
+import { halfExtents, type Box } from '../circuit/geometry'
+import type { Routes } from '../circuit/router'
+import type { Circuit, Part } from '../circuit/types'
+import { ui, useText } from '../i18n'
+import { formatValue, type View } from '../parts/art'
+import { Flip, Minus, Plus, Unscrew } from './Icons'
+
+const MAX_SCALE = 1.7
+
+export const contains = (a: Box, b: Box) =>
+  b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height
+
+export function union(a: Box, b: Box): Box {
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y }
+}
+
+/** The space that a circuit takes up with its wires, or null for an empty one. */
+export function circuitBox(parts: Part[], routes: Routes, margin: number): Box | null {
+  const around = (x: number, y: number, w: number, h: number): Box => ({ x: x - w, y: y - h, width: 2 * w, height: 2 * h })
+  const boxes = parts.map((p) => {
+    const h = halfExtents(p, true)
+    return around(p.x, p.y, h.x + margin, h.y + margin)
+  })
+  if (boxes.length === 0) return null
+  return [...boxes, ...Object.values(routes.paths).flat().map((p) => around(p.x, p.y, 8, 8))].reduce(union)
+}
+
+export interface Size {
+  w: number
+  h: number
+  /** The strip on the left that the goal card covers. */
+  inset: number
+}
+
+// Pixels kept free for the buttons above and the toolbar below.
+const TOP = 60
+const TIME_BAR = 48
+const BOTTOM = 72
+const SHORT_BENCH = 400
+
+/** Fits a region into the clear part of the bench. `area` is that clear part in circuit units. */
+export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM) {
+  const w = size.w - size.inset
+  const squeeze = Math.min(1, size.h / SHORT_BENCH)
+  const top = (TOP + (timed ? TIME_BAR : 0)) * squeeze
+  const h = Math.max(80, size.h - top - bottom * squeeze)
+  const scale = Math.min(w / region.width, h / region.height, MAX_SCALE)
+  const area: Box = {
+    x: region.x + region.width / 2 - w / scale / 2,
+    y: region.y + region.height / 2 - h / scale / 2,
+    width: w / scale,
+    height: h / scale,
+  }
+  const viewBox: Box = { x: area.x - size.inset / scale, y: area.y - top / scale, width: size.w / scale, height: size.h / scale }
+  return { scale, area, viewBox }
+}
+
+/** Follows the size of the bench on screen. */
+export function useSize(box: RefObject<HTMLDivElement | null>): Size {
+  const [size, setSize] = useState<Size>({ w: 800, h: 560, inset: 0 })
+  // Measured before the first paint, so the bench never flashes at a wrong size.
+  useLayoutEffect(() => {
+    const el = box.current!
+    const measure = () => {
+      const inset = parseFloat(getComputedStyle(el).getPropertyValue('--inset')) || 0
+      setSize({ w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight), inset })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [box])
+  return size
+}
+
+export function Tool({ label, children, onClick, disabled, pressed }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
+  return <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>{children}</button>
+}
+
+export function Backdrop({ box, view }: { box: Box; view: View }) {
+  const picture = view === 'picture'
+  return (
+    <>
+      <defs>
+        <pattern id={`grid-${view}`} width={picture ? 40 : 20} height={picture ? 40 : 20} patternUnits="userSpaceOnUse">
+          {picture ? <circle cx="20" cy="20" r="2" fill="#1f7a64" /> : <path d="M20 0H0V20" fill="none" stroke="#cbdff0" strokeWidth="1.2" />}
+        </pattern>
+      </defs>
+      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={picture ? '#0e5a47' : '#fdfdf8'} />
+      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={`url(#grid-${view})`} />
+    </>
+  )
+}
+
+/** Everything one can change on the part itself, the same on every kind of bench. */
+export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circuit; part: Part; onEdit: (c: Circuit) => void; onOperate?: (c: Circuit) => void }) {
+  const text = useText()
+  const value = valueOf(part)
+  return (
+    <>
+      {value && (
+        <>
+          <Tool label={text(ui.less)} disabled={value.value === value.values[0]} onClick={() => onEdit(stepValue(circuit, part.id, -1))}><Minus /></Tool>
+          <output>{formatValue(part)}</output>
+          <Tool label={text(ui.more)} disabled={value.value === value.values.at(-1)} onClick={() => onEdit(stepValue(circuit, part.id, 1))}><Plus /></Tool>
+        </>
+      )}
+      {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor') && (
+        <Tool label={text(ui.flip)} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
+      )}
+      {part.type === 'lamp' && (
+        <Tool label={text(part.out ? ui.screwIn : ui.unscrew)} pressed={!!part.out} onClick={() => onOperate?.(toggleBulb(circuit, part.id))}><Unscrew /></Tool>
+      )}
+    </>
+  )
+}

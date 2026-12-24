@@ -35,6 +35,10 @@ export const Schematic = icon(<><circle cx="12" cy="12" r="6" /><path d="M1.5 12
 export const Bolt = icon(<path d="M13 2L5 13.5h6L10 22l9-12h-6.5z" fill="currentColor" />)
 export const Blink = icon(<path d="M2 17V7h5v10h5V7h5v10h5" />)
 export const Drop = icon(<path d="M12 3.5s6 6.3 6 10.7a6 6 0 0 1-12 0C6 9.8 12 3.5 12 3.5zM8 14.5h8" />)
+export const Zoom = icon(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" /></>)
+export const Xray = icon(<><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>)
+export const Holes = icon(<><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M8 8.5v.01M12 8.5v.01M16 8.5v.01M8 15.5v.01M12 15.5v.01M16 15.5v.01" strokeWidth="3" /><path d="M3 12h18" strokeWidth="1.5" /></>)
+export const Table = icon(<path d="M2.5 8h19M5 8v11M19 8v11M8.5 8V5h7v3" />)
 export const Ring = icon(<circle cx="12" cy="12" r="8" />)
 export const BrokenRing = icon(<path d="M15 4.6A8 8 0 1 0 19.4 9M14.5 1.5l1.5 4M22 8.5l-4-.5" />)
 

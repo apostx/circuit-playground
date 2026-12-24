@@ -1,27 +1,27 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { selfShorted } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
-import { isTimed, looseTerminals } from '../circuit/simulate'
+import { isTimed } from '../circuit/simulate'
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { lightText, reasonText, ui, useText, type InfoTopic } from '../i18n'
 import { applyRow, evaluate, holdOf, naturalRoles, type Light, type Reason, type Verdict } from '../levels/evaluate'
 import { afterEvent, GUESSES, hasStates, levels, outcome, stockLeft, type BuildLevel, type Level, type PredictLevel } from '../levels/levels'
-import type { View } from '../parts/art'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { Bench, type BenchHandle } from './Bench'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows, Mark } from './GoalCard'
 import { Next, Play, Question, Rotate, Scissors, Tap } from './Icons'
 import { Mini, MiniStrip } from './Mini'
+import { PlanCard } from './PlanCard'
 import { TimeBar } from './TimeBar'
-import { TopBar } from './TopBar'
+import { TopBar, type ViewProps } from './TopBar'
 import { Tray } from './Tray'
 import { useHistoryKeys } from './useHistoryKeys'
 import { useSim, type Pace } from './useSim'
 import { WinCard } from './WinCard'
+import { Workbench } from './Workbench'
 
-export interface ScreenProps {
-  view: View
-  onView: (v: View) => void
+export interface ScreenProps extends Required<ViewProps> {
   onLang: () => void
   onInfo: (topic: InfoTopic) => void
 }
@@ -60,7 +60,7 @@ export function LevelScreen({ level, ...props }: LevelProps & { level: Level }) 
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
-function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDone, onPlay }: LevelProps & { level: BuildLevel }) {
+function BuildScreen({ level, next, allDone, view, onView, xray, onXray, onLang, onInfo, onDone, onPlay }: LevelProps & { level: BuildLevel }) {
   const text = useText()
   const { rows } = level
   const [history, dispatch] = useReducer(historyReducer, null, () => startHistory(loadCircuit(level.id) ?? level.start))
@@ -156,26 +156,31 @@ function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDon
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
+    : reason === 'sameStrip' ? selfShorted(shown)
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)
     : undefined
   // Safety joins the goals once the short-circuit level has shown what it means.
   const showSafe = levels.indexOf(level) >= 3 || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay)
+  // On phones the goals form two columns. The schematic takes two cells when there is room for it.
+  const cells = rows.length + Number(showSafe) + 1
+  const planCells = !level.plan ? 0 : cells <= 4 ? 2 : 1
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
   return (
     <main className={`screen ${view}`}>
-      <TopBar title={text(level.title)} task={text(level.task)} view={view} onView={onView} onLang={onLang} />
+      <TopBar title={text(level.title)} task={text(level.task)} view={view} onView={onView} onLang={onLang} {...(level.start.board && { xray, onXray })} />
       <aside className="goal" aria-label={text(ui.goal)}>
+        {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} />}
         <GoalRows rows={rows} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} />
-        <button type="button" className={`primary test${(rows.length + Number(showSafe)) % 2 ? '' : ' wide'}${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
+        <button type="button" className={`primary test${(cells + planCells) % 2 ? ' wide' : ''}${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
           <Play />{text(ui.test)}
         </button>
       </aside>
       <section className="stage">
-        <Bench
-          ref={bench} circuit={shown} sim={sim} view={view} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
-          gaps={reason === 'gap' ? looseTerminals(shown) : undefined} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
+        <Workbench
+          ref={bench} circuit={shown} sim={sim} view={view} xray={xray} plan={level.plan} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
+          gaps={reason === 'gap'} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
         />
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}

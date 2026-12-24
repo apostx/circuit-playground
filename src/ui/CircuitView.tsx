@@ -6,7 +6,7 @@ import { key, type Circuit, type Part, type Point } from '../circuit/types'
 import { glow, PartArt, type View } from '../parts/art'
 import { Flow } from './Flow'
 
-const CABLES = ['#5bc8ff', '#ff9fc4', '#c3a6ff', '#ffffff', '#ffb067']
+export const CABLES = ['#5bc8ff', '#ff9fc4', '#c3a6ff', '#ffffff', '#ffb067']
 
 export function pathData(points: Point[], radius: number): string {
   if (points.length < 2) return ''
@@ -61,7 +61,6 @@ interface Props {
 }
 
 export function CircuitLayers({ circuit, sim, routes, view, selected, badges, marked = [] }: Props) {
-  const uid = useId()
   const picture = view === 'picture'
   const radius = picture ? 14 : 0
   const plugs = new Map<string, { p: Point; color: string }>()
@@ -74,31 +73,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
 
   return (
     <g className={`circuit ${view}${isTimed(circuit) ? ' live' : ''}`}>
-      <defs>
-        <radialGradient id={`${uid}warm`}>
-          <stop stopColor="#ffd43b" stopOpacity=".85" />
-          <stop offset=".45" stopColor="#ffd43b" stopOpacity=".28" />
-          <stop offset="1" stopColor="#ffd43b" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={`${uid}red`}>
-          <stop stopColor="#ff5a4d" stopOpacity=".85" />
-          <stop offset=".45" stopColor="#ff5a4d" stopOpacity=".28" />
-          <stop offset="1" stopColor="#ff5a4d" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {circuit.parts.map((p) => {
-        const light = glow(partSim(sim, p.id).halo)
-        if (light === 0) return null
-        const r = p.type === 'led' ? 90 : 135
-        return (
-          <circle
-            key={p.id} className="halo" cx={p.x} cy={p.y} r={r} fill={`url(#${uid}${p.type === 'led' ? 'red' : 'warm'})`}
-            opacity={Math.min(1, light) * (picture ? 1 : 0.65)} style={{ transform: `scale(${0.55 + 0.45 * light})` }}
-          />
-        )
-      })}
-
+      <Halos parts={circuit.parts} sim={sim} strength={picture ? 1 : 0.65} />
       {circuit.wires.map((w) => {
         const path = routes.paths[w.id]
         if (!path) return null
@@ -178,5 +153,39 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
         </g>
       )}
     </g>
+  )
+}
+
+/** The light that lamps throw on the bench around them. */
+export function Halos({ parts, sim, strength, size = 1, at }: { parts: Part[]; sim: Sim; strength: number; size?: number; at?: (p: Part) => Point }) {
+  const uid = useId()
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${uid}warm`}>
+          <stop stopColor="#ffd43b" stopOpacity=".85" />
+          <stop offset=".45" stopColor="#ffd43b" stopOpacity=".28" />
+          <stop offset="1" stopColor="#ffd43b" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${uid}red`}>
+          <stop stopColor="#ff5a4d" stopOpacity=".85" />
+          <stop offset=".45" stopColor="#ff5a4d" stopOpacity=".28" />
+          <stop offset="1" stopColor="#ff5a4d" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {parts.map((p) => {
+        const light = glow(partSim(sim, p.id).halo)
+        if (light === 0) return null
+        const r = (p.type === 'led' ? 90 : 135) * size
+        const c = at?.(p) ?? p
+        return (
+          <circle
+            key={p.id} className="halo" cx={c.x} cy={c.y} r={r} fill={`url(#${uid}${p.type === 'led' ? 'red' : 'warm'})`}
+            opacity={Math.min(1, light) * strength} style={{ transform: `scale(${0.55 + 0.45 * light})` }}
+          />
+        )
+      })}
+    </>
   )
 }

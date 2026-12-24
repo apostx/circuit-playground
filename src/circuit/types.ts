@@ -17,6 +17,8 @@ export interface Part {
   ohms?: number
   /** Capacitors only, in microfarads. */
   uf?: number
+  /** On a breadboard: the hole each leg is plugged into. `x`, `y` and `rot` then only place the part in the schematic. */
+  holes?: number[]
 }
 
 export interface Terminal {
@@ -34,6 +36,8 @@ export interface Wire {
 export interface Circuit {
   parts: Part[]
   wires: Wire[]
+  /** Built on a breadboard: parts have holes, and wires are jumpers from hole to hole. */
+  board?: true
 }
 
 export interface Point {
@@ -51,6 +55,7 @@ export const DEFAULT_UF = 4700
 export const RELAY = { coilA: 0, coilB: 1, lever: 2, resting: 3, pulled: 4 }
 
 export const EMPTY: Circuit = { parts: [], wires: [] }
+export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }
 
 /** Pin 0 is the + side of batteries, LEDs and capacitors. */
 export const key = (t: Terminal) => `${t.part}.${t.pin}`

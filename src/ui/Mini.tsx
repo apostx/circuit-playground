@@ -1,6 +1,7 @@
 import { IDLE } from '../circuit/simulate'
 import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
 import type { Light } from '../levels/evaluate'
+import type { InfoTopic } from '../i18n'
 import { PartArt, type View } from '../parts/art'
 
 const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1, fading: 1, flash: 1, blink: 1 }
@@ -87,4 +88,34 @@ export function MiniWire({ view }: { view: View }) {
       )}
     </svg>
   )
+}
+
+/** The breadboard as a tray-sized picture: two halves, and the strips that a schematic would show as lines. */
+export function MiniBoard({ view }: { view: View }) {
+  const columns = [-36, -18, 0, 18, 36]
+  const rows = [-29, -17, -5, 15, 27, 39]
+  return (
+    <svg className={`mini ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
+      {view === 'picture' ? (
+        <>
+          <rect x="-54" y="-44" width="108" height="94" rx="10" fill="#f7f5ec" stroke="#16263f" strokeWidth="2.5" />
+          <path d="M-52 5H52" stroke="#d8d4c3" strokeWidth="8" />
+          <path d="M-18-29V-5" stroke="#f0b45c" strokeWidth="12" strokeLinecap="round" />
+          <path d={rows.flatMap((y) => columns.map((x) => `M${x - 3} ${y - 3}h6v6h-6z`)).join('')} fill="#3b4350" />
+        </>
+      ) : (
+        <g stroke="#16263f" strokeWidth="3" strokeLinecap="round" fill="none">
+          {columns.map((x) => <path key={x} d={`M${x}-32V-4M${x} 14V42`} />)}
+          {columns.flatMap((x) => [-32, -18, -4, 14, 28, 42].map((y) => <circle key={`${x},${y}`} cx={x} cy={y} r="3.5" fill="#fff" strokeWidth="2.5" />))}
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/** The picture for anything that has an explanation. */
+export function MiniTopic({ topic, view }: { topic: InfoTopic; view: View }) {
+  if (topic === 'wire') return <MiniWire view={view} />
+  if (topic === 'board') return <MiniBoard view={view} />
+  return <Mini type={topic} view={view} light={view === 'picture' ? 'bright' : 'dark'} />
 }

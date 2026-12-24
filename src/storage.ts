@@ -49,3 +49,7 @@ export const saveLang = (lang: Lang) => write('lang', lang)
 
 export const loadView = (): View => (read('view') === 'schematic' ? 'schematic' : 'picture')
 export const saveView = (view: View) => write('view', view)
+
+/** Breadboards start out see-through: what lies under the holes is the whole point. */
+export const loadXray = () => read('xray') !== false
+export const saveXray = (on: boolean) => write('xray', on)

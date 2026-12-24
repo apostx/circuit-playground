@@ -15,7 +15,7 @@ interface ArtProps {
   flow?: ReactNode
 }
 
-const INK = '#16263f'
+export const INK = '#16263f'
 
 /** Eyes judge light on a curve: a quarter of the power still looks about half as bright. */
 export const glow = (light: number) => (light < 0.004 ? 0 : Math.min(1.35, Math.sqrt(light)))
@@ -65,7 +65,7 @@ function Plate({ children }: { children?: ReactNode }) {
   )
 }
 
-function Smoke({ upright }: { upright: string }) {
+export function Smoke({ upright }: { upright: string }) {
   return (
     <g transform={upright} className="smoke" aria-hidden="true">
       <circle cx="-7" cy="-26" r="9" />
@@ -79,23 +79,29 @@ function BatteryPicture({ sim, upright }: Inner) {
   return (
     <>
       <path d="M-60 0H-50M46 0H60" stroke="#d9a65a" strokeWidth="9" />
-      <g className={sim.over ? 'shake' : undefined}>
-        <rect x="-55" y="-10" width="12" height="20" rx="4" fill="#c5d0d6" stroke={INK} strokeWidth="2.5" />
-        <rect x="-47" y="-26" width="96" height="52" rx="9" fill="#e6ecef" stroke={INK} strokeWidth="2.5" />
-        <path d="M-45.7-17a7.7 7.7 0 0 1 7.7-7.7H-14V24.7H-38a7.7 7.7 0 0 1-7.7-7.7Z" fill={sim.over ? '#ff4d2e' : '#ff9f3f'} />
-        <path d="M-14-25V25" stroke={INK} strokeWidth="2.5" />
-        <path d="M-40-17H42" stroke="#fff" strokeWidth="5" opacity=".55" strokeLinecap="round" />
-        <g stroke={INK} strokeWidth="4.5" strokeLinecap="round">
-          <path d="M-30-8V8M-38 0H-22" />
-          <path d="M-8 0H8" transform={`translate(30 0) ${upright}`} />
-        </g>
-      </g>
+      <BatteryBody over={sim.over} upright={upright} />
       {sim.over && <Smoke upright={upright} />}
     </>
   )
 }
 
-function Bulb({ light, over }: { light: number; over: boolean }) {
+export function BatteryBody({ over, upright }: { over: boolean; upright: string }) {
+  return (
+    <g className={over ? 'shake' : undefined}>
+      <rect x="-55" y="-10" width="12" height="20" rx="4" fill="#c5d0d6" stroke={INK} strokeWidth="2.5" />
+      <rect x="-47" y="-26" width="96" height="52" rx="9" fill="#e6ecef" stroke={INK} strokeWidth="2.5" />
+      <path d="M-45.7-17a7.7 7.7 0 0 1 7.7-7.7H-14V24.7H-38a7.7 7.7 0 0 1-7.7-7.7Z" fill={over ? '#ff4d2e' : '#ff9f3f'} />
+      <path d="M-14-25V25" stroke={INK} strokeWidth="2.5" />
+      <path d="M-40-17H42" stroke="#fff" strokeWidth="5" opacity=".55" strokeLinecap="round" />
+      <g stroke={INK} strokeWidth="4.5" strokeLinecap="round">
+        <path d="M-30-8V8M-38 0H-22" />
+        <path d="M-8 0H8" transform={`translate(30 0) ${upright}`} />
+      </g>
+    </g>
+  )
+}
+
+export function Bulb({ light, over }: { light: number; over: boolean }) {
   return (
     <g stroke={INK} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none">
       <path d="M-15 17C-15 7-29 3-29-16A29 29 0 0 1 29-16C29 3 15 7 15 17Z" fill={over ? '#59605f' : '#fff'} />
@@ -133,8 +139,16 @@ function SwitchPicture({ part, flow }: Inner) {
         <path d="M-50 0H-30M30 0H50" stroke="#d9a65a" strokeWidth="7" />
         {flow}
       </Plate>
+      <SwitchBody closed={part.closed} />
+    </>
+  )
+}
+
+export function SwitchBody({ closed }: { closed?: boolean }) {
+  return (
+    <>
       <circle cx="30" r="8" fill="#d9a65a" stroke={INK} strokeWidth="2.5" />
-      <g className="lever" style={{ transform: `rotate(${part.closed ? 0 : -32}deg)`, transformOrigin: '-30px 0' }}>
+      <g className="lever" style={{ transform: `rotate(${closed ? 0 : -32}deg)`, transformOrigin: '-30px 0' }}>
         <path d="M-30 0H22" stroke={INK} strokeWidth="13" strokeLinecap="round" />
         <path d="M-30 0H22" stroke="#aebcc4" strokeWidth="8" strokeLinecap="round" />
         <rect x="8" y="-11" width="30" height="22" rx="10" fill="#ff6b4a" stroke={INK} strokeWidth="2.5" />
@@ -154,6 +168,15 @@ function ResistorPicture({ part, upright, flow }: Inner) {
         <path d="M-50 0H50" stroke="#aebcc4" strokeWidth="5" />
         {flow}
       </Plate>
+      <ResistorBody ohms={ohms} />
+      <text className="value" transform={`${upright} translate(0 ${isVertical(part) ? 46 : 29})`}>{formatOhms(ohms)}</text>
+    </>
+  )
+}
+
+export function ResistorBody({ ohms }: { ohms: number }) {
+  return (
+    <>
       <path
         d="M-32-9Q-32-15-26-15H-18Q-14-11-10-11H10Q14-11 18-15H26Q32-15 32-9V9Q32 15 26 15H18Q14 11 10 11H-10Q-14 11-18 15H-26Q-32 15-32 9Z"
         fill="#f0d9ab" stroke={INK} strokeWidth="2.5"
@@ -161,13 +184,11 @@ function ResistorPicture({ part, upright, flow }: Inner) {
       {resistorBands(ohms).map((color, i) => (
         <rect key={i} x={[-25, -11, -1, 20][i]} y={i === 0 || i === 3 ? -13.7 : -9.7} width="6" height={i === 0 || i === 3 ? 27.4 : 19.4} fill={color} />
       ))}
-      <text className="value" transform={`${upright} translate(0 ${isVertical(part) ? 46 : 29})`}>{formatOhms(ohms)}</text>
     </>
   )
 }
 
 function LedPicture({ sim, upright, flow }: Inner) {
-  const light = glow(sim.light)
   return (
     <>
       <Plate>
@@ -176,38 +197,52 @@ function LedPicture({ sim, upright, flow }: Inner) {
         {flow}
       </Plate>
       <path d="M-36-23V-11M-42-17H-30" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-      <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round">
-        <path d="M-17 4V-16A17 17 0 0 1 17-16V4Z" fill={sim.over ? '#59605f' : '#d98880'} />
-        <path className="lit" d="M-17 4V-16A17 17 0 0 1 17-16V4Z" fill="#ff3b30" stroke="none" opacity={Math.min(1, light * 1.4)} />
-        <path d="M-17 4V-16A17 17 0 0 1 17-16V4Z" fill="none" />
-        <path d="M-23 4H19V13H-23Z" fill={sim.over ? '#4a504f' : '#c0564c'} />
-      </g>
-      <path d="M-9-2V-14A9 9 0 0 1-4-22" stroke="#fff" strokeWidth="4" fill="none" opacity=".75" strokeLinecap="round" />
+      <LedBody light={glow(sim.light)} over={sim.over} />
       {sim.over && <Smoke upright={upright} />}
     </>
   )
 }
 
-/** The can shows how full it is. Its striped end is the negative one, as on a real part. */
+export function LedBody({ light, over }: { light: number; over: boolean }) {
+  return (
+    <>
+      <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round">
+        <path d="M-17 4V-16A17 17 0 0 1 17-16V4Z" fill={over ? '#59605f' : '#d98880'} />
+        <path className="lit" d="M-17 4V-16A17 17 0 0 1 17-16V4Z" fill="#ff3b30" stroke="none" opacity={Math.min(1, light * 1.4)} />
+        <path d="M-17 4V-16A17 17 0 0 1 17-16V4Z" fill="none" />
+        <path d="M-23 4H19V13H-23Z" fill={over ? '#4a504f' : '#c0564c'} />
+      </g>
+      <path d="M-9-2V-14A9 9 0 0 1-4-22" stroke="#fff" strokeWidth="4" fill="none" opacity=".75" strokeLinecap="round" />
+    </>
+  )
+}
+
 function CapacitorPicture({ part, sim, upright, flow }: Inner) {
-  const charge = Math.max(0, Math.min(1, sim.volts / BATTERY_VOLTS))
   return (
     <>
       <Plate>
         <path d="M-50 0H50" stroke="#aebcc4" strokeWidth="5" />
         {flow}
       </Plate>
-      <g className={sim.over ? 'shake' : undefined}>
-        <rect x="-33" y="-19" width="66" height="36" rx="8" fill={sim.over ? '#59605f' : '#2f5fa8'} stroke={INK} strokeWidth="2.5" />
-        <path d="M17-17.7V15.7H25A6.7 6.7 0 0 0 31.7 9V-11A6.7 6.7 0 0 0 25-17.7Z" fill="#dfe8f2" />
-        <path d="M24.5-6V4" stroke={INK} strokeWidth="4" strokeLinecap="round" />
-        <rect x="-26" y="-12" width="38" height="22" rx="5" fill="#0d2038" stroke={INK} strokeWidth="2" />
-        <rect className="charge" x="-24" y="-10" width="34" height="18" rx="3.5" fill="#7ef0c0" style={{ transform: `scaleX(${charge})`, transformOrigin: '10px 0' }} />
-      </g>
+      <CapacitorBody sim={sim} />
       <path d="M-41-27V-17M-46-22H-36" stroke={INK} strokeWidth="3" strokeLinecap="round" />
       <text className="value small" transform={`${upright} translate(0 ${part.rot === 270 ? -36.5 : part.rot === 90 ? 46 : 30.5})`}>{formatValue(part)}</text>
       {sim.over && <Smoke upright={upright} />}
     </>
+  )
+}
+
+/** The can shows how full it is. Its striped end is the negative one, as on a real part. */
+export function CapacitorBody({ sim }: { sim: PartSim }) {
+  const charge = Math.max(0, Math.min(1, sim.volts / BATTERY_VOLTS))
+  return (
+    <g className={sim.over ? 'shake' : undefined}>
+      <rect x="-33" y="-19" width="66" height="36" rx="8" fill={sim.over ? '#59605f' : '#2f5fa8'} stroke={INK} strokeWidth="2.5" />
+      <path d="M17-17.7V15.7H25A6.7 6.7 0 0 0 31.7 9V-11A6.7 6.7 0 0 0 25-17.7Z" fill="#dfe8f2" />
+      <path d="M24.5-6V4" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      <rect x="-26" y="-12" width="38" height="22" rx="5" fill="#0d2038" stroke={INK} strokeWidth="2" />
+      <rect className="charge" x="-24" y="-10" width="34" height="18" rx="3.5" fill="#7ef0c0" style={{ transform: `scaleX(${charge})`, transformOrigin: '10px 0' }} />
+    </g>
   )
 }
 

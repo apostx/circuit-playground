@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { flipPart, removeWire, rotatePart, toggleSwitch, updatePart } from '../circuit/edit'
+import { plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
+import { hole } from '../circuit/holes'
 import type { Circuit, Part, PartType } from '../circuit/types'
 import { evaluate } from './evaluate'
-import { chapters, levels, outcome, stockLeft, wires, type BuildLevel, type PredictLevel } from './levels'
+import { board, chapters, jumpers, levels, outcome, stockLeft, wires, type BuildLevel, type PredictLevel } from './levels'
 
 const build = (id: string) => {
   const level = levels.find((l) => l.id === id)
@@ -79,6 +81,38 @@ const solutions: Record<string, (l: BuildLevel) => Circuit[]> = {
     more(l.start, [], 'k1.3 l1.0', 'l1.1 b1.1', 'k1.4 l2.0', 'l2.1 b1.1'),
     more(l.start, [], 'k1.4 l1.0', 'l1.1 b1.1', 'k1.3 l2.0', 'l2.1 b1.1'),
   ],
+  strips: (l) => [
+    plug(l.start, { part: 'l1', pin: 1 }, hole('e10')),
+    plug(l.start, { part: 'b1', pin: 1 }, hole('b9')),
+    // A jumper between the two columns does it as well.
+    { ...l.start, wires: jumpers('e9 e10') },
+  ],
+  rails: (l) => [
+    { ...l.start, wires: jumpers('+7 a7', '-10 a10') },
+    { ...l.start, wires: jumpers('+14 e10', '-2 e7') },
+    plug(plug(l.start, { part: 'l1', pin: 0 }, hole('+7')), { part: 'l1', pin: 1 }, hole('-7')),
+  ],
+  'same-column': (l) => [plug(l.start, { part: 'l1', pin: 1 }, hole('d10'))],
+  trench: (l) => [
+    { ...l.start, wires: jumpers('+6 a6', '-10 a10', 'e6 f6', 'e10 f10') },
+    plug(plug(l.start, { part: 'l1', pin: 0 }, hole('e6')), { part: 'l1', pin: 1 }, hole('e10')),
+  ],
+  'board-led': (l) => [
+    board(l.plan!.parts, ['+1 -1', 'c3 c7', 'd7 d9'], '+3 a3', '-9 a9'),
+    // The resistor protects from either side, and may reach straight into the rail.
+    board(l.plan!.parts, ['+1 -1', 'c9 -9', 'd7 d9'], '+7 a7'),
+  ],
+  'board-switch': (l) => [
+    board(l.plan!.parts, ['+1 -1', 'c3 c6', 'd6 d9'], '+3 a3', '-9 a9'),
+    board(l.plan!.parts, ['+1 -1', 'h9 h12', 'd6 d9'], '+6 a6', 'e9 f9', '-12 j12'),
+  ],
+  'board-parallel': (l) => [
+    board(l.plan!.parts, ['+1 -1', 'c3 c6', 'c9 c12'], '+3 a3', '-6 a6', '+9 a9', '-12 a12'),
+    board(l.plan!.parts, ['+1 -1', 'c3 c6', 'g3 g6'], '+3 a3', '-6 a6', 'e3 f3', 'e6 f6'),
+  ],
+  'board-afterglow': (l) => [
+    board(l.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'c9 c11', 'e5 -5'], '+2 a2', '-11 a11'),
+  ],
 }
 
 describe('levels', () => {
@@ -108,6 +142,14 @@ describe('levels', () => {
       }
     })
   }
+
+  it('from a drawing: the drawing works too, and the schematic of a board behaves like the board', () => {
+    for (const level of levels) {
+      if (level.kind !== 'build' || !level.start.board) continue
+      if (level.plan) expect(run(level, level.plan).passed, level.id).toBe(true)
+      for (const design of solutions[level.id](level)) expect(run(level, schematicOf(design)).passed, level.id).toBe(true)
+    }
+  })
 
   it('rotating the LED moves its wires along and changes nothing, turning it around does', () => {
     const level = build('one-way')
@@ -155,6 +197,15 @@ describe('evaluator feedback', () => {
     const slow = solutions.blinker(blinker)[0]
     expect(run(blinker, updatePart(slow, 'c1', (p) => ({ ...p, uf: 470 }))).failure).toEqual({ row: 0, reason: 'tooFast' })
     expect(run(blinker, updatePart(slow, 'r1', (p) => ({ ...p, ohms: 220 }))).failure).toEqual({ row: 0, reason: 'noBlink' })
+  })
+
+  it('sees two legs in one strip, and a loop broken by the trench', () => {
+    expect(run(build('same-column'), build('same-column').start).failure).toEqual({ row: 0, reason: 'sameStrip' })
+    expect(run(build('trench'), build('trench').start).failure).toEqual({ row: 0, reason: 'gap' })
+    const led = build('board-led')
+    // The resistor bridges nothing, so the LED gets everything.
+    const naked = board(led.plan!.parts, ['+1 -1', 'c7 d7', 'e7 e9'], '+7 a7', '-9 a9')
+    expect(run(led, naked)).toMatchObject({ passed: false, safe: 'fail', failure: { reason: 'sameStrip' } })
   })
 
   it('wants the camera flash to work more than once', () => {

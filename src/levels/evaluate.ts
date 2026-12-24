@@ -1,3 +1,4 @@
+import { selfShorted } from '../circuit/board'
 import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
 import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import type { Circuit, PartType } from '../circuit/types'
@@ -26,7 +27,7 @@ export interface Row {
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
-  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'unknown'
+  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -277,5 +278,7 @@ export function evaluate(circuit: Circuit, rows: Row[]): Report {
       }
     }
   }
+  // Two legs in one strip explain a failure better than anything the lights do.
+  if (best!.failure && best!.failure.reason !== 'unknown' && selfShorted(circuit).length > 0) best!.failure.reason = 'sameStrip'
   return best!
 }

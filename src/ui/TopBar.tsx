@@ -1,33 +1,48 @@
 import type { ReactNode } from 'react'
 import { ui, useText } from '../i18n'
 import type { View } from '../parts/art'
-import { Flask, Home, Picture, Schematic } from './Icons'
+import { Flask, Home, Picture, Schematic, Xray } from './Icons'
 
-export function ViewToggle({ view, onView }: { view: View; onView: (v: View) => void }) {
+export interface ViewProps {
+  view: View
+  onView: (v: View) => void
+  /** Only breadboards can be looked through. */
+  xray?: boolean
+  onXray?: (on: boolean) => void
+}
+
+export function ViewToggle({ view, onView, xray, onXray }: ViewProps) {
   const text = useText()
+  const picture = (through: boolean) => () => {
+    onView('picture')
+    onXray?.(through)
+  }
   return (
     <div className="view-toggle" role="group">
-      <button type="button" aria-pressed={view === 'picture'} onClick={() => onView('picture')}>
+      <button type="button" aria-pressed={view === 'picture' && !(onXray && xray)} aria-label={text(ui.picture)} title={text(ui.picture)} onClick={picture(false)}>
         <Picture /><span>{text(ui.picture)}</span>
       </button>
-      <button type="button" aria-pressed={view === 'schematic'} onClick={() => onView('schematic')}>
+      {onXray && (
+        <button type="button" aria-pressed={view === 'picture' && !!xray} aria-label={text(ui.xray)} title={text(ui.xray)} onClick={picture(true)}>
+          <Xray /><span>{text(ui.xray)}</span>
+        </button>
+      )}
+      <button type="button" aria-pressed={view === 'schematic'} aria-label={text(ui.schematic)} title={text(ui.schematic)} onClick={() => onView('schematic')}>
         <Schematic /><span>{text(ui.schematic)}</span>
       </button>
     </div>
   )
 }
 
-interface Props {
+interface Props extends ViewProps {
   title: string
   task?: string
-  view: View
-  onView: (v: View) => void
   onLang: () => void
   play?: boolean
   children?: ReactNode
 }
 
-export function TopBar({ title, task, view, onView, onLang, play }: Props) {
+export function TopBar({ title, task, onLang, play, children, ...looks }: Props) {
   const text = useText()
   return (
     <header className="top">
@@ -36,7 +51,8 @@ export function TopBar({ title, task, view, onView, onLang, play }: Props) {
         <h1>{title}</h1>
         {task && <p>{task}</p>}
       </div>
-      <ViewToggle view={view} onView={onView} />
+      {children}
+      <ViewToggle {...looks} />
       {!play && <a className="round" href="#play" aria-label={text(ui.play)} title={text(ui.play)}><Flask /></a>}
       <LangButton onLang={onLang} />
     </header>
