@@ -1,0 +1,76 @@
+import type { PartSim } from '../circuit/simulate'
+import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
+import type { Light } from '../levels/evaluate'
+import { PartArt, type View } from '../parts/art'
+
+const IDLE: PartSim = { current: 0, volts: 0, light: 0, over: false, reversed: false }
+const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1 }
+
+interface Props {
+  type: PartType
+  view: View
+  light?: Light
+  closed?: boolean
+  out?: boolean
+  over?: boolean
+  badge?: number
+  rot?: Part['rot']
+  /** Cropped close and without the mounting plate, for small sizes. */
+  tight?: boolean
+}
+
+const CROP: Record<PartType, string> = {
+  battery: '-62 -46 124 78',
+  lamp: '-46 -60 92 102',
+  switch: '-54 -42 108 62',
+  resistor: '-54 -36 108 72',
+  led: '-54 -58 108 94',
+}
+
+/** A single part as a small picture, for the tray, the goals and the explanations. */
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, rot = 0, tight = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms: DEFAULT_OHMS }
+  const amount = LIGHT[light]
+  const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
+  return (
+    <svg className={`mini ${view} ${type}${tight ? ' tight' : ''}`} viewBox={tight ? CROP[type] : '-66 -58 132 112'} aria-hidden="true">
+      {Array.from({ length: rays }, (_, i) => {
+        const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
+        return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
+      })}
+      <PartArt part={part} sim={{ ...IDLE, light: amount, over }} view={view} />
+      {badge !== undefined && (
+        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' ? 'translate(-34 -24)' : 'translate(29 -42)'}>
+          <circle r="16" />
+          <text y="7" style={{ fontSize: 21 }}>{badge}</text>
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/** The wire as a tray-sized picture. */
+export function MiniWire({ view }: { view: View }) {
+  return (
+    <svg className={`mini ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
+      {view === 'picture' ? (
+        <>
+          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#16263f" strokeWidth="15" strokeLinecap="round" />
+          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#5bc8ff" strokeWidth="10" strokeLinecap="round" />
+          {[[-48, 22], [48, -22]].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <circle r="12" fill="#d9a65a" stroke="#16263f" strokeWidth="2.5" />
+              <circle r="5.5" fill="#5bc8ff" stroke="#16263f" strokeWidth="2" />
+            </g>
+          ))}
+        </>
+      ) : (
+        <g stroke="#16263f" strokeWidth="3" fill="none">
+          <path d="M-52 20H0V-20H52" />
+          <circle cx="-52" cy="20" r="4" fill="#16263f" />
+          <circle cx="52" cy="-20" r="4" fill="#16263f" />
+        </g>
+      )}
+    </svg>
+  )
+}
