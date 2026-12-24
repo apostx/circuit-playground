@@ -6,12 +6,14 @@ import {
 import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, type Box } from '../circuit/geometry'
 import { looseTerminals, type Sim } from '../circuit/simulate'
 import { sameTerminal, type Circuit, type PartType, type Point, type Terminal } from '../circuit/types'
-import { partText, relayPins, ui, useText, type InfoTopic } from '../i18n'
+import { partText, relayPins, ui, type InfoTopic } from '../texts'
 import type { Hint } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
 import { CircuitLayers, useRoutes } from './CircuitView'
-import { Hand, Question, Rotate, Scissors, Tap, Trash } from './Icons'
+import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
 import { Backdrop, circuitBox, contains, fit, PartTools, Tool, union, useSize } from './stage'
+import { useDoubleTap } from './useDoubleTap'
+import { useGesture } from './useGesture'
 
 const STAGE: Box = { x: -276, y: -190, width: 552, height: 320 }
 const MARGIN = 12
@@ -26,8 +28,6 @@ export interface BenchProps {
   circuit: Circuit
   sim: Sim
   view: View
-  /** Look, but do not touch: tapping a part explains it. */
-  locked?: boolean
   /** The breadboard that `circuit` is the drawing of. All edits go there, and connections are only made on the board itself. */
   board?: Circuit
   plan?: Circuit
@@ -39,8 +39,6 @@ export interface BenchProps {
   /** Points at the contacts that touch nothing. */
   gaps?: boolean
   hint?: Hint
-  /** Announces an event on a wire or lamp in "what if" levels. */
-  event?: { target: string; kind: 'cut' | 'unscrew' | 'close' }
   /** The time bar needs room at the top. */
   timed?: boolean
   ref?: Ref<BenchHandle>
@@ -50,15 +48,15 @@ type Gesture =
   | { kind: 'wire'; from: Terminal; start: Point; at: Point; target: Terminal | null; moved: boolean }
   | { kind: 'part'; id: string; grab: Point; start: Point; at: Point; moved: boolean }
 
-export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, badges, marked, gaps, hint, event, timed, board, plan, ref }: BenchProps) {
-  const text = useText()
+export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, board, plan, ref }: BenchProps) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
-  const [gesture, setGesture] = useState<Gesture | null>(null)
+  const [gesture, now, setGesture] = useGesture<Gesture>()
   const [pending, setPending] = useState<Terminal | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const source = board ?? circuit
+  const isSecondTap = useDoubleTap()
 
   // The view only changes when something would not fit otherwise, so nothing jumps after a move.
   const settled = useRoutes(circuit)
@@ -150,12 +148,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0) return
     const p = toLocal(e.clientX, e.clientY)
-    if (locked) {
-      const part = partAt(p)
-      if (part) onInfo(part.type)
-      return
-    }
-    if (gesture) return
+    if (now.current) return
     svg.current!.setPointerCapture(e.pointerId)
     const pin = board ? null : nearestPin(p, pinReach)
     if (pin) {
@@ -169,10 +162,13 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
       return
     }
     setPending(null)
-    setSelected(board ? null : wireAt(p))
+    const wire = board ? null : wireAt(p)
+    if (wire && isSecondTap(wire)) remove(wire)
+    else setSelected(wire)
   }
 
   function onPointerMove(e: PointerEvent) {
+    const gesture = now.current
     if (!gesture) return
     const p = toLocal(e.clientX, e.clientY)
     const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 8 / scale
@@ -184,6 +180,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   }
 
   function onPointerUp() {
+    const gesture = now.current
     if (!gesture) return
     setGesture(null)
     if (gesture.kind === 'wire') {
@@ -208,7 +205,9 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
+    // A switch is meant to be flipped back and forth quickly, so two taps never remove it.
     if (circuit.parts.find((p) => p.id === id)?.type === 'switch') onOperate?.(toggleSwitch(source, id))
+    else if (isSecondTap(id)) remove(id)
   }
 
   function remove(id: string) {
@@ -217,7 +216,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (locked || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Escape') {
       setPending(null)
       setSelected(null)
@@ -237,8 +236,8 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   const pinName = (t: Terminal) => {
     const part = circuit.parts.find((p) => p.id === t.part)!
     const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor'
-    const sign = part.type === 'relay' ? text(relayPins[t.pin]) : polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
-    return `${text(partText[part.type].name)} ${badges?.[part.id] ?? ''} ${sign} ${text(ui.pin)}`
+    const sign = part.type === 'relay' ? relayPins[t.pin] : polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
+    return `${partText[part.type].name} ${badges?.[part.id] ?? ''} ${sign} ${ui.pin}`
   }
 
   const from = gesture?.kind === 'wire' && gesture.moved ? gesture.from : pending
@@ -259,14 +258,11 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
     return best
   }
 
-  const eventPart = event && circuit.parts.find((p) => p.id === event.target)
-  const eventAt = event && (eventPart ? { x: eventPart.x, y: eventPart.y - 78 } : middle(event.target))
-
   return (
     <div className={`bench ${view}`} ref={box} tabIndex={-1} onKeyDown={onKeyDown}>
       <svg
-        ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={text(ui.workspace)}
-        className={`${gesture?.kind === 'part' && gesture.moved ? 'dragging' : ''}${locked ? ' locked' : ''}`}
+        ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={ui.workspace}
+        className={gesture?.kind === 'part' && gesture.moved ? 'dragging' : ''}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)}
       >
         <Backdrop box={viewBox} view={view} />
@@ -291,66 +287,57 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
           return at && <circle key={`${t.part}${t.pin}`} className="gap" cx={at.x} cy={at.y} r="18" />
         })}
 
-        {eventAt && (
-          <g className="event" transform={`translate(${eventAt.x} ${eventAt.y})`}>
-            <circle r="25" />
-            <svg x="-15" y="-15" width="30" height="30">{event.kind === 'cut' ? <Scissors /> : event.kind === 'close' ? <Tap /> : <Rotate />}</svg>
-          </g>
-        )}
-
         {!gesture && !pending && !selected && hint && <HintHand hint={hint} circuit={circuit} middle={middle} />}
 
         {/* Pointers are handled on the whole bench. These targets serve the keyboard and screen readers. */}
-        {!locked && (
-          <g className="keys">
-            {circuit.parts.map((p) => {
-              const h = halfExtents(p)
-              const state = p.type === 'switch' ? (p.closed ? '●' : '○') : formatValue(p)
+        <g className="keys">
+          {circuit.parts.map((p) => {
+            const h = halfExtents(p)
+            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : formatValue(p)
+            return (
+              <rect
+                key={p.id} x={p.x - h.x} y={p.y - h.y} width={2 * h.x} height={2 * h.y} rx="16" tabIndex={0} role="button"
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  tapPart(p.id)
+                }}
+              />
+            )
+          })}
+          {!board && circuit.parts.flatMap((p) =>
+            pinsOf(p).map((t) => {
+              const at = pinPosition(p, t.pin)
               return (
-                <rect
-                  key={p.id} x={p.x - h.x} y={p.y - h.y} width={2 * h.x} height={2 * h.y} rx="16" tabIndex={0} role="button"
-                  aria-label={`${text(partText[p.type].name)} ${badges?.[p.id] ?? ''} ${state}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
-                  onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
+                <circle
+                  key={`${p.id}.${t.pin}`} cx={at.x} cy={at.y} r="17" tabIndex={0} role="button" aria-label={pinName(t)}
+                  aria-pressed={!!pending && sameTerminal(pending, t)}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter' && e.key !== ' ') return
                     e.preventDefault()
-                    tapPart(p.id)
+                    tapPin(t)
                   }}
                 />
               )
-            })}
-            {!board && circuit.parts.flatMap((p) =>
-              pinsOf(p).map((t) => {
-                const at = pinPosition(p, t.pin)
-                return (
-                  <circle
-                    key={`${p.id}.${t.pin}`} cx={at.x} cy={at.y} r="17" tabIndex={0} role="button" aria-label={pinName(t)}
-                    aria-pressed={!!pending && sameTerminal(pending, t)}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter' && e.key !== ' ') return
-                      e.preventDefault()
-                      tapPin(t)
-                    }}
-                  />
-                )
-              }),
-            )}
-          </g>
-        )}
+            }),
+          )}
+        </g>
       </svg>
 
-      {!locked && !gesture && selectedPart && (
+      {!gesture && selectedPart && (
         <div className="toolbar" role="toolbar">
           <PartTools circuit={source} part={selectedPart} onEdit={edit} onOperate={onOperate} />
-          <Tool label={text(ui.rotate)} onClick={() => edit(rotatePart(source, selectedPart.id, bounds))}><Rotate /></Tool>
-          <Tool label={text(ui.remove)} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
-          <Tool label={text(ui.about)} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
+          <Tool label={ui.rotate} onClick={() => edit(rotatePart(source, selectedPart.id, bounds))}><Rotate /></Tool>
+          <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
+          <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
         </div>
       )}
-      {!locked && !gesture && selectedWire && middle(selectedWire.id) && (
+      {!gesture && selectedWire && middle(selectedWire.id) && (
         <div className="toolbar" role="toolbar">
-          <Tool label={text(ui.cut)} onClick={() => remove(selectedWire.id)}><Scissors /></Tool>
-          <Tool label={text(ui.about)} onClick={() => onInfo('wire')}><Question /></Tool>
+          <Tool label={ui.cut} onClick={() => remove(selectedWire.id)}><Scissors /></Tool>
+          <Tool label={ui.about} onClick={() => onInfo('wire')}><Question /></Tool>
         </div>
       )}
     </div>

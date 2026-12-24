@@ -1,6 +1,5 @@
 import { parseCircuit } from './circuit/edit'
 import type { Circuit } from './circuit/types'
-import type { Lang } from './i18n'
 import type { View } from './parts/art'
 
 // Storage can be blocked or full. The page works without it, it just forgets.
@@ -39,13 +38,6 @@ export const saveIntroduced = (part: string) => remember('introduced', part)
 
 export const loadCircuit = (name: string): Circuit | null => parseCircuit(read(`circuit:${name}`))
 export const saveCircuit = (name: string, circuit: Circuit) => write(`circuit:${name}`, circuit)
-
-export function loadLang(): Lang {
-  const saved = read('lang')
-  if (saved === 'hu' || saved === 'en') return saved
-  return navigator.language.toLowerCase().startsWith('hu') ? 'hu' : 'en'
-}
-export const saveLang = (lang: Lang) => write('lang', lang)
 
 export const loadView = (): View => (read('view') === 'schematic' ? 'schematic' : 'picture')
 export const saveView = (view: View) => write('view', view)

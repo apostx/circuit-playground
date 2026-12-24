@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Circuit } from './circuit/types'
-import { LangContext, type InfoTopic, type Lang } from './i18n'
+import type { InfoTopic } from './texts'
 import { levels } from './levels/levels'
 import type { View } from './parts/art'
-import { loadDone, loadLang, loadView, loadXray, saveDone, saveLang, saveView, saveXray } from './storage'
+import { loadDone, loadView, loadXray, saveDone, saveView, saveXray } from './storage'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
@@ -15,17 +15,12 @@ const PLAY = ['play', 'play-board']
 export function App() {
   // Hash routes work on GitHub Pages without any server rules.
   const [hash, setHash] = useState(() => location.hash.slice(1))
-  const [lang, setLang] = useState<Lang>(loadLang)
   const [view, setView] = useState<View>(loadView)
   const [xray, setXray] = useState(loadXray)
   const [done, setDone] = useState(loadDone)
   const [info, setInfo] = useState<InfoTopic | null>(null)
   const incoming = useRef<Circuit | null>(null)
 
-  useEffect(() => {
-    document.documentElement.lang = lang
-    saveLang(lang)
-  }, [lang])
   useEffect(() => saveView(view), [view])
   useEffect(() => saveXray(xray), [xray])
   useEffect(() => {
@@ -43,8 +38,7 @@ export function App() {
     saveDone(id)
     setDone((list) => (list.includes(id) ? list : [...list, id]))
   }, [])
-  const onLang = () => setLang(lang === 'hu' ? 'en' : 'hu')
-  const shared = { view, onView: setView, xray, onXray: setXray, onLang, onInfo: setInfo }
+  const shared = { view, onView: setView, xray, onXray: setXray, onInfo: setInfo }
 
   const index = levels.findIndex((l) => hash === `level-${l.id}`)
   let screen
@@ -60,7 +54,7 @@ export function App() {
         }}
       />
     )
-  } else screen = <Home done={done} onLang={onLang} onInfo={setInfo} />
+  } else screen = <Home done={done} onInfo={setInfo} />
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
@@ -68,9 +62,9 @@ export function App() {
   }, [hash])
 
   return (
-    <LangContext value={lang}>
+    <>
       {screen}
       {info && <InfoCard key={info} topic={info} view={view} onClose={() => setInfo(null)} />}
-    </LangContext>
+    </>
   )
 }

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
-import { partText, ui, useText, type InfoTopic } from '../i18n'
+import { partText, ui, type InfoTopic } from '../texts'
 import { chapters, levels } from '../levels/levels'
 import { Flow } from './Flow'
 import { Check, Flask } from './Icons'
 import { Mini, MiniTopic } from './Mini'
-import { LangButton } from './TopBar'
 
 const COLS = 4
 
@@ -38,8 +37,7 @@ function track(a: Spot, b: Spot, cell: number): { d: string; length: number } {
   }
 }
 
-export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => void; onInfo: (topic: InfoTopic) => void }) {
-  const text = useText()
+export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTopic) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useEffect(() => {
@@ -55,9 +53,8 @@ export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => v
   return (
     <div className="home">
       <header className="home-top">
-        <h1>Circuit Playground</h1>
-        <LangButton onLang={onLang} />
-        <a className="primary" href="#play"><Flask />{text(ui.play)}</a>
+        <h1 translate="no">Circuit Playground</h1>
+        <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
       </header>
 
       <main>
@@ -66,7 +63,7 @@ export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => v
             <>
               <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
                 {chapters.map((_, r) => (
-                  <rect key={r} className="silk" x="4" y={r * row + 8} width={width - 8} height={row - 14} rx="12" />
+                  <rect key={r} className="silk" x="4" y={r * row + 8} width={Math.max(0, width - 8)} height={row - 14} rx="12" />
                 ))}
                 {spots.slice(1).map((b, i) => {
                   const { d, length } = track(spots[i], b, cell)
@@ -81,19 +78,19 @@ export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => v
                 })}
               </svg>
               {chapters.map((c, r) => (
-                <h2 key={r} style={{ top: r * row, [r % 2 ? 'right' : 'left']: 22 }}>{text(c.title)}</h2>
+                <h2 key={r} style={{ top: r * row, [r % 2 ? 'right' : 'left']: 22 }}>{c.title}</h2>
               ))}
               {levels.map((l, i) => (
                 <a
                   key={l.id} href={`#level-${l.id}`} className={`node${isDone(i) ? ' done' : ''}${i === nextUp ? ' next' : ''}`}
                   style={{ left: spots[i].x, top: spots[i].y, width: cell - 8 }}
-                  aria-label={`${i + 1}. ${text(ui.level)}: ${text(l.title)}${isDone(i) ? `, ${text(ui.done)}` : ''}`}
+                  aria-label={`${i + 1}. ${ui.level}: ${l.title}${isDone(i) ? `, ${ui.done}` : ''}`}
                 >
                   <span className="pad">
                     <Mini tight type="lamp" view="picture" light={isDone(i) ? 'bright' : 'dark'} />
-                    <b>{isDone(i) ? <Check /> : i + 1}</b>
+                    <b translate="no">{isDone(i) ? <Check /> : i + 1}</b>
                   </span>
-                  <span className="node-title">{text(l.title)}</span>
+                  <span className="node-title">{l.title}</span>
                 </a>
               ))}
             </>
@@ -101,7 +98,7 @@ export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => v
         </div>
 
         <section className="catalog" aria-labelledby="parts-title">
-          <h2 id="parts-title">{text(ui.parts)}</h2>
+          <h2 id="parts-title">{ui.parts}</h2>
           <div className="catalog-row">
             {([...PART_TYPES, 'wire', 'board'] as InfoTopic[]).map((topic) => (
               <button key={topic} type="button" onClick={() => onInfo(topic)}>
@@ -109,7 +106,7 @@ export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => v
                   <MiniTopic topic={topic} view="picture" />
                   <MiniTopic topic={topic} view="schematic" />
                 </span>
-                <span>{text(partText[topic].name)}</span>
+                <span>{partText[topic].name}</span>
               </button>
             ))}
           </div>

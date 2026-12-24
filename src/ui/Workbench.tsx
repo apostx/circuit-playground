@@ -4,7 +4,7 @@ import type { Circuit } from '../circuit/types'
 import { Bench, type BenchHandle, type BenchProps } from './Bench'
 import { BoardBench } from './BoardBench'
 
-export interface WorkbenchProps extends Omit<BenchProps, 'locked' | 'event' | 'board' | 'ref'> {
+export interface WorkbenchProps extends Omit<BenchProps, 'board' | 'ref'> {
   xray: boolean
   /** The schematic a breadboard is built from. New parts take their place from it. */
   plan?: Circuit

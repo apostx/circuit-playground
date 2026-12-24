@@ -1,0 +1,164 @@
+/**
+ * All words of the page, in plain English that a browser can translate well: short whole sentences,
+ * no idioms and no wordplay. Text only ever stands alone in its own HTML element (see `translate.test.tsx`).
+ */
+export const ui = {
+  play: 'Free play',
+  parts: 'Parts',
+  map: 'Map',
+  level: 'level',
+  done: 'done',
+  picture: 'Picture',
+  schematic: 'Schematic',
+  undo: 'Undo',
+  redo: 'Redo',
+  restart: 'Start over',
+  clear: 'Clear all',
+  test: 'Test',
+  next: 'Next level',
+  tryFree: 'Continue in free play',
+  close: 'Close',
+  rotate: 'Rotate',
+  remove: 'Remove (or double-click the part)',
+  cut: 'Cut (or double-click the wire)',
+  pull: 'Remove (or double-click the wire)',
+  about: 'What is this?',
+  unscrew: 'Unscrew the bulb',
+  screwIn: 'Screw the bulb in',
+  less: 'Less',
+  more: 'More',
+  flip: 'Turn around',
+  goal: 'Goal',
+  noSmoke: 'Nothing overheats',
+  passed: 'passed',
+  failed: 'failed',
+  workspace: 'Workbench',
+  tray: 'Available parts',
+  allDone: 'Every level is solved!',
+  deeper: 'More details',
+  pin: 'contact',
+  pause: 'Pause',
+  resume: 'Continue',
+  slow: 'Slow motion',
+  tape: 'The light over the last few seconds',
+  bench: 'Table',
+  xray: 'X-ray',
+  plan: 'Schematic',
+  hole: 'hole',
+}
+
+export const statusText = {
+  empty: 'No battery',
+  open: 'Open circuit',
+  blocked: 'No electric current',
+  closed: 'Closed circuit',
+  stored: 'Running on stored charge',
+  blinking: 'Blinking',
+  rattling: 'Switching too fast',
+  short: 'Short circuit!',
+  overload: 'Overload!',
+  polarity: 'Capacitor is backwards!',
+  unknown: 'This circuit cannot be calculated',
+}
+
+export const reasonText = {
+  missing: 'There are still parts in the tray.',
+  short: 'Short circuit: the current flows through a wire instead of the lamp.',
+  polarity: 'The capacitor is connected backwards.',
+  overload: 'Too much current. A resistor can limit it.',
+  reversed: 'The LED is connected backwards.',
+  gap: 'The circuit is open here.',
+  bypass: 'The electric current found another path.',
+  tooDim: 'This light is too dim.',
+  tooBright: 'This light is too bright.',
+  tooShort: 'The light went out too soon.',
+  staysOn: 'The light does not go out.',
+  noBlink: 'The lamp does not blink.',
+  tooFast: 'The lamp blinks too fast to see.',
+  together: 'Both lamps are lit at the same time.',
+  sameStrip: 'Both legs are in one metal strip, so they touch.',
+  unknown: 'This circuit cannot be calculated.',
+}
+
+export const lightText = {
+  dark: 'dark',
+  lit: 'lit',
+  dim: 'dim',
+  bright: 'bright',
+  fading: 'fades out',
+  flash: 'flashes once',
+  blink: 'blinks',
+}
+
+interface Explanation {
+  name: string
+  /** What it is and how it works, for someone who has never heard of it. */
+  what: string
+  /** What to do with the small live circuit, and what that shows. */
+  tryIt: string
+  more: string
+}
+
+const explain = (name: string, what: string, tryIt: string, more: string): Explanation => ({ name, what, tryIt, more })
+
+export const partText = {
+  battery: explain(
+    'Battery',
+    'A battery pushes electricity through a circuit, from its + end back to its − end. This flow is called current. The moving dots show it.',
+    'Choose two batteries. Together they push more current through the lamp, so it gets brighter.',
+    'The strength of the push is called voltage and is measured in volts (V). One battery here has 4.5 V. Two batteries in a row have 9 V.',
+  ),
+  lamp: explain(
+    'Lamp',
+    'A lamp turns electric current into light. The current heats a very thin wire inside the bulb until the wire glows.',
+    'Unscrew the bulb. This opens the circuit, so the current stops and the lamp goes dark.',
+    'More current makes the wire hotter and the light brighter. The current can enter a lamp from either side.',
+  ),
+  switch: explain(
+    'Switch',
+    'A switch opens and closes a circuit. When it is closed, current can pass through it. When it is open, there is a gap and the current stops.',
+    'Press the switch. The dots only move while it is closed.',
+    'In a circuit with a single path, the switch can be anywhere. A gap at any point stops the current everywhere in that path.',
+  ),
+  resistor: explain(
+    'Resistor',
+    'A resistor limits the current. It is harder for current to pass through a resistor than through a wire, so less current flows in the whole path.',
+    'Press + to increase the resistance. Less current flows, so the lamp gets dimmer.',
+    'Resistance is measured in ohms (Ω). A higher number means less current. The coloured bands on a resistor show this number.',
+  ),
+  led: explain(
+    'LED',
+    'An LED is a small light that needs very little current. Current can pass through it in only one direction.',
+    'Turn the LED around. Now it blocks the current and stays dark.',
+    'The + leg of the LED must face the + side of the battery. An LED also needs a resistor in its path. Without one, too much current flows and destroys the LED.',
+  ),
+  capacitor: explain(
+    'Capacitor',
+    'A capacitor stores electric charge. It fills up while the battery is connected. When the battery is switched off, the capacitor gives the charge back.',
+    'Open the switch. The LED keeps glowing until the capacitor is empty. The green bar shows how much charge is left.',
+    'The size of a capacitor is measured in microfarads (µF). A larger one stores more charge. When a capacitor is full, current stops flowing into it. The striped end is −. Connecting a capacitor backwards destroys it.',
+  ),
+  relay: explain(
+    'Relay',
+    'A relay is a switch that is moved by a magnet instead of a finger. Current in the coil makes the coil magnetic, and the magnet pulls the lever down.',
+    'Press the switch. Current flows through the coil, the lever moves, and the lamp lights up.',
+    'The lever always touches one of two contacts. While there is current in the coil, it touches the lower contact. Without current, a spring moves it back to the upper contact.',
+  ),
+  wire: explain(
+    'Wire',
+    'A wire is a metal path for electric current. It connects two parts, so current can pass from one to the other.',
+    'Cut the marked wire. The circuit is open now, so the lamp goes dark.',
+    'Drag from one contact to another to add a wire. Double-click a wire to cut it. If a wire connects + directly to −, far too much current flows and the battery overheats. This is a short circuit.',
+  ),
+  board: explain(
+    'Breadboard',
+    'A breadboard is a plate full of holes for building circuits. Metal strips are hidden under the holes. Legs that are plugged into the same strip are connected.',
+    'Press the eye to hide or show the metal strips.',
+    'Each column of five holes has one strip. The gap in the middle separates the upper columns from the lower columns. The + row and the − row each have one long strip. Only one leg fits into each hole.',
+  ),
+}
+
+/** Names of the relay's contacts, in pin order. */
+export const relayPins = ['coil 1', 'coil 2', 'lever', 'upper', 'lower']
+
+export type InfoTopic = keyof typeof partText

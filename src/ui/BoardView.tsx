@@ -135,7 +135,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
   const rail = (y: number, color: string) => <path d={`M-140 ${y}H140`} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
 
   return (
-    <g className={`circuit breadboard${xray ? ' xray' : ''}`}>
+    <g className={`circuit notranslate breadboard${xray ? ' xray' : ''}`}>
       <rect className="part-shadow" x={-BOARD.x + 5} y={-BOARD.y + 9} width={2 * BOARD.x} height={2 * BOARD.y} rx="14" />
       <rect className="plastic" x={-BOARD.x} y={-BOARD.y} width={2 * BOARD.x} height={2 * BOARD.y} rx="14" />
       <rect className="trench" x={-BOARD.x + 1.5} y="22" width={2 * BOARD.x - 3} height="16" />
