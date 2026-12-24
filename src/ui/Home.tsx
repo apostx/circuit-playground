@@ -15,11 +15,11 @@ interface Spot {
 
 function layout(width: number) {
   const cell = width / COLS
-  const row = Math.max(134, Math.min(164, cell * 1.05))
+  const row = Math.max(152, Math.min(182, cell * 1.05))
   const spots: Spot[] = levels.map((_, i) => {
     const r = Math.floor(i / COLS)
     const c = i % COLS
-    return { x: (r % 2 ? COLS - 1 - c : c) * cell + cell / 2, y: r * row + row * 0.46 }
+    return { x: (r % 2 ? COLS - 1 - c : c) * cell + cell / 2, y: r * row + row * 0.53 }
   })
   return { cell, row, spots, height: row * chapters.length }
 }
@@ -63,7 +63,7 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
             <>
               <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
                 {chapters.map((_, r) => (
-                  <rect key={r} className="silk" x="4" y={r * row + 8} width={Math.max(0, width - 8)} height={row - 14} rx="12" />
+                  <rect key={r} className="silk" style={{ '--row': `var(--r${r})` } as React.CSSProperties} x="4" y={r * row + 8} width={Math.max(0, width - 8)} height={row - 12} rx="12" />
                 ))}
                 {spots.slice(1).map((b, i) => {
                   const { d, length } = track(spots[i], b, cell)
@@ -78,12 +78,12 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
                 })}
               </svg>
               {chapters.map((c, r) => (
-                <h2 key={r} style={{ top: r * row, [r % 2 ? 'right' : 'left']: 22 }}>{c.title}</h2>
+                <h2 key={r} style={{ '--row': `var(--r${r})`, top: r * row, [r % 2 ? 'right' : 'left']: 22 } as React.CSSProperties}>{c.title}</h2>
               ))}
               {levels.map((l, i) => (
                 <a
                   key={l.id} href={`#level-${l.id}`} className={`node${isDone(i) ? ' done' : ''}${i === nextUp ? ' next' : ''}`}
-                  style={{ left: spots[i].x, top: spots[i].y, width: cell - 8 }}
+                  style={{ left: spots[i].x, top: spots[i].y, width: cell - 8, '--row': `var(--r${Math.floor(i / COLS)})` } as React.CSSProperties}
                   aria-label={`${i + 1}. ${ui.level}: ${l.title}${isDone(i) ? `, ${ui.done}` : ''}`}
                 >
                   <span className="pad">

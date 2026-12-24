@@ -6,7 +6,7 @@ import { key, type Circuit, type Part, type Point } from '../circuit/types'
 import { glow, PartArt, type View } from '../parts/art'
 import { Flow } from './Flow'
 
-export const CABLES = ['#5bc8ff', '#ff9fc4', '#c3a6ff', '#ffffff', '#ffb067']
+export const CABLES = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)']
 
 export function pathData(points: Point[], radius: number): string {
   if (points.length < 2) return ''
@@ -80,9 +80,10 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
         const d = pathData(path, radius)
         const { current = 0, hot = false } = sim.wires[w.id] ?? {}
         return (
-          <g key={w.id} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
+          <g key={w.id} style={{ '--cable': CABLES[w.color] } as React.CSSProperties} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
             <path className="wire-edge" d={d} />
-            <path className="wire-core" d={d} style={picture ? { stroke: CABLES[w.color] } : undefined} />
+            <path className="wire-core" d={d} />
+            {picture && <path className="wire-shine" d={d} />}
             <Flow d={d} length={pathLength(path)} current={current} hot={hot} arrowAt={longestSegment(path)} />
           </g>
         )
@@ -103,8 +104,8 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
           const plug = plugs.get(id)
           return picture ? (
             <g key={id} className="pin" transform={`translate(${at.x} ${at.y})`}>
-              <circle r="11" fill="#d9a65a" stroke="#16263f" strokeWidth="2.5" />
-              <circle r="5.5" fill={plug ? plug.color : '#4a3210'} stroke={plug ? '#16263f' : 'none'} strokeWidth="2" />
+              <circle className="pin-ring" r="11" />
+              <circle r={plug ? 6.5 : 5} fill={plug ? plug.color : 'var(--pin-hole)'} />
             </g>
           ) : (
             <circle key={id} className="pin" cx={at.x} cy={at.y} r={plug ? 4 : 6} fill="#fff" stroke="#16263f" strokeWidth={plug ? 2 : 2.5} />
@@ -163,14 +164,14 @@ export function Halos({ parts, sim, strength, size = 1, at }: { parts: Part[]; s
     <>
       <defs>
         <radialGradient id={`${uid}warm`}>
-          <stop stopColor="#ffd43b" stopOpacity=".85" />
-          <stop offset=".45" stopColor="#ffd43b" stopOpacity=".28" />
-          <stop offset="1" stopColor="#ffd43b" stopOpacity="0" />
+          <stop style={{ stopColor: 'var(--halo)' }} stopOpacity=".85" />
+          <stop offset=".45" style={{ stopColor: 'var(--halo)' }} stopOpacity=".28" />
+          <stop offset="1" style={{ stopColor: 'var(--halo)' }} stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${uid}red`}>
-          <stop stopColor="#ff5a4d" stopOpacity=".85" />
-          <stop offset=".45" stopColor="#ff5a4d" stopOpacity=".28" />
-          <stop offset="1" stopColor="#ff5a4d" stopOpacity="0" />
+          <stop style={{ stopColor: 'var(--led)' }} stopOpacity=".85" />
+          <stop offset=".45" style={{ stopColor: 'var(--led)' }} stopOpacity=".28" />
+          <stop offset="1" style={{ stopColor: 'var(--led)' }} stopOpacity="0" />
         </radialGradient>
       </defs>
 

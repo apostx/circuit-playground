@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Circuit } from './circuit/types'
 import type { InfoTopic } from './texts'
 import { levels } from './levels/levels'
-import type { View } from './parts/art'
+import { Paints, type View } from './parts/art'
 import { loadDone, loadView, loadXray, saveDone, saveView, saveXray } from './storage'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
@@ -63,6 +63,7 @@ export function App() {
 
   return (
     <>
+      <Paints />
       {screen}
       {info && <InfoCard key={info} topic={info} view={view} onClose={() => setInfo(null)} />}
     </>

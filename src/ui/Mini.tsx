@@ -70,12 +70,11 @@ export function MiniWire({ view }: { view: View }) {
     <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
       {view === 'picture' ? (
         <>
-          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#16263f" strokeWidth="15" strokeLinecap="round" />
-          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#5bc8ff" strokeWidth="10" strokeLinecap="round" />
+          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="var(--c0)" strokeWidth="11" strokeLinecap="round" />
           {[[-48, 22], [48, -22]].map(([x, y]) => (
             <g key={x} transform={`translate(${x} ${y})`}>
-              <circle r="12" fill="#d9a65a" stroke="#16263f" strokeWidth="2.5" />
-              <circle r="5.5" fill="#5bc8ff" stroke="#16263f" strokeWidth="2" />
+              <circle className="pin-ring" r="12" />
+              <circle r="6.5" fill="var(--c0)" />
             </g>
           ))}
         </>
@@ -98,8 +97,8 @@ export function MiniBoard({ view }: { view: View }) {
     <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
       {view === 'picture' ? (
         <>
-          <rect x="-54" y="-44" width="108" height="94" rx="10" fill="#f7f5ec" stroke="#16263f" strokeWidth="2.5" />
-          <path d="M-52 5H52" stroke="#d8d4c3" strokeWidth="8" />
+          <rect x="-54" y="-44" width="108" height="94" rx="10" fill="var(--plastic)" />
+          <path d="M-52 5H52" stroke="var(--trench)" strokeWidth="8" />
           <path d="M-18-29V-5" stroke="#f0b45c" strokeWidth="12" strokeLinecap="round" />
           <path d={rows.flatMap((y) => columns.map((x) => `M${x - 3} ${y - 3}h6v6h-6z`)).join('')} fill="#3b4350" />
         </>

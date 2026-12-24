@@ -160,7 +160,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
   return (
-    <main className={`screen ${view}`}>
+    <main className={`screen ${view}`} style={{ '--row': `var(--r${Math.floor(levels.indexOf(level) / 4)})` } as React.CSSProperties}>
       <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} />}
