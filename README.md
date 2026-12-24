@@ -2,13 +2,15 @@
 
 Circuit Playground is a browser-based electronics playground for complete beginners, including children. The goal is to take a learner from lighting their first bulb to drawing a schematic and designing a printed circuit board (PCB) for a circuit they understand.
 
-![The level map: a circuit board where every finished level lights a lamp](docs/map.png)
+![The level map: every finished level lights a lamp on the way](docs/map.png)
 
 | Levels | Parts |
 | --- | --- |
 | ![A level that tests a two-switch circuit against its pictorial goal](docs/level.png) | ![The capacitor card with a small live circuit to try](docs/part.png) |
 
 ![Two lamps on a breadboard, with the metal strips under the holes visible and the schematic next to it](docs/board.png)
+
+![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
 
@@ -20,6 +22,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole, and the board draws its own schematic while it is being built. Free play has a breadboard too.
 - **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, two legs in one strip are pointed out, and a failed test stops in the state that went wrong.
 - **Quick to change.** A double click cuts a wire or removes a part, and undo brings it back. Mouse, touch and keyboard all work. Progress is kept in the browser.
+- **Three themes**: Toy box, Daylight and Night, behind the palette button at the top. The browser remembers the choice.
 - **Any language the browser can translate.** The page is written in plain English, and every text is built so that the translator of the browser can replace it while the circuit keeps running.
 
 PCB layout is not built yet. Relays do not fit the breadboard. The [original lamp demo](docs/lamp.html) is still in the repository.
@@ -48,7 +51,10 @@ Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/parts/art.tsx` | Both drawings of every part. |
+| `src/themes.css` | The colours of the three themes as variables. `theme.test.ts` checks that no theme misses one and that text stays readable. |
 | `src/texts.ts` | All other words of the page. `translate.test.tsx` checks that a browser can translate them safely. |
+
+To add a theme, add a block to `themes.css`, its name to `THEMES` in `theme.ts` and a label to `texts.ts`.
 
 To add a level, add an entry to `levels.ts` and a working design to `solutions` in `levels.test.ts`. The tests check that it starts unsolved and can be solved with the parts provided.
 

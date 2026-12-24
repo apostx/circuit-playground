@@ -87,10 +87,10 @@ export function Backdrop({ box, view }: { box: Box; view: View }) {
     <>
       <defs>
         <pattern id={`grid-${view}`} width={picture ? 40 : 20} height={picture ? 40 : 20} patternUnits="userSpaceOnUse">
-          {picture ? <circle cx="20" cy="20" r="2" fill="#1f7a64" /> : <path d="M20 0H0V20" fill="none" stroke="#cbdff0" strokeWidth="1.2" />}
+          {picture ? <circle cx="20" cy="20" r="2" fill="var(--dot)" /> : <path d="M20 0H0V20" fill="none" stroke="var(--rule)" strokeWidth="1.2" />}
         </pattern>
       </defs>
-      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={picture ? '#0e5a47' : '#fdfdf8'} />
+      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={picture ? 'var(--canvas)' : 'var(--paper)'} />
       <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={`url(#grid-${view})`} />
     </>
   )

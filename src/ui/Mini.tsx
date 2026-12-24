@@ -70,20 +70,19 @@ export function MiniWire({ view }: { view: View }) {
     <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
       {view === 'picture' ? (
         <>
-          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#16263f" strokeWidth="15" strokeLinecap="round" />
-          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="#5bc8ff" strokeWidth="10" strokeLinecap="round" />
+          <path d="M-48 22C-20-60 20 70 48-22" fill="none" stroke="var(--cable-0)" strokeWidth="11" strokeLinecap="round" />
           {[[-48, 22], [48, -22]].map(([x, y]) => (
             <g key={x} transform={`translate(${x} ${y})`}>
-              <circle r="12" fill="#d9a65a" stroke="#16263f" strokeWidth="2.5" />
-              <circle r="5.5" fill="#5bc8ff" stroke="#16263f" strokeWidth="2" />
+              <circle className="pin-ring" r="12" />
+              <circle r="6.5" fill="var(--cable-0)" />
             </g>
           ))}
         </>
       ) : (
-        <g stroke="#16263f" strokeWidth="3" fill="none">
+        <g stroke="var(--ink)" strokeWidth="3" fill="none">
           <path d="M-52 20H0V-20H52" />
-          <circle cx="-52" cy="20" r="4" fill="#16263f" />
-          <circle cx="52" cy="-20" r="4" fill="#16263f" />
+          <circle cx="-52" cy="20" r="4" fill="var(--ink)" />
+          <circle cx="52" cy="-20" r="4" fill="var(--ink)" />
         </g>
       )}
     </svg>
@@ -98,15 +97,15 @@ export function MiniBoard({ view }: { view: View }) {
     <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
       {view === 'picture' ? (
         <>
-          <rect x="-54" y="-44" width="108" height="94" rx="10" fill="#f7f5ec" stroke="#16263f" strokeWidth="2.5" />
-          <path d="M-52 5H52" stroke="#d8d4c3" strokeWidth="8" />
-          <path d="M-18-29V-5" stroke="#f0b45c" strokeWidth="12" strokeLinecap="round" />
-          <path d={rows.flatMap((y) => columns.map((x) => `M${x - 3} ${y - 3}h6v6h-6z`)).join('')} fill="#3b4350" />
+          <rect x="-54" y="-44" width="108" height="94" rx="10" fill="var(--plastic)" />
+          <path d="M-52 5H52" stroke="var(--trench)" strokeWidth="8" />
+          <path d="M-18-29V-5" stroke="var(--strip-used)" strokeWidth="12" strokeLinecap="round" />
+          <path d={rows.flatMap((y) => columns.map((x) => `M${x - 3} ${y - 3}h6v6h-6z`)).join('')} fill="var(--hole)" />
         </>
       ) : (
-        <g stroke="#16263f" strokeWidth="3" strokeLinecap="round" fill="none">
+        <g stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" fill="none">
           {columns.map((x) => <path key={x} d={`M${x}-32V-4M${x} 14V42`} />)}
-          {columns.flatMap((x) => [-32, -18, -4, 14, 28, 42].map((y) => <circle key={`${x},${y}`} cx={x} cy={y} r="3.5" fill="#fff" strokeWidth="2.5" />))}
+          {columns.flatMap((x) => [-32, -18, -4, 14, 28, 42].map((y) => <circle key={`${x},${y}`} cx={x} cy={y} r="3.5" fill="var(--paper)" strokeWidth="2.5" />))}
         </g>
       )}
     </svg>

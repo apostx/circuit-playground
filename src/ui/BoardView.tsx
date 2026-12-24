@@ -3,7 +3,7 @@ import { stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { DEFAULT_OHMS, type Circuit, type Part, type Point } from '../circuit/types'
-import { BatteryBody, Bulb, CapacitorBody, formatValue, glow, INK, LedBody, ResistorBody, Smoke, SwitchBody } from '../parts/art'
+import { BatteryBody, Bulb, CapacitorBody, formatValue, glow, LedBody, ResistorBody, Smoke, SwitchBody } from '../parts/art'
 import { CABLES, Halos } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -129,7 +129,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
   const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOf(part, circuit) }))
   const used = new Set(circuit.parts.flatMap((p) => p.holes ?? []).concat(circuit.wires.flatMap((w) => [w.a.pin, w.b.pin])).map(stripOf))
   const tips = [
-    ...circuit.parts.flatMap((p) => p.holes!.map((h, pin) => ({ h, color: p.type === 'battery' ? (pin === 0 ? '#ff6b4a' : '#4d6b8f') : '#c5d0d6' }))),
+    ...circuit.parts.flatMap((p) => p.holes!.map((h, pin) => ({ h, color: p.type === 'battery' ? (pin === 0 ? '#ff6b4a' : 'var(--cable-minus)') : 'var(--metal)' }))),
     ...circuit.wires.flatMap((w) => [w.a.pin, w.b.pin].map((h) => ({ h, color: CABLES[w.color] }))),
   ]
   const rail = (y: number, color: string) => <path d={`M-140 ${y}H140`} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
@@ -162,9 +162,9 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
         const line = jumperCurve(holePosition(w.a.pin), holePosition(w.b.pin))
         const { current = 0, hot = false } = sim.wires[w.id] ?? {}
         return (
-          <g key={w.id} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
+          <g key={w.id} style={{ '--cable': CABLES[w.color] } as React.CSSProperties} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
             <path className="wire-edge" d={line.d} />
-            <path className="wire-core" d={line.d} style={{ stroke: CABLES[w.color] }} />
+            <path className="wire-core" d={line.d} />
             <Flow d={line.d} length={line.length} current={current} hot={hot} />
           </g>
         )
@@ -205,7 +205,7 @@ function Plus({ lead }: { lead: Point[] }) {
 
 function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, Curve] }) {
   const cable = part.type === 'battery'
-  const colors = cable ? ['#ff6b4a', '#4d6b8f'] : ['#c5d0d6', '#c5d0d6']
+  const colors = cable ? ['#ff6b4a', 'var(--cable-minus)'] : ['var(--metal)', 'var(--metal)']
   return (
     <g className={`leads${cable ? ' cable' : ''}`}>
       {leads.map((lead, i) => (
@@ -246,7 +246,7 @@ function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at: Point
     case 'switch':
       body = (
         <>
-          <rect x="-41" y="-17" width="82" height="34" rx="8" fill="#38506f" stroke={INK} strokeWidth="2.5" />
+          <rect x="-41" y="-17" width="82" height="34" rx="8" fill="var(--switch-base)" />
           <SwitchBody closed={part.closed} />
         </>
       )

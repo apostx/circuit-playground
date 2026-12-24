@@ -45,6 +45,8 @@ export const ui = {
   xray: 'X-ray',
   plan: 'Schematic',
   hole: 'hole',
+  theme: 'Color theme',
+  themes: { toy: 'Toy box', day: 'Daylight', night: 'Night' },
 }
 
 export const statusText = {

@@ -5,8 +5,9 @@ import { isTimed } from '../circuit/simulate'
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { reasonText, ui, type InfoTopic } from '../texts'
 import { applyRow, evaluate, holdOf, naturalRoles, type Reason, type Verdict } from '../levels/evaluate'
-import { hasStates, levels, stockLeft, type Level } from '../levels/levels'
+import { chapterOf, hasStates, levels, stockLeft, type Level } from '../levels/levels'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
+import { chapterColor } from '../theme'
 import type { BenchHandle } from './Bench'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
@@ -160,7 +161,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
   return (
-    <main className={`screen ${view}`}>
+    <main className={`screen ${view}`} style={chapterColor(chapterOf(level))}>
       <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} />}

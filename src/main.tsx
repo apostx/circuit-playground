@@ -1,8 +1,14 @@
-import '@fontsource-variable/gabarito'
+import '@fontsource-variable/baloo-2'
+import '@fontsource-variable/figtree'
+import '@fontsource-variable/outfit'
+import './themes.css'
 import './styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { applyTheme, currentTheme } from './theme'
+
+applyTheme(currentTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
