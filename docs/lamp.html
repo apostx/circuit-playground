@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light the lamp | Circuit Playground</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#eef3f6;color:#20364a;font:16px/1.5 system-ui,sans-serif}
+main {max-width:640px;margin:5vh auto;padding:clamp(14px,4vw,32px);background:white;border-radius:20px}
+h1 {margin:0 0 12px;font-size:1.55rem}
+label,button {cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+input {accent-color:#086958;width:18px;height:18px}
+svg {display:block;width:100%;background:#f5f9fb;border-radius:12px}
+.actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button {border:1px solid #086958;color:#086958;background:white;padding:8px 14px;border-radius:10px;font:inherit;justify-content:center;flex:auto}
+button:first-child {background:#086958;color:white}
+p {margin:16px 0 0;min-height:3em}
+@media (prefers-reduced-motion:no-preference) {.lever {transition:transform .2s}}
+</style>
+<main>
+<h1>Can you light the lamp?</h1>
+<label><input type="checkbox" id="view"> Schematic view</label>
+<svg viewBox="0 0 420 260" role="img" aria-label="A battery, switch and lamp with a removable return wire" aria-describedby="status">
+<defs><radialGradient id="glow"><stop stop-color="#ffce36"/><stop offset="1" stop-color="#ffce36" stop-opacity="0"/></radialGradient></defs>
+<style>
+.symbols,.light,.bridge,.schematic .parts {display:none}
+.schematic .symbols,.on .light,.connected .bridge {display:inline}
+.wire {stroke-width:5}
+.schematic .wire {stroke-width:2.4}
+.on .wire {stroke:#d57309}
+.lever {transform-origin:170px 59px;transform:rotate(-25deg)}
+.closed .lever {transform:rotate(0deg)}
+</style>
+<g stroke="#20364a" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path class="wire" d="M66 123V59H170M249 59H350V103M350 161V214H249M170 214H66V140"/>
+  <path class="wire bridge" d="M249 214H170"/>
+  <path class="wire lever" d="M170 59H249"/>
+  <g fill="#fff" stroke-width="3"><circle cx="170" cy="59" r="5"/><circle cx="249" cy="59" r="5"/><circle cx="249" cy="214" r="5"/><circle cx="170" cy="214" r="5"/></g>
+  <circle class="light" fill="url(#glow)" stroke="none" cx="350" cy="125" r="68"/>
+  <g class="parts">
+    <rect x="57" y="85" width="18" height="12" rx="3" fill="#b9c9d6"/>
+    <rect x="44" y="93" width="44" height="87" rx="6" fill="#e1e9ee"/>
+    <path d="M45 115H87V100Q87 94 81 94H51Q45 94 45 100Z" fill="#ffae49" stroke="none"/>
+    <path d="M60 105H72M66 99V111M60 166H72"/>
+    <path d="M333 149C333 138 318 134 318 113A32 32 0 0 1 382 113C382 134 367 138 367 149Z" fill="#fff"/>
+    <circle class="light" cx="350" cy="114" r="30" stroke="none" fill="#ffdb57"/>
+    <path d="M342 149L336 112L344 119L350 111L356 119L364 112L358 149"/>
+    <rect x="333" y="149" width="34" height="21" rx="5" fill="#d2dee6"/><path d="M334 156H366M334 163H366"/>
+  </g>
+  <g class="symbols">
+    <path d="M39 123H93M52 140H80M93 105V117M87 111H99M88 151H98"/>
+    <circle cx="350" cy="132" r="29"/><path d="M329.5 111.5L370.5 152.5M370.5 111.5L329.5 152.5"/>
+  </g>
+</g>
+<g fill="#344c60" font-family="system-ui,sans-serif" font-size="16" text-anchor="middle">
+  <text x="210" y="89">Switch</text><text x="210" y="244">Return wire</text>
+</g>
+</svg>
+<div class="actions">
+  <button id="switch">Close switch</button>
+  <button id="wire">Connect wire</button>
+</div>
+<p role="status" id="status">The switch is open and the return wire is missing.</p>
+</main>
+<script>
+const circuit = document.querySelector('svg')
+const lever = document.getElementById('switch')
+const wire = document.getElementById('wire')
+const view = document.getElementById('view')
+const message = document.getElementById('status')
+let closed = false
+let connected = false
+
+function render() {
+  circuit.classList.toggle('schematic', view.checked)
+  circuit.classList.toggle('closed', closed)
+  circuit.classList.toggle('connected', connected)
+  circuit.classList.toggle('on', closed && connected)
+  lever.textContent = closed ? 'Open switch' : 'Close switch'
+  wire.textContent = connected ? 'Disconnect wire' : 'Connect wire'
+  message.textContent = closed
+    ? connected
+      ? 'The lamp lights up! Current flows around the complete loop.'
+      : 'The switch is closed, but the missing return wire leaves a gap.'
+    : connected
+      ? 'The wire is connected. The open switch still breaks the loop.'
+      : 'The switch is open and the return wire is missing.'
+}
+
+lever.onclick = () => { closed = !closed; render() }
+wire.onclick = () => { connected = !connected; render() }
+view.onchange = render
+render()
+</script>
+</html>
