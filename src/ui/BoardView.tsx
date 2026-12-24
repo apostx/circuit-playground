@@ -1,0 +1,261 @@
+import type { ReactNode } from 'react'
+import { stripCurrents } from '../circuit/board'
+import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
+import { partSim, type PartSim, type Sim } from '../circuit/simulate'
+import { DEFAULT_OHMS, type Circuit, type Part, type Point } from '../circuit/types'
+import { BatteryBody, Bulb, CapacitorBody, formatValue, glow, INK, LedBody, ResistorBody, Smoke, SwitchBody } from '../parts/art'
+import { CABLES, Halos } from './CircuitView'
+import { Flow } from './Flow'
+
+/** Half size of the plastic. */
+export const BOARD = { x: 152, y: 152 }
+const SIZE = 0.62
+
+const round = (n: number) => Math.round(n * 10) / 10
+const at = (p: Point) => `${round(p.x)} ${round(p.y)}`
+
+interface Curve {
+  d: string
+  points: Point[]
+  length: number
+}
+
+function curve(points: Point[], d: string): Curve {
+  const length = points.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y)), 0)
+  return { d, points, length }
+}
+
+const straight = (...points: Point[]) => curve(points, `M${points.map(at).join('L')}`)
+
+function bezier(a: Point, c1: Point, c2: Point, b: Point): Curve {
+  const points = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12
+    const [p, q, r, s] = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]
+    return { x: p * a.x + q * c1.x + r * c2.x + s * b.x, y: p * a.y + q * c1.y + r * c2.y + s * b.y }
+  })
+  return curve(points, `M${at(a)}C${at(c1)} ${at(c2)} ${at(b)}`)
+}
+
+/** A jumper stands up from the board in an arc, so it never hides under the strip it connects. */
+export function jumperCurve(a: Point, b: Point): Curve {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const length = Math.hypot(dx, dy) || 1
+  let [nx, ny] = [-dy / length, dx / length]
+  if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx < 0)) [nx, ny] = [-nx, -ny]
+  const lift = Math.min(34, 7 + length * 0.2)
+  const bow = (p: Point, along: number): Point => ({ x: p.x + dx * along + nx * lift, y: p.y + dy * along + ny * lift })
+  return bezier(a, bow(a, 0.2), bow(a, 0.8), b)
+}
+
+export interface Placement {
+  /** Middle of the body, for touch and for toolbars. */
+  body: Point
+  half: Point
+  light: Point
+  angle: number
+  leads: [Curve, Curve]
+}
+
+export const BATTERY_X = -184
+const batteryY = (index: number) => (index === 0 ? -66 : 62)
+
+/** Where the body of a part sits between its two holes, and how the legs reach them. */
+export function placementOf(part: Part, circuit: Circuit): Placement {
+  const [a, b] = part.holes!.map(holePosition)
+  if (part.type === 'battery') {
+    const y = batteryY(circuit.parts.filter((p) => p.type === 'battery').indexOf(part))
+    const [top, bottom] = [{ x: BATTERY_X, y: y - 46 }, { x: BATTERY_X, y: y + 42 }]
+    // The narrow gap between battery and board is where a cable climbs back up.
+    const climb = (p: Point) => bezier(bottom, { x: BATTERY_X + 6, y: bottom.y + 56 }, { x: -138, y: bottom.y - 10 }, p)
+    return {
+      body: { x: BATTERY_X, y }, half: { x: 24, y: 46 }, light: { x: BATTERY_X, y }, angle: 90,
+      leads: [
+        bezier(a, { x: a.x - 14, y: a.y - 26 }, { x: BATTERY_X, y: top.y - 34 }, top),
+        b.x < -80 && b.y < bottom.y - 30 ? climb(b) : bezier(bottom, { x: BATTERY_X, y: bottom.y + 30 }, { x: b.x - 24, y: b.y + 24 }, b),
+      ],
+    }
+  }
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  if (part.type === 'lamp' || part.type === 'led') {
+    // These stand upright, with the light above their legs.
+    const lamp = part.type === 'lamp'
+    const foot = { x: mid.x, y: mid.y - 5 }
+    const side = a.x <= b.x ? 5 : -5
+    const light = { x: mid.x, y: foot.y - (lamp ? 32 : 17) }
+    return {
+      body: { x: mid.x, y: foot.y - (lamp ? 24 : 12) }, half: lamp ? { x: 19, y: 27 } : { x: 15, y: 16 }, light, angle: 0,
+      leads: [straight(a, { x: foot.x - side, y: foot.y }), straight({ x: foot.x + side, y: foot.y }, b)],
+    }
+  }
+  const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length]
+  const reach = part.type === 'switch' ? 24 : 20
+  // With its legs close together a body bends to the side to leave the holes visible.
+  const squeeze = length < 2 * reach + 8 ? 17 : 0
+  const body = { x: mid.x - (uy === 0 ? 0 : squeeze * -Math.sign(uy)), y: mid.y - (uy === 0 ? squeeze : 0) }
+  return {
+    body, half: Math.abs(ux) > Math.abs(uy) ? { x: 23, y: 14 } : { x: 14, y: 23 }, light: body, angle: (Math.atan2(uy, ux) * 180) / Math.PI,
+    leads: [
+      straight(a, { x: body.x - ux * reach, y: body.y - uy * reach }),
+      straight({ x: body.x + ux * reach, y: body.y + uy * reach }, b),
+    ],
+  }
+}
+
+const HOLE_PATH = Array.from({ length: HOLES }, (_, h) => {
+  const { x, y } = holePosition(h)
+  return `M${x - 3} ${y - 3}h6v6h-6z`
+}).join('')
+
+function stripBox(strip: string) {
+  const holes = STRIPS.get(strip)!
+  const [first, last] = [holePosition(holes[0]), holePosition(holes[holes.length - 1])]
+  return { x: first.x - 7.5, y: first.y - 7.5, width: last.x - first.x + 15, height: last.y - first.y + 15, rx: 7.5 }
+}
+
+interface Props {
+  circuit: Circuit
+  sim: Sim
+  /** Look through the plastic at the metal strips. */
+  xray: boolean
+  selected?: string | null
+  /** Strips to light up, for example under the pointer. */
+  lit?: string[]
+  badges?: Record<string, number>
+  marked?: string[]
+}
+
+export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, marked = [] }: Props) {
+  const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOf(part, circuit) }))
+  const used = new Set(circuit.parts.flatMap((p) => p.holes ?? []).concat(circuit.wires.flatMap((w) => [w.a.pin, w.b.pin])).map(stripOf))
+  const tips = [
+    ...circuit.parts.flatMap((p) => p.holes!.map((h, pin) => ({ h, color: p.type === 'battery' ? (pin === 0 ? '#ff6b4a' : '#4d6b8f') : '#c5d0d6' }))),
+    ...circuit.wires.flatMap((w) => [w.a.pin, w.b.pin].map((h) => ({ h, color: CABLES[w.color] }))),
+  ]
+  const rail = (y: number, color: string) => <path d={`M-140 ${y}H140`} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
+
+  return (
+    <g className={`circuit breadboard${xray ? ' xray' : ''}`}>
+      <rect className="part-shadow" x={-BOARD.x + 5} y={-BOARD.y + 9} width={2 * BOARD.x} height={2 * BOARD.y} rx="14" />
+      <rect className="plastic" x={-BOARD.x} y={-BOARD.y} width={2 * BOARD.x} height={2 * BOARD.y} rx="14" />
+      <rect className="trench" x={-BOARD.x + 1.5} y="22" width={2 * BOARD.x - 3} height="16" />
+      {rail(-143, '#e8482c')}
+      {rail(-97, '#2f5fa8')}
+      <g strokeWidth="2.5" strokeLinecap="round">
+        <path d="M-145.5-134v8M-149.5-130h8" stroke="#e8482c" />
+        <path d="M-149.5-110h8" stroke="#2f5fa8" />
+      </g>
+      {[1, 5, 10, 14].map((n) => <text key={n} className="column" x={(n - 1 - (COLS - 1) / 2) * PITCH} y="-83">{n}</text>)}
+
+      {xray && [...STRIPS.keys()].map((s) => <rect key={s} className={`strip${used.has(s) ? ' used' : ''}`} {...stripBox(s)} />)}
+      {lit.map((s) => <rect key={s} className="strip lit-strip" {...stripBox(s)} />)}
+      <path className="holes" d={HOLE_PATH} />
+      {xray && stripCurrents(circuit, sim).map(({ from, to, current }) => {
+        const line = straight(holePosition(from), holePosition(to))
+        return <Flow key={`${from}-${to}`} d={line.d} length={line.length} current={current} />
+      })}
+
+      <Halos parts={circuit.parts} sim={sim} strength={0.9} size={0.62} at={(p) => placed.find((q) => q.part === p)!.light} />
+
+      {placed.map(({ part, own, leads }) => <Leads key={part.id} part={part} own={own} leads={leads} />)}
+      {circuit.wires.map((w) => {
+        const line = jumperCurve(holePosition(w.a.pin), holePosition(w.b.pin))
+        const { current = 0, hot = false } = sim.wires[w.id] ?? {}
+        return (
+          <g key={w.id} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
+            <path className="wire-edge" d={line.d} />
+            <path className="wire-core" d={line.d} style={{ stroke: CABLES[w.color] }} />
+            <Flow d={line.d} length={line.length} current={current} hot={hot} />
+          </g>
+        )
+      })}
+      {tips.map(({ h, color }) => {
+        const p = holePosition(h)
+        return <circle key={h} className="tip" cx={p.x} cy={p.y} r="4.5" fill={color} />
+      })}
+      {placed.map(({ part, own, body, half, light, angle, leads }) => {
+        const ring = selected === part.id || marked.includes(part.id)
+        const label = formatValue(part)
+        return (
+          <g key={part.id} className={`part ${part.type}${marked.includes(part.id) ? ' marked' : ''}`}>
+            {ring && <rect className="part-ring" x={body.x - half.x - 5} y={body.y - half.y - 5} width={2 * half.x + 10} height={2 * half.y + 10} rx="12" />}
+            <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} />
+            {(part.type === 'led' || part.type === 'capacitor') && <Plus lead={leads[0].points} />}
+            {label && <text className="value on-board" x={body.x + (half.x < half.y ? half.x + 5 : 0)} y={body.y + (half.x < half.y ? 4 : half.y + 11)} style={half.x < half.y ? { textAnchor: 'start' } : undefined}>{label}</text>}
+            {badges?.[part.id] !== undefined && (
+              <g className="badge" transform={`translate(${body.x + half.x} ${body.y - half.y + 2})`}>
+                <circle r="9" />
+                <text y="4" style={{ fontSize: 12 }}>{badges[part.id]}</text>
+              </g>
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+/** Marks the positive leg next to its hole. */
+function Plus({ lead }: { lead: Point[] }) {
+  const [hole, body] = lead
+  const up = Math.abs(body.x - hole.x) >= Math.abs(body.y - hole.y)
+  const p = up ? { x: hole.x, y: hole.y - 11 } : { x: hole.x - 11, y: hole.y }
+  return <path className="plus" d={`M${p.x} ${p.y - 4}v8M${p.x - 4} ${p.y}h8`} />
+}
+
+function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, Curve] }) {
+  const cable = part.type === 'battery'
+  const colors = cable ? ['#ff6b4a', '#4d6b8f'] : ['#c5d0d6', '#c5d0d6']
+  return (
+    <g className={`leads${cable ? ' cable' : ''}`}>
+      {leads.map((lead, i) => (
+        <g key={i}>
+          <path className="lead-edge" d={lead.d} />
+          <path className="lead-core" d={lead.d} stroke={colors[i]} />
+          {!(part.type === 'lamp' && part.out) && <Flow d={lead.d} length={lead.length} current={own.current} hot={own.over} />}
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at: Point; angle: number }) {
+  const upright = `rotate(${-angle})`
+  const light = glow(own.light)
+  let body: ReactNode
+  switch (part.type) {
+    case 'battery':
+      body = <g transform="scale(.9)"><BatteryBody over={own.over} upright={upright} /></g>
+      break
+    case 'lamp':
+      body = (
+        <g className="bulb" style={{ transform: part.out ? 'translate(16px,-14px) rotate(38deg) scale(.86)' : 'none' }}>
+          <Bulb light={light} over={own.over} />
+        </g>
+      )
+      break
+    case 'led':
+      body = <LedBody light={light} over={own.over} />
+      break
+    case 'resistor':
+      body = <ResistorBody ohms={part.ohms ?? DEFAULT_OHMS} />
+      break
+    case 'capacitor':
+      body = <CapacitorBody sim={own} />
+      break
+    case 'switch':
+      body = (
+        <>
+          <rect x="-41" y="-17" width="82" height="34" rx="8" fill="#38506f" stroke={INK} strokeWidth="2.5" />
+          <SwitchBody closed={part.closed} />
+        </>
+      )
+  }
+  const scale = part.type === 'battery' ? 1 : part.type === 'led' ? 0.8 : SIZE
+  return (
+    <g className="art picture" transform={`translate(${p.x} ${p.y}) rotate(${angle}) scale(${scale})`}>
+      {body}
+      {own.over && <Smoke upright={upright} />}
+    </g>
+  )
+}

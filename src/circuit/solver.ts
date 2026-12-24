@@ -1,5 +1,6 @@
 import { pinsOf } from './geometry'
-import { DEFAULT_OHMS, DEFAULT_UF, key, RELAY, type Circuit, type Part } from './types'
+import { endNode, HOLE, pinNode } from './holes'
+import { DEFAULT_OHMS, DEFAULT_UF, RELAY, type Circuit, type Part } from './types'
 
 export const BATTERY_VOLTS = 4.5
 export const BATTERY_OHMS = 0.1
@@ -99,8 +100,10 @@ function limitJunction(next: number, previous: number): number {
  */
 export function solve(circuit: Circuit, memory?: Memory): Solution {
   const node = new Map<string, number>()
-  for (const p of circuit.parts) for (const t of pinsOf(p)) node.set(key(t), node.size)
-  const pin = (p: Part, i: number) => node.get(`${p.id}.${i}`)!
+  const name = (id: string) => void (node.has(id) || node.set(id, node.size))
+  for (const p of circuit.parts) for (const t of pinsOf(p)) name(pinNode(p, t.pin))
+  for (const w of circuit.wires) for (const t of [w.a, w.b]) if (t.part === HOLE) name(endNode(t))
+  const pin = (p: Part, i: number) => node.get(pinNode(p, i))!
 
   const linear: Conductor[] = []
   const add = (a: number, b: number, g: number, source = 0) => linear.push({ a, b, g, source })
@@ -127,7 +130,7 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
       leds.push({ part: p, a, mid, b, v: memory?.junction[p.id] ?? 0 })
     }
   }
-  const wireEnds = circuit.wires.map((w) => ({ id: w.id, a: node.get(key(w.a)), b: node.get(key(w.b)) }))
+  const wireEnds = circuit.wires.map((w) => ({ id: w.id, a: node.get(endNode(w.a)), b: node.get(endNode(w.b)) }))
   for (const w of wireEnds) if (w.a !== undefined && w.b !== undefined && w.a !== w.b) add(w.a, w.b, 1 / WIRE_OHMS)
 
   // One reference node per electrically separate island keeps the matrix regular.

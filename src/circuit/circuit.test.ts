@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { wires } from '../levels/levels'
-import { addPart, canConnect, connect, historyReducer, movePart, parseCircuit, removePart, rotatePart, startHistory, stepValue, toggleSwitch } from './edit'
+import { board, wires } from '../levels/levels'
+import {
+  addToBoard, BOARD_PARTS, jump, looseHoles, moveOnBoard, plug, schematicOf, schematicSim, stripCurrents, turnOnBoard,
+} from './board'
+import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, removePart, rotatePart, startHistory, stepValue, toggleSwitch } from './edit'
 import { Engine } from './engine'
 import { tooClose, pinPosition, pinsOf } from './geometry'
+import { hole, holeName, HOLES, plugged, stripOf } from './holes'
 import { route } from './router'
 import { simulate } from './simulate'
 import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
@@ -293,5 +297,98 @@ describe('editing', () => {
     // Only a relay has a fourth pin.
     expect(parseCircuit(circuit([part('k1', 'relay'), l1], 'k1.3 l1.0'))).not.toBeNull()
     expect(parseCircuit(circuit([part('k1', 'relay'), l1], 'k1.3 l1.3'))).toBeNull()
+  })
+})
+
+describe('breadboard', () => {
+  const parts = [b, part('r1', 'resistor', { ohms: 220 }), part('d1', 'led')]
+  const working = board(parts, ['+1 -1', 'c3 c7', 'd7 d9'], '+3 a3', '-9 a9')
+
+  it('joins columns and rails, but neither neighbours nor the two halves', () => {
+    expect(stripOf(hole('a3'))).toBe(stripOf(hole('e3')))
+    expect(stripOf(hole('a3'))).not.toBe(stripOf(hole('a4')))
+    expect(stripOf(hole('e3'))).not.toBe(stripOf(hole('f3')))
+    expect(stripOf(hole('+1'))).toBe(stripOf(hole('+14')))
+    expect(stripOf(hole('+1'))).not.toBe(stripOf(hole('-1')))
+    expect(holeName(hole('j14'))).toBe('j14')
+  })
+
+  it('gives the same currents as the wired circuit', () => {
+    const wired = simulate(circuit(parts, 'b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'))
+    const sim = simulate(working)
+    expect(sim.status).toBe('closed')
+    expect(sim.parts.d1.current).toBeCloseTo(wired.parts.d1.current, 6)
+    // The same current runs through every used piece of metal.
+    for (const s of stripCurrents(working, sim)) expect(Math.abs(s.current)).toBeCloseTo(wired.parts.d1.current, 6)
+    expect(stripCurrents(working, sim)).toHaveLength(5)
+  })
+
+  it('shorts the battery when both cables share a strip', () => {
+    expect(simulate(board([b], ['a3 b3'])).status).toBe('short')
+    expect(simulate(board([b, l1], ['+1 -1', 'a3 a6'], '+2 c3', '-2 d3')).status).toBe('short')
+  })
+
+  it('takes one lead per hole and bends legs only so far', () => {
+    const leg = { part: 'r1', pin: 0 }
+    expect(plug(working, leg, hole('d7'))).toBe(working)
+    expect(plug(working, leg, hole('c14')).parts[1].holes).toEqual([hole('c14'), hole('c7')])
+    expect(plug(working, { part: 'r1', pin: 1 }, hole('c12'))).toBe(working)
+    expect(jump(working, hole('a3'), hole('a12'))).toBe(working)
+    expect(plug(working, { wire: 'w1', end: 'b' }, hole('b3')).wires[0].b.pin).toBe(hole('b3'))
+  })
+
+  it('adds, moves, turns and flips without ever sharing a hole', () => {
+    let seed = 5
+    const random = (n: number) => ((seed = (seed * 48271) % 2147483647), seed % n)
+    let c: Circuit = working
+    for (let i = 0; i < 400; i++) {
+      const id = c.parts[random(c.parts.length)].id
+      const kind = random(7)
+      if (kind === 0 && c.parts.length < 14) c = addToBoard(c, BOARD_PARTS[1 + random(5)], random(2) ? undefined : { x: random(300) - 150, y: random(300) - 150 })
+      else if (kind === 1) c = moveOnBoard(c, id, random(300) - 150, random(300) - 150)
+      else if (kind === 2) c = turnOnBoard(c, id)
+      else if (kind === 3) c = flipPart(c, id)
+      else if (kind === 4) c = plug(c, { part: id, pin: random(2) }, random(HOLES))
+      else if (kind === 5 && c.wires.length < 14) c = jump(c, random(HOLES), random(HOLES))
+      else if (kind === 6 && c.parts.length > 4) c = removePart(c, id)
+      expect(plugged(c).size, `step ${i}`).toBe(2 * (c.parts.length + c.wires.length))
+      expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
+      // The schematic is the same circuit: same currents, whatever it looks like.
+      const [onBoard, drawn] = [simulate(c), simulate(schematicOf(c))]
+      if (onBoard.status !== 'short') for (const p of c.parts) expect(drawn.parts[p.id].current).toBeCloseTo(onBoard.parts[p.id].current, 2)
+    }
+  })
+
+  it('shows in the schematic the same currents as a wired circuit', () => {
+    const drawn = schematicOf(board([b, l1, { ...l1, id: 'l2', x: 200 }], ['+1 -1', 'c3 c6', 'c9 c12'], '+3 a3', '-6 a6', '+9 a9', '-12 a12'))
+    const direct = simulate(drawn)
+    const derived = schematicSim(drawn, direct)
+    expect(drawn.wires).toHaveLength(4)
+    for (const w of drawn.wires) expect(derived.wires[w.id].current).toBeCloseTo(direct.wires[w.id].current, 6)
+  })
+
+  it('puts new parts where they touch and cover nothing', () => {
+    let c: Circuit = working
+    for (const type of BOARD_PARTS.slice(1)) {
+      const before = simulate(c)
+      c = addToBoard(c, type)
+      const { holes } = c.parts.at(-1)!
+      expect(looseHoles(c)).toEqual(expect.arrayContaining(holes!))
+      expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
+    }
+    expect(c.parts).toHaveLength(8)
+  })
+
+  it('finds legs that touch nothing', () => {
+    expect(looseHoles(working)).toEqual([])
+    expect(looseHoles(plug(working, { part: 'd1', pin: 1 }, hole('d10')))).toEqual([hole('d10')])
+  })
+
+  it('rejects damaged boards', () => {
+    const bad = [
+      { ...working, parts: [b] }, { ...working, board: undefined }, { ...working, parts: [{ ...working.parts[0], holes: [1, 999] }] },
+      { ...working, parts: working.parts.map((p) => ({ ...p, holes: [0, 1] })) }, { ...working, wires: wires('b1.0 r1.0') },
+    ]
+    for (const c of bad) expect(parseCircuit(c)).toBeNull()
   })
 })

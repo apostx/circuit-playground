@@ -34,6 +34,7 @@ export const ui = {
   rotate: t('Forgatás', 'Rotate'),
   remove: t('Törlés', 'Remove'),
   cut: t('Elvágás', 'Cut'),
+  pull: t('Kihúzás', 'Pull out'),
   about: t('Mi ez?', 'What is this?'),
   unscrew: t('Kicsavarás', 'Unscrew'),
   screwIn: t('Becsavarás', 'Screw in'),
@@ -56,6 +57,10 @@ export const ui = {
   slow: t('Lassítva', 'Slow motion'),
   tape: t('A fény az elmúlt másodpercekben', 'The light over the last few seconds'),
   perSecond: t('/ mp', '/ s'),
+  bench: t('Asztal', 'Table'),
+  xray: t('Röntgen', 'X-ray'),
+  plan: t('Kapcsolási rajz', 'Schematic'),
+  hole: t('lyuk', 'hole'),
 }
 
 export const statusText = {
@@ -87,6 +92,7 @@ export const reasonText = {
   noBlink: t('Nem villog.', 'It does not blink.'),
   tooFast: t('Túl gyors, a szem nem látja.', 'Too fast for the eye to see.'),
   together: t('Egyszerre égnek.', 'They are lit together.'),
+  sameStrip: t('A két lába egy sínben van: összeér.', 'Both legs are in one strip: they touch.'),
   unknown: t('Ezt nem tudom kiszámolni.', 'I can’t work this one out.'),
 }
 
@@ -140,6 +146,11 @@ export const partText = {
     name: t('Vezeték', 'Wire'),
     line: t('Út az áramnak.', 'A road for current.'),
     more: t('Húzd az egyik érintkezőtől a másikig.', 'Drag from one contact to another.'),
+  },
+  board: {
+    name: t('Próbapanel', 'Breadboard'),
+    line: t('A lyukak alatt fémsínek kötik össze a lábakat.', 'Metal strips under the holes join the legs.'),
+    more: t('Függőlegesen öt lyuk tartozik össze, a + és a − sín pedig végig ér. Minden lyukba egy láb fér.', 'Five holes in a column belong together, and the + and − rails run all the way. One leg per hole.'),
   },
 }
 

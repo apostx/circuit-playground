@@ -1,19 +1,20 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
+import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
+import { addToBoard } from '../circuit/board'
 import {
-  addPart, canConnect, connect, flipPart, movePart, removePart, removeWire, rotatePart, stepValue, toggleBulb, toggleSwitch, valueOf,
+  addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, toggleSwitch,
 } from '../circuit/edit'
 import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, type Box } from '../circuit/geometry'
-import type { Sim } from '../circuit/simulate'
-import { sameTerminal, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
+import { looseTerminals, type Sim } from '../circuit/simulate'
+import { sameTerminal, type Circuit, type PartType, type Point, type Terminal } from '../circuit/types'
 import { partText, relayPins, ui, useText, type InfoTopic } from '../i18n'
 import type { Hint } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
 import { CircuitLayers, useRoutes } from './CircuitView'
-import { Flip, Hand, Minus, Plus, Question, Rotate, Scissors, Tap, Trash, Unscrew } from './Icons'
+import { Hand, Question, Rotate, Scissors, Tap, Trash } from './Icons'
+import { Backdrop, circuitBox, contains, fit, PartTools, Tool, union, useSize } from './stage'
 
 const STAGE: Box = { x: -276, y: -190, width: 552, height: 320 }
 const MARGIN = 12
-const MAX_SCALE = 1.7
 
 export interface BenchHandle {
   /** Adds a part where the pointer is. Returns false when that is outside the bench. */
@@ -21,19 +22,22 @@ export interface BenchHandle {
   add: (type: PartType) => void
 }
 
-interface Props {
+export interface BenchProps {
   circuit: Circuit
   sim: Sim
   view: View
   /** Look, but do not touch: tapping a part explains it. */
   locked?: boolean
+  /** The breadboard that `circuit` is the drawing of. All edits go there, and connections are only made on the board itself. */
+  board?: Circuit
+  plan?: Circuit
   onEdit?: (c: Circuit) => void
   onOperate?: (c: Circuit) => void
   onInfo: (topic: InfoTopic) => void
   badges?: Record<string, number>
   marked?: string[]
-  /** Contacts to point at, for example where the loop is broken. */
-  gaps?: Terminal[]
+  /** Points at the contacts that touch nothing. */
+  gaps?: boolean
   hint?: Hint
   /** Announces an event on a wire or lamp in "what if" levels. */
   event?: { target: string; kind: 'cut' | 'unscrew' | 'close' }
@@ -46,85 +50,22 @@ type Gesture =
   | { kind: 'wire'; from: Terminal; start: Point; at: Point; target: Terminal | null; moved: boolean }
   | { kind: 'part'; id: string; grab: Point; start: Point; at: Point; moved: boolean }
 
-function partsBox(parts: Part[], margin: number): Box | null {
-  if (parts.length === 0) return null
-  let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const p of parts) {
-    const h = halfExtents(p, true)
-    x1 = Math.min(x1, p.x - h.x - margin)
-    y1 = Math.min(y1, p.y - h.y - margin)
-    x2 = Math.max(x2, p.x + h.x + margin)
-    y2 = Math.max(y2, p.y + h.y + margin)
-  }
-  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
-}
-
-const contains = (a: Box, b: Box) =>
-  b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height
-
-function union(a: Box, b: Box): Box {
-  const x = Math.min(a.x, b.x)
-  const y = Math.min(a.y, b.y)
-  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y }
-}
-
-interface Size {
-  w: number
-  h: number
-  /** The strip on the left that the goal card covers. */
-  inset: number
-}
-
-// Pixels kept free for the buttons above and the toolbar below.
-const TOP = 60
-const TIME_BAR = 48
-const BOTTOM = 72
-const SHORT_BENCH = 400
-
-/** Fits a region into the clear part of the bench. `area` is that clear part in circuit units. */
-function fit(region: Box, size: Size, timed = false) {
-  const w = size.w - size.inset
-  const squeeze = Math.min(1, size.h / SHORT_BENCH)
-  const top = (TOP + (timed ? TIME_BAR : 0)) * squeeze
-  const h = Math.max(80, size.h - top - BOTTOM * squeeze)
-  const scale = Math.min(w / region.width, h / region.height, MAX_SCALE)
-  const area: Box = {
-    x: region.x + region.width / 2 - w / scale / 2,
-    y: region.y + region.height / 2 - h / scale / 2,
-    width: w / scale,
-    height: h / scale,
-  }
-  const viewBox: Box = { x: area.x - size.inset / scale, y: area.y - top / scale, width: size.w / scale, height: size.h / scale }
-  return { scale, area, viewBox }
-}
-
-export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, badges, marked, gaps, hint, event, timed, ref }: Props) {
+export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, badges, marked, gaps, hint, event, timed, board, plan, ref }: BenchProps) {
   const text = useText()
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
-  const [size, setSize] = useState<Size>({ w: 800, h: 560, inset: 0 })
+  const size = useSize(box)
   const [gesture, setGesture] = useState<Gesture | null>(null)
   const [pending, setPending] = useState<Terminal | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-
-  useEffect(() => {
-    const el = box.current!
-    const observer = new ResizeObserver(() => {
-      const inset = parseFloat(getComputedStyle(el).getPropertyValue('--inset')) || 0
-      setSize({ w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight), inset })
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
+  const source = board ?? circuit
 
   // The view only changes when something would not fit otherwise, so nothing jumps after a move.
   const settled = useRoutes(circuit)
   const { scale, area, viewBox } = useMemo(() => {
     const usual = fit(STAGE, size, timed)
-    const parts = partsBox(circuit.parts, MARGIN - 4)
-    if (!parts) return usual
-    const all = Object.values(settled.paths).flat().reduce<Box>((b, p) => union(b, { x: p.x - 8, y: p.y - 8, width: 16, height: 16 }), parts)
-    return contains(usual.area, all) ? usual : fit(union(STAGE, all), size, timed)
+    const all = circuitBox(circuit.parts, settled, MARGIN - 4)
+    return !all || contains(usual.area, all) ? usual : fit(union(STAGE, all), size, timed)
   }, [circuit.parts, settled, size, timed])
   const bounds: Box = { x: area.x + MARGIN, y: area.y + MARGIN, width: area.width - 2 * MARGIN, height: area.height - 2 * MARGIN }
 
@@ -137,7 +78,6 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
 
   const selectedPart = shown.parts.find((p) => p.id === selected)
   const selectedWire = shown.wires.find((w) => w.id === selected)
-  const value = selectedPart && valueOf(selectedPart)
 
   const toLocal = (clientX: number, clientY: number): Point => {
     const r = svg.current!.getBoundingClientRect()
@@ -146,22 +86,25 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
 
   const edit = (next: Circuit) => {
     setPending(null)
-    if (next !== circuit) onEdit?.(next)
+    if (next !== source) onEdit?.(next)
   }
 
   useImperativeHandle(ref, () => ({
     drop(type, clientX, clientY) {
       const r = svg.current!.getBoundingClientRect()
       if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return false
-      const p = toLocal(clientX, clientY)
-      place(type, p.x, p.y)
+      place(type, toLocal(clientX, clientY))
+      // The keyboard now acts on the part that was dropped.
+      box.current!.focus({ preventScroll: true })
       return true
     },
-    add: (type) => place(type, 0, -140),
+    add: (type) => place(type),
   }))
 
-  function place(type: PartType, x: number, y: number) {
-    const next = addPart(circuit, type, x, y, bounds)
+  function place(type: PartType, at?: Point) {
+    let next = board ? addToBoard(board, type, undefined, plan) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds)
+    if (next === source) return
+    if (board && at) next = movePart(next, next.parts.at(-1)!.id, at.x, at.y, bounds)
     edit(next)
     setSelected(next.parts.at(-1)!.id)
   }
@@ -214,7 +157,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
     }
     if (gesture) return
     svg.current!.setPointerCapture(e.pointerId)
-    const pin = nearestPin(p, pinReach)
+    const pin = board ? null : nearestPin(p, pinReach)
     if (pin) {
       setSelected(null)
       setGesture({ kind: 'wire', from: pin, start: p, at: p, target: null, moved: false })
@@ -226,7 +169,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
       return
     }
     setPending(null)
-    setSelected(wireAt(p))
+    setSelected(board ? null : wireAt(p))
   }
 
   function onPointerMove(e: PointerEvent) {
@@ -251,7 +194,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
       return
     }
     if (gesture.moved) {
-      edit(movePart(circuit, gesture.id, gesture.at.x, gesture.at.y, bounds))
+      edit(movePart(source, gesture.id, gesture.at.x, gesture.at.y, bounds))
       setSelected(gesture.id)
     } else tapPart(gesture.id)
   }
@@ -265,12 +208,12 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
-    if (circuit.parts.find((p) => p.id === id)?.type === 'switch') onOperate?.(toggleSwitch(circuit, id))
+    if (circuit.parts.find((p) => p.id === id)?.type === 'switch') onOperate?.(toggleSwitch(source, id))
   }
 
   function remove(id: string) {
     setSelected(null)
-    edit(circuit.wires.some((w) => w.id === id) ? removeWire(circuit, id) : removePart(circuit, id))
+    edit(circuit.wires.some((w) => w.id === id) ? removeWire(circuit, id) : removePart(source, id))
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -282,12 +225,12 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
     } else if (selected && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault()
       remove(selected)
-    } else if (selectedPart && e.key.toLowerCase() === 'r') edit(rotatePart(circuit, selectedPart.id, bounds))
+    } else if (selectedPart && e.key.toLowerCase() === 'r') edit(rotatePart(source, selectedPart.id, bounds))
     else if (selectedPart && e.key.startsWith('Arrow')) {
       e.preventDefault()
       const dx = e.key === 'ArrowRight' ? GRID : e.key === 'ArrowLeft' ? -GRID : 0
       const dy = e.key === 'ArrowDown' ? GRID : e.key === 'ArrowUp' ? -GRID : 0
-      edit(movePart(circuit, selectedPart.id, selectedPart.x + dx, selectedPart.y + dy, bounds))
+      edit(movePart(source, selectedPart.id, selectedPart.x + dx, selectedPart.y + dy, bounds))
     }
   }
 
@@ -320,7 +263,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   const eventAt = event && (eventPart ? { x: eventPart.x, y: eventPart.y - 78 } : middle(event.target))
 
   return (
-    <div className={`bench ${view}`} ref={box} onKeyDown={onKeyDown}>
+    <div className={`bench ${view}`} ref={box} tabIndex={-1} onKeyDown={onKeyDown}>
       <svg
         ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={text(ui.workspace)}
         className={`${gesture?.kind === 'part' && gesture.moved ? 'dragging' : ''}${locked ? ' locked' : ''}`}
@@ -343,7 +286,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
         {fromAt && loose && <path className={`draft${target ? ' on' : ''}`} d={`M${fromAt.x} ${fromAt.y}L${loose.x} ${loose.y}`} />}
         {fromAt && <circle className="picked" cx={fromAt.x} cy={fromAt.y} r="19" />}
 
-        {gaps?.map((t) => {
+        {gaps && looseTerminals(circuit).map((t) => {
           const at = terminalPosition(circuit, t)
           return at && <circle key={`${t.part}${t.pin}`} className="gap" cx={at.x} cy={at.y} r="18" />
         })}
@@ -376,7 +319,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
                 />
               )
             })}
-            {circuit.parts.flatMap((p) =>
+            {!board && circuit.parts.flatMap((p) =>
               pinsOf(p).map((t) => {
                 const at = pinPosition(p, t.pin)
                 return (
@@ -398,20 +341,8 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
 
       {!locked && !gesture && selectedPart && (
         <div className="toolbar" role="toolbar">
-          {value && (
-            <>
-              <Tool label={text(ui.less)} disabled={value.value === value.values[0]} onClick={() => edit(stepValue(circuit, selectedPart.id, -1))}><Minus /></Tool>
-              <output>{formatValue(selectedPart)}</output>
-              <Tool label={text(ui.more)} disabled={value.value === value.values.at(-1)} onClick={() => edit(stepValue(circuit, selectedPart.id, 1))}><Plus /></Tool>
-            </>
-          )}
-          {(selectedPart.type === 'led' || selectedPart.type === 'battery' || selectedPart.type === 'capacitor') && (
-            <Tool label={text(ui.flip)} onClick={() => edit(flipPart(circuit, selectedPart.id))}><Flip /></Tool>
-          )}
-          {selectedPart.type === 'lamp' && (
-            <Tool label={text(selectedPart.out ? ui.screwIn : ui.unscrew)} pressed={!!selectedPart.out} onClick={() => onOperate?.(toggleBulb(circuit, selectedPart.id))}><Unscrew /></Tool>
-          )}
-          <Tool label={text(ui.rotate)} onClick={() => edit(rotatePart(circuit, selectedPart.id, bounds))}><Rotate /></Tool>
+          <PartTools circuit={source} part={selectedPart} onEdit={edit} onOperate={onOperate} />
+          <Tool label={text(ui.rotate)} onClick={() => edit(rotatePart(source, selectedPart.id, bounds))}><Rotate /></Tool>
           <Tool label={text(ui.remove)} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
           <Tool label={text(ui.about)} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
         </div>
@@ -426,27 +357,8 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
   )
 }
 
-function Tool({ label, children, onClick, disabled, pressed }: { label: string; children: React.ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>{children}</button>
-}
-
-function Backdrop({ box, view }: { box: Box; view: View }) {
-  const picture = view === 'picture'
-  return (
-    <>
-      <defs>
-        <pattern id={`grid-${view}`} width={picture ? 40 : 20} height={picture ? 40 : 20} patternUnits="userSpaceOnUse">
-          {picture ? <circle cx="20" cy="20" r="2" fill="#1f7a64" /> : <path d="M20 0H0V20" fill="none" stroke="#cbdff0" strokeWidth="1.2" />}
-        </pattern>
-      </defs>
-      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={picture ? '#0e5a47' : '#fdfdf8'} />
-      <rect x={box.x} y={box.y} width={box.width} height={box.height} fill={`url(#grid-${view})`} />
-    </>
-  )
-}
-
 function HintHand({ hint, circuit, middle }: { hint: Hint; circuit: Circuit; middle: (id: string) => Point | null }) {
-  if (hint.kind === 'tray') return null
+  if (hint.kind === 'tray' || hint.kind === 'plug') return null
   if (hint.kind === 'wire') {
     const at = middle(hint.id)
     return at && <g className="hand tap" transform={`translate(${at.x} ${at.y})`}><g><Hand /></g></g>
@@ -454,11 +366,16 @@ function HintHand({ hint, circuit, middle }: { hint: Hint; circuit: Circuit; mid
   const a = terminalPosition(circuit, { part: hint.from[0], pin: hint.from[1] })
   const b = terminalPosition(circuit, { part: hint.to[0], pin: hint.to[1] })
   if (!a || !b) return null
+  return <PullHand a={a} b={b} />
+}
+
+/** A hand that shows a drag from one place to another. */
+export function PullHand({ a, b, size = 18 }: { a: Point; b: Point; size?: number }) {
   return (
     <g className="hand pull" style={{ '--dx': `${b.x - a.x}px`, '--dy': `${b.y - a.y}px` } as React.CSSProperties}>
       <path className="pull-line" d={`M${a.x} ${a.y}L${b.x} ${b.y}`} pathLength="1" />
-      <circle className="gap" cx={a.x} cy={a.y} r="18" />
-      <circle className="gap" cx={b.x} cy={b.y} r="18" />
+      <circle className="gap" cx={a.x} cy={a.y} r={size} />
+      <circle className="gap" cx={b.x} cy={b.y} r={size} />
       <g transform={`translate(${a.x} ${a.y})`}><g className="pull-hand"><Hand /></g></g>
     </g>
   )

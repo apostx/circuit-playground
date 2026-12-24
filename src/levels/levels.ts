@@ -1,12 +1,15 @@
 import type { Circuit, Part, PartType, Pin, Rotation, Wire } from '../circuit/types'
 import { removeWire, toggleBulb, toggleSwitch } from '../circuit/edit'
-import type { Text } from '../i18n'
+import { end, hole } from '../circuit/holes'
+import type { InfoTopic, Text } from '../i18n'
 import { judge, watch, type Light, type Row } from './evaluate'
 
 export type Hint =
   | { kind: 'connect'; from: [string, Pin]; to: [string, Pin] }
   | { kind: 'tray' }
   | { kind: 'wire'; id: string }
+  /** On a breadboard: from one hole to another, for a leg or a new wire. */
+  | { kind: 'plug'; from: string; to: string }
 
 interface LevelBase {
   id: string
@@ -17,7 +20,7 @@ interface LevelBase {
   learned: Text
   start: Circuit
   /** Part explained before the first try, because it appears here for the first time. */
-  introduces?: PartType
+  introduces?: InfoTopic
   hint?: Hint
 }
 
@@ -26,6 +29,8 @@ export interface BuildLevel extends LevelBase {
   /** Everything the learner may use, including the parts already on the bench. */
   stock: Partial<Record<PartType, number>>
   rows: Row[]
+  /** Schematic to build from. */
+  plan?: Circuit
 }
 
 /** Guess first, then watch it happen. The right answer comes from the simulator. */
@@ -74,6 +79,21 @@ export function wires(...list: string[]): Wire[] {
     return { id: `w${i + 1}`, a, b, color: i % 5 }
   })
 }
+
+/** Jumper wires on a breadboard, written as "+3 a5": from the plus rail in column 3 to row a in column 5. */
+export function jumpers(...list: string[]): Wire[] {
+  return list.map((entry, i) => {
+    const [a, b] = entry.split(' ').map((name) => end(hole(name)))
+    return { id: `w${i + 1}`, a, b, color: i % 5 }
+  })
+}
+
+/** Plugs parts into a breadboard. Each entry names the holes of one part, in the order of the parts. */
+export const board = (parts: Part[], holes: string[], ...list: string[]): Circuit => ({
+  parts: parts.map((p, i) => ({ ...p, holes: holes[i].split(' ').map(hole) })),
+  wires: jumpers(...list),
+  board: true,
+})
 
 const battery = part('b1', 'battery', -200, 0, 90)
 const lampRight = part('l1', 'lamp', 200, 0, 90)
@@ -456,6 +476,125 @@ export const chapters: Chapter[] = [
         },
         stock: { battery: 1, relay: 1, resistor: 1, lamp: 2, capacitor: 1 },
         rows: [{ lamps: ['blink', 'blink'], alternate: true }],
+      },
+    ],
+  },
+  {
+    title: t('Próbapanel', 'Breadboard'),
+    levels: [
+      {
+        kind: 'build',
+        id: 'strips',
+        title: t('Rejtett sínek', 'Hidden strips'),
+        task: t('Tedd a lábat a jó oszlopba.', 'Put the leg in the right column.'),
+        learned: t('Egy oszlop öt lyuka össze van kötve.', 'The five holes of a column are joined.'),
+        start: board([battery, lampRight], ['a4 a10', 'd4 d9']),
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+        introduces: 'board',
+        hint: { kind: 'plug', from: 'd9', to: 'd10' },
+      },
+      {
+        kind: 'build',
+        id: 'rails',
+        title: t('Végig a szélén', 'Along the edge'),
+        task: t('Húzz két vezetéket a sínekhez.', 'Run two wires to the rails.'),
+        learned: t('A szélső sín végig össze van kötve.', 'A rail is joined all the way along.'),
+        start: board([battery, lampRight], ['+1 -1', 'c7 c10']),
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+        hint: { kind: 'plug', from: '+7', to: 'a7' },
+      },
+      {
+        kind: 'build',
+        id: 'same-column',
+        title: t('Eltűnt fény', 'Lost light'),
+        task: t('Miért sötét a lámpa?', 'Why is the lamp dark?'),
+        learned: t('Egy oszlopban a két láb összeér.', 'In one column the two legs touch.'),
+        start: board([battery, lampRight], ['+1 -1', 'c6 d6'], '+6 a6', '-10 a10'),
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+      },
+      {
+        kind: 'build',
+        id: 'trench',
+        title: t('Az árok', 'The trench'),
+        task: t('Juttasd át az áramot az árkon.', 'Get the current across the trench.'),
+        learned: t('Az árok kettévágja az oszlopokat.', 'The trench cuts every column in two.'),
+        start: board([battery, lampRight], ['+1 -1', 'h6 h10'], '+6 a6', '-10 a10'),
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+      },
+    ],
+  },
+  {
+    title: t('Rajzból panelre', 'From drawing to board'),
+    levels: [
+      {
+        kind: 'build',
+        id: 'board-led',
+        title: t('Első rajz', 'First drawing'),
+        task: t('Építsd meg a rajz alapján.', 'Build it from the drawing.'),
+        learned: t('Ugyanaz az áramkör, más formában.', 'The same circuit in another shape.'),
+        start: board([battery], ['+1 -1']),
+        plan: {
+          parts: [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90)],
+          wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, resistor: 1, led: 1 },
+        rows: [{ leds: ['lit'] }],
+      },
+      {
+        kind: 'build',
+        id: 'board-switch',
+        title: t('Kapcsoló a panelen', 'Switch on board'),
+        task: t('Kövesd a rajzot.', 'Follow the drawing.'),
+        learned: t('A rajz azt mutatja, mi mivel ér össze.', 'A drawing shows what touches what.'),
+        start: board([battery], ['+1 -1']),
+        plan: {
+          parts: [battery, part('s1', 'switch', 0, -140, 0, { closed: false }), lampRight],
+          wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 1, lamp: 1 },
+        rows: onOff,
+      },
+      {
+        kind: 'build',
+        id: 'board-parallel',
+        title: t('Két út', 'Two paths'),
+        task: t('Égjenek egymás nélkül is.', 'Each lit without the other.'),
+        learned: t('Egy sínről sok út indulhat.', 'Many paths can start from one rail.'),
+        start: board([battery], ['+1 -1']),
+        plan: {
+          parts: [battery, part('l1', 'lamp', 20, 0, 90), part('l2', 'lamp', 200, 0, 90)],
+          wires: wires('b1.0 l1.0', 'l1.0 l2.0', 'l1.1 b1.1', 'l2.1 l1.1'),
+        },
+        stock: { battery: 1, lamp: 2 },
+        rows: [
+          { lamps: ['bright', 'bright'] },
+          { out: [0], lamps: [null, 'bright'] },
+          { out: [1], lamps: ['bright', null] },
+        ],
+      },
+      {
+        kind: 'build',
+        id: 'board-afterglow',
+        title: t('Mestermű', 'Masterpiece'),
+        task: t('Utófény a panelen.', 'Afterglow on the board.'),
+        learned: t('Rajzból működő áramkört építettél!', 'You turned a drawing into a circuit!'),
+        start: board([battery], ['+1 -1']),
+        plan: {
+          parts: [
+            battery, part('s1', 'switch', -80, -140, 0, { closed: false }), part('r1', 'resistor', 100, -140, 0, { ohms: 220 }),
+            part('d1', 'led', 200, 0, 90), part('c1', 'capacitor', 0, 0, 90, { uf: 4700 }),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 's1.1 c1.0', 'c1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 1, resistor: 1, led: 1, capacitor: 1 },
+        rows: [
+          { switches: [true], leds: ['lit'], seconds: 1.6 },
+          { switches: [false], leds: ['fading'] },
+        ],
       },
     ],
   },

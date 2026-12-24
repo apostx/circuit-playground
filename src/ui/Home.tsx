@@ -4,7 +4,7 @@ import { partText, ui, useText, type InfoTopic } from '../i18n'
 import { chapters, levels } from '../levels/levels'
 import { Flow } from './Flow'
 import { Check, Flask } from './Icons'
-import { Mini, MiniWire } from './Mini'
+import { Mini, MiniTopic } from './Mini'
 import { LangButton } from './TopBar'
 
 const COLS = 4
@@ -103,11 +103,11 @@ export function Home({ done, onLang, onInfo }: { done: string[]; onLang: () => v
         <section className="catalog" aria-labelledby="parts-title">
           <h2 id="parts-title">{text(ui.parts)}</h2>
           <div className="catalog-row">
-            {([...PART_TYPES, 'wire'] as InfoTopic[]).map((topic) => (
+            {([...PART_TYPES, 'wire', 'board'] as InfoTopic[]).map((topic) => (
               <button key={topic} type="button" onClick={() => onInfo(topic)}>
                 <span className="pair">
-                  {topic === 'wire' ? <MiniWire view="picture" /> : <Mini type={topic} view="picture" light="bright" />}
-                  {topic === 'wire' ? <MiniWire view="schematic" /> : <Mini type={topic} view="schematic" />}
+                  <MiniTopic topic={topic} view="picture" />
+                  <MiniTopic topic={topic} view="schematic" />
                 </span>
                 <span>{text(partText[topic].name)}</span>
               </button>

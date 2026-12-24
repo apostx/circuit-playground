@@ -6,19 +6,22 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 | Levels | Parts |
 | --- | --- |
-| ![A level that tests a two-switch circuit against its pictorial goal](docs/level.png) | ![The resistor card with a small live circuit to try](docs/part.png) |
+| ![A level that tests a two-switch circuit against its pictorial goal](docs/level.png) | ![The capacitor card with a small live circuit to try](docs/part.png) |
+
+![Two lamps on a breadboard, with the metal strips under the holes visible and the schematic next to it](docs/board.png)
 
 ## What works today
 
-- **24 levels in 6 chapters**: the loop, switches, two lamps, resistors and LEDs, capacitors, relays and blinkers. Goals are shown as pictures: this switch position gives this light. Three of the levels ask for a prediction first.
+- **32 levels in 8 chapters**: the loop, switches, two lamps, resistors and LEDs, capacitors, relays and blinkers, the breadboard, and building on it from a schematic. Goals are shown as pictures: this switch position gives this light. Three of the levels ask for a prediction first.
 - **A free bench** with batteries, lamps, switches, resistors, LEDs, capacitors and relays. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **A card for every part**: a live circuit with one thing to try, the picture next to its symbol, one short sentence, and a deeper line on request. A new part introduces itself the first time it appears.
-- **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, and a failed test stops in the state that went wrong.
+- **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole, and the board draws its own schematic while it is being built. Free play has a breadboard too.
+- **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, two legs in one strip are pointed out, and a failed test stops in the state that went wrong.
 - Hungarian and English, mouse, touch and keyboard. Progress is kept in the browser.
 
-The breadboard and PCB layout are not built yet. The [original lamp demo](docs/lamp.html) is still in the repository.
+PCB layout is not built yet. Relays do not fit the breadboard. The [original lamp demo](docs/lamp.html) is still in the repository.
 
 ## Run it
 
@@ -39,6 +42,7 @@ Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After
 | --- | --- |
 | `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs. Every wire keeps a tiny resistance, so each one has its own current. |
 | `src/circuit/engine.ts` | Runs circuits with capacitors and relays in 4 ms steps, and measures how fast lights blink. |
+| `src/circuit/board.ts` | Everything one can do on the breadboard, and the schematic of a finished board. `holes.ts` next to it says which holes are joined. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
@@ -119,4 +123,4 @@ Start with a battery, wires, a switch, an incandescent bulb and a resistor. Supp
 
 The first release is ready to try when these activities work on GitHub Pages, switching views preserves the circuit, and the evaluator accepts alternative working designs while explaining common mistakes. Verify the lamp behavior with working, disconnected, bypassed and short-circuited examples.
 
-Breadboard editing, PCB routing, manufacturing exports and advanced simulation can follow in later milestones. The first release uses React, SVG and a small simulator of its own.
+PCB routing, manufacturing exports and advanced simulation can follow in later milestones. The first release uses React, SVG and a small simulator of its own.

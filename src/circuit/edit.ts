@@ -1,4 +1,5 @@
 import { nearestFree, shapeOf, type Box } from './geometry'
+import { HOLE, isHole, plugged } from './holes'
 import {
   CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
@@ -18,13 +19,18 @@ export const updatePart = (c: Circuit, id: string, change: (p: Part) => Part): C
   parts: c.parts.map((p) => (p.id === id ? change(p) : p)),
 })
 
-export function addPart(c: Circuit, type: PartType, x: number, y: number, bounds?: Box): Circuit {
+export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   const part: Part = { id: freshId(PREFIX[type], c.parts), type, x, y, rot: type === 'battery' ? 90 : 0 }
   if (type === 'switch') part.closed = false
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
   if (type === 'capacitor') part.uf = DEFAULT_UF
-  return { ...c, parts: [...c.parts, nearestFree(part, c.parts, bounds)] }
+  return part
 }
+
+export const addPart = (c: Circuit, type: PartType, x: number, y: number, bounds?: Box): Circuit => ({
+  ...c,
+  parts: [...c.parts, nearestFree(newPart(c, type, x, y), c.parts, bounds)],
+})
 
 const others = (c: Circuit, id: string) => c.parts.filter((p) => p.id !== id)
 
@@ -41,11 +47,12 @@ export const rotatePart = (c: Circuit, id: string, bounds?: Box): Circuit =>
  */
 export function flipPart(c: Circuit, id: string): Circuit {
   const swap = (t: Terminal): Terminal => (t.part === id ? { part: id, pin: t.pin === 0 ? 1 : 0 } : t)
-  const turned = updatePart(c, id, (p) => ({ ...p, rot: ((p.rot + 180) % 360) as Rotation }))
+  const turned = updatePart(c, id, (p) => ({ ...p, rot: ((p.rot + 180) % 360) as Rotation, ...(p.holes && { holes: p.holes.toReversed() }) }))
   return { ...turned, wires: c.wires.map((w) => ({ ...w, a: swap(w.a), b: swap(w.b) })) }
 }
 
 export const removePart = (c: Circuit, id: string): Circuit => ({
+  ...c,
   parts: others(c, id),
   wires: c.wires.filter((w) => w.a.part !== id && w.b.part !== id),
 })
@@ -90,7 +97,7 @@ export function connect(c: Circuit, a: Terminal, b: Terminal): Circuit {
 /** Rejects anything that is not a well-formed circuit, so damaged saved data can never break the page. */
 export function parseCircuit(value: unknown): Circuit | null {
   if (typeof value !== 'object' || value === null) return null
-  const { parts, wires } = value as Partial<Circuit>
+  const { parts, wires, board } = value as Partial<Circuit>
   if (!Array.isArray(parts) || !Array.isArray(wires)) return null
   const ids = new Map<string, PartType>()
   for (const p of parts) {
@@ -98,9 +105,11 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
+    if (board ? p.type === 'relay' || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
     ids.set(p.id, p.type)
   }
   const pinOk = (t: Terminal | undefined) => {
+    if (board) return t?.part === HOLE && isHole(t.pin)
     const type = t && ids.get(t.part)
     return !!type && Number.isInteger(t.pin) && t.pin >= 0 && t.pin < shapeOf(type).pins.length
   }
@@ -110,7 +119,10 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!Number.isInteger(w.color) || w.color < 0 || w.color >= WIRE_COLORS) return null
     wireIds.add(w.id)
   }
-  return { parts, wires }
+  if (!board) return { parts, wires }
+  const circuit: Circuit = { parts, wires, board: true }
+  // One lead per hole.
+  return plugged(circuit).size === 2 * (parts.length + wires.length) ? circuit : null
 }
 
 export interface History {
