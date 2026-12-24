@@ -51,6 +51,11 @@ export const ui = {
   allDone: t('Minden lámpa ég!', 'Every lamp is lit!'),
   deeper: t('Mélyebben', 'Go deeper'),
   pin: t('érintkező', 'contact'),
+  pause: t('Állj', 'Pause'),
+  resume: t('Mehet', 'Go on'),
+  slow: t('Lassítva', 'Slow motion'),
+  tape: t('A fény az elmúlt másodpercekben', 'The light over the last few seconds'),
+  perSecond: t('/ mp', '/ s'),
 }
 
 export const statusText = {
@@ -58,20 +63,30 @@ export const statusText = {
   open: t('Nyitott kör', 'Open circuit'),
   blocked: t('Nem folyik áram', 'No current'),
   closed: t('Zárt kör', 'Closed circuit'),
+  stored: t('Tárolt töltés', 'Stored charge'),
+  blinking: t('Villog', 'Blinking'),
+  rattling: t('Berreg', 'Rattling'),
   short: t('Rövidzár!', 'Short circuit!'),
   overload: t('Túl sok áram!', 'Too much current!'),
+  polarity: t('Fordított kondenzátor!', 'Capacitor backwards!'),
   unknown: t('Ezt nem tudom kiszámolni', 'I can’t work this one out'),
 }
 
 export const reasonText = {
   missing: t('Maradt még alkatrész a tálcán.', 'There are still parts in the tray.'),
   short: t('Az áram kikerüli a lámpát.', 'The current goes around the lamp.'),
+  polarity: t('A kondenzátor fordítva áll.', 'The capacitor faces the wrong way.'),
   overload: t('Túl sok az áram. Mi fékezné?', 'Too much current. What could limit it?'),
   reversed: t('A LED fordítva áll.', 'The LED faces the wrong way.'),
   gap: t('Itt szakad meg a kör.', 'The loop is broken here.'),
   bypass: t('Az áram másik utat talált.', 'The current found another path.'),
   tooDim: t('Ez még halvány.', 'Still too dim.'),
   tooBright: t('Ez túl fényes.', 'That is too bright.'),
+  tooShort: t('Túl hamar kialudt.', 'It went dark too soon.'),
+  staysOn: t('Nem halványul el.', 'It does not fade.'),
+  noBlink: t('Nem villog.', 'It does not blink.'),
+  tooFast: t('Túl gyors, a szem nem látja.', 'Too fast for the eye to see.'),
+  together: t('Egyszerre égnek.', 'They are lit together.'),
   unknown: t('Ezt nem tudom kiszámolni.', 'I can’t work this one out.'),
 }
 
@@ -80,6 +95,9 @@ export const lightText = {
   lit: t('világít', 'lit'),
   dim: t('halvány', 'dim'),
   bright: t('fényes', 'bright'),
+  fading: t('elhalványul', 'fades out'),
+  flash: t('felvillan', 'flashes'),
+  blink: t('villog', 'blinks'),
 }
 
 export const partText = {
@@ -108,11 +126,26 @@ export const partText = {
     line: t('Egyirányú lámpa. A hosszú lába a +.', 'A one-way lamp. The long leg is +.'),
     more: t('Ellenállás nélkül túl sok áramot kap és tönkremegy.', 'Without a resistor it gets too much current and breaks.'),
   },
+  capacitor: {
+    name: t('Kondenzátor', 'Capacitor'),
+    line: t('Kis tartály: megtelik töltéssel, aztán kiadja.', 'A small tank: it fills with charge, then lets it out.'),
+    more: t('Mérete a mikrofarad (µF). A csíkos vége a −, fordítva tönkremegy.', 'Sized in microfarads (µF). The striped end is −. Backwards, it breaks.'),
+  },
+  relay: {
+    name: t('Relé', 'Relay'),
+    line: t('Mágnes, ami egy kapcsoló karját húzza.', 'A magnet that pulls the lever of a switch.'),
+    more: t('Áram a tekercsben: a kar az alsó érintkezőre vált. Nincs áram: visszaugrik.', 'Current in the coil moves the lever to the lower contact. Without it, the lever springs back.'),
+  },
   wire: {
     name: t('Vezeték', 'Wire'),
     line: t('Út az áramnak.', 'A road for current.'),
     more: t('Húzd az egyik érintkezőtől a másikig.', 'Drag from one contact to another.'),
   },
 }
+
+/** Names of the relay's contacts, in pin order. */
+export const relayPins = [
+  t('tekercs 1', 'coil 1'), t('tekercs 2', 'coil 2'), t('kar', 'lever'), t('felső', 'upper'), t('alsó', 'lower'),
+]
 
 export type InfoTopic = keyof typeof partText

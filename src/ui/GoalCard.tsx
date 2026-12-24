@@ -3,7 +3,7 @@ import { lightText, partText, ui, useText } from '../i18n'
 import type { Roles, Row, Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
-import { Mini } from './Mini'
+import { Mini, MiniStrip } from './Mini'
 
 export function Mark({ verdict }: { verdict: Verdict | null }) {
   const text = useText()
@@ -51,7 +51,13 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe }: Pr
             {inputs.length > 0 && <span className="inputs">{inputs}</span>}
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
-              {outputs.map((o) => <Mini tight key={`${o.type}${o.n}`} type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} />)}
+              {outputs.map((o) => (
+                <span key={`${o.type}${o.n}`} className="output">
+                  <Mini tight type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} />
+                  <MiniStrip light={o.light!} />
+                </span>
+              ))}
+              {row.glow && <b className="seconds">{row.glow} s</b>}
             </span>
             <Mark verdict={marks[i] ?? null} />
           </li>

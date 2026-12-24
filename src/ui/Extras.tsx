@@ -1,15 +1,22 @@
+import { use } from 'react'
 import type { Status } from '../circuit/simulate'
-import { statusText, ui, useText } from '../i18n'
-import { Bolt, BrokenRing, Question, Redo, Restart, Ring, Trash, Undo } from './Icons'
+import { LangContext, statusText, ui, useText } from '../i18n'
+import { Blink, Bolt, BrokenRing, Drop, Question, Redo, Restart, Ring, Trash, Undo } from './Icons'
 
-const STATUS_ICON = { empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, short: Bolt, overload: Bolt, unknown: Question }
+const STATUS_ICON = {
+  empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, blinking: Blink, rattling: Blink,
+  short: Bolt, overload: Bolt, polarity: Bolt, unknown: Question,
+}
 
-export function StatusChip({ status }: { status: Status }) {
+/** `rate` is the measured number of flashes per second. */
+export function StatusChip({ status, rate }: { status: Status; rate?: number | null }) {
   const text = useText()
+  const lang = use(LangContext)
   const Icon = STATUS_ICON[status]
   return (
-    <p className={`status ${status}`} role="status">
-      <Icon />{text(statusText[status])}
+    <p className={`status ${status}`}>
+      <Icon /><span role="status">{text(statusText[status])}</span>
+      {status === 'blinking' && rate && <b>{rate.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} {text(ui.perSecond)}</b>}
     </p>
   )
 }

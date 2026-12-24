@@ -1,19 +1,19 @@
-import { nearestFree, type Box } from './geometry'
+import { nearestFree, shapeOf, type Box } from './geometry'
 import {
-  DEFAULT_OHMS, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
+  CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
 } from './types'
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', resistor: 'r', led: 'd' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', resistor: 'r', led: 'd', capacitor: 'c', relay: 'k' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
   for (let i = 1; ; i++) if (!ids.has(`${prefix}${i}`)) return `${prefix}${i}`
 }
 
-const updatePart = (c: Circuit, id: string, change: (p: Part) => Part): Circuit => ({
+export const updatePart = (c: Circuit, id: string, change: (p: Part) => Part): Circuit => ({
   ...c,
   parts: c.parts.map((p) => (p.id === id ? change(p) : p)),
 })
@@ -22,6 +22,7 @@ export function addPart(c: Circuit, type: PartType, x: number, y: number, bounds
   const part: Part = { id: freshId(PREFIX[type], c.parts), type, x, y, rot: type === 'battery' ? 90 : 0 }
   if (type === 'switch') part.closed = false
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
+  if (type === 'capacitor') part.uf = DEFAULT_UF
   return { ...c, parts: [...c.parts, nearestFree(part, c.parts, bounds)] }
 }
 
@@ -36,6 +37,7 @@ export const rotatePart = (c: Circuit, id: string, bounds?: Box): Circuit =>
 /**
  * Pulls the part out and puts it back the other way around: the wires stay where they are and meet the
  * opposite pins. Rotating is different, because there the wires follow their pins and nothing changes.
+ * Only for parts with two pins.
  */
 export function flipPart(c: Circuit, id: string): Circuit {
   const swap = (t: Terminal): Terminal => (t.part === id ? { part: id, pin: t.pin === 0 ? 1 : 0 } : t)
@@ -54,10 +56,22 @@ export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(c, i
 
 export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, out: !p.out }))
 
-export const stepOhms = (c: Circuit, id: string, step: 1 | -1): Circuit =>
+const step = (values: number[], value: number, by: 1 | -1) =>
+  values[Math.max(0, Math.min(values.length - 1, values.indexOf(value) + by))]
+
+/** The adjustable value of a part and the steps it can take, or null for parts without one. */
+export function valueOf(part: Part): { value: number; values: number[] } | null {
+  if (part.type === 'resistor') return { value: part.ohms ?? DEFAULT_OHMS, values: RESISTOR_VALUES }
+  if (part.type === 'capacitor') return { value: part.uf ?? DEFAULT_UF, values: CAPACITOR_VALUES }
+  return null
+}
+
+export const stepValue = (c: Circuit, id: string, by: 1 | -1): Circuit =>
   updatePart(c, id, (p) => {
-    const i = RESISTOR_VALUES.indexOf(p.ohms ?? DEFAULT_OHMS) + step
-    return { ...p, ohms: RESISTOR_VALUES[Math.max(0, Math.min(RESISTOR_VALUES.length - 1, i))] }
+    const v = valueOf(p)
+    if (!v) return p
+    const next = step(v.values, v.value, by)
+    return p.type === 'resistor' ? { ...p, ohms: next } : { ...p, uf: next }
   })
 
 export function canConnect(c: Circuit, a: Terminal, b: Terminal): boolean {
@@ -78,14 +92,18 @@ export function parseCircuit(value: unknown): Circuit | null {
   if (typeof value !== 'object' || value === null) return null
   const { parts, wires } = value as Partial<Circuit>
   if (!Array.isArray(parts) || !Array.isArray(wires)) return null
-  const ids = new Set<string>()
+  const ids = new Map<string, PartType>()
   for (const p of parts) {
     if (!p || typeof p.id !== 'string' || ids.has(p.id) || !PART_TYPES.includes(p.type)) return null
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
-    ids.add(p.id)
+    if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
+    ids.set(p.id, p.type)
   }
-  const pinOk = (t: Terminal | undefined) => !!t && ids.has(t.part) && (t.pin === 0 || t.pin === 1)
+  const pinOk = (t: Terminal | undefined) => {
+    const type = t && ids.get(t.part)
+    return !!type && Number.isInteger(t.pin) && t.pin >= 0 && t.pin < shapeOf(type).pins.length
+  }
   const wireIds = new Set<string>()
   for (const w of wires) {
     if (!w || typeof w.id !== 'string' || wireIds.has(w.id) || !pinOk(w.a) || !pinOk(w.b)) return null

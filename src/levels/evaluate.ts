@@ -1,8 +1,12 @@
-import { FLOW_MIN, partSim, simulate, type Sim } from '../circuit/simulate'
+import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
+import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import type { Circuit, PartType } from '../circuit/types'
 
-/** `lit` accepts any visible light; `dim` and `bright` are the two halves worth telling apart by eye. */
-export type Light = 'dark' | 'lit' | 'dim' | 'bright'
+/**
+ * `lit` accepts any visible light; `dim` and `bright` are the two halves worth telling apart by eye.
+ * The last three are lights that change: still glowing for a while, one short flash, and blinking.
+ */
+export type Light = 'dark' | 'lit' | 'dim' | 'bright' | 'fading' | 'flash' | 'blink'
 
 /** One line of the pictorial goal: put the circuit in this state and expect these lights. */
 export interface Row {
@@ -11,11 +15,18 @@ export interface Row {
   out?: number[]
   lamps?: (Light | null)[]
   leds?: (Light | null)[]
+  /** Seconds a fading light must stay visible. */
+  glow?: number
+  /** Seconds to hold this state, when a capacitor needs longer than usual. */
+  seconds?: number
+  /** Blinking lights take turns. */
+  alternate?: boolean
 }
 
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
-  | 'missing' | 'short' | 'overload' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright' | 'unknown'
+  | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
+  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -43,22 +54,38 @@ const DARK_BELOW = 0.02
 const VISIBLE = 0.035
 const DIM_BELOW = 0.55
 const BRIGHT = 0.8
+const FLASH_PEAK = 0.15
+
+/** Time a light gets to settle before it is judged as steady. */
+const SETTLE = 0.35
+const DEFAULT_GLOW = 0.5
 
 export function matches(expected: Light, light: number): boolean {
   switch (expected) {
     case 'dark':
       return light < DARK_BELOW
-    case 'lit':
-      return light >= VISIBLE
     case 'dim':
       return light >= VISIBLE && light < DIM_BELOW
     case 'bright':
       return light >= BRIGHT
+    default:
+      return light >= VISIBLE
   }
 }
 
 export const lightName = (light: number): 'dark' | 'dim' | 'bright' =>
   light < DARK_BELOW ? 'dark' : light < DIM_BELOW ? 'dim' : 'bright'
+
+const lightsOf = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])]
+
+/** Seconds a goal row is watched when the circuit changes with time. */
+export function holdOf(row: Row): number {
+  if (row.seconds) return row.seconds
+  const lights = lightsOf(row)
+  if (lights.includes('blink')) return 4
+  if (lights.includes('fading')) return (row.glow ?? DEFAULT_GLOW) + 0.8
+  return lights.includes('flash') ? 1.2 : 0.9
+}
 
 const idsOf = (c: Circuit, type: PartType) =>
   c.parts.filter((p) => p.type === type).map((p) => p.id).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
@@ -88,9 +115,50 @@ function permutations<T>(items: T[]): T[][] {
   return items.flatMap((item, i) => permutations(items.toSpliced(i, 1)).map((rest) => [item, ...rest]))
 }
 
-function explain(sim: Sim, id: string, expected: Light): Reason {
-  const part = partSim(sim, id)
-  if (sim.status === 'short') return 'short'
+/** What happened while one goal row was held: the lights over time and the state at the end. */
+export interface Trace {
+  end: Sim
+  /** Short circuit, overload or a wrongly charged capacitor at any moment. */
+  danger: Status | null
+  lights: string[]
+  samples: Sample[]
+  /** A relay switched itself on and off too fast to see. */
+  rattling: boolean
+}
+
+const still = (sim: Sim, circuit: Circuit): Trace => {
+  const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led')]
+  const light = lights.map((id) => partSim(sim, id).light)
+  return {
+    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false,
+    samples: [{ t: 0, light }, { t: 100, light }],
+  }
+}
+
+/** Holds one state after the other on the same running circuit, so charge carries over as it would by hand. */
+export function watch(states: { circuit: Circuit; seconds: number }[]): Trace[] {
+  if (!states.some((s) => isTimed(s.circuit))) return states.map((s) => still(simulate(s.circuit), s.circuit))
+  const engine = new Engine(states[0].circuit)
+  return states.map(({ circuit, seconds }) => {
+    engine.load(circuit)
+    const from = engine.time
+    let danger: Status | null = null
+    let rattling = false
+    while (engine.time < from + seconds - 1e-6 && engine.sim.status !== 'unknown') {
+      engine.run(0.04)
+      if (UNSAFE.includes(engine.sim.status)) danger ??= engine.sim.status
+      rattling ||= engine.rattling
+    }
+    return {
+      end: engine.sim, danger, rattling, lights: engine.lights,
+      samples: engine.samples.filter((s) => s.t > from).map((s) => ({ t: s.t - from, light: s.light })),
+    }
+  })
+}
+
+function explain(trace: Trace, id: string, expected: Light): Reason {
+  const part = partSim(trace.end, id)
+  if (trace.danger === 'short' || trace.danger === 'polarity') return trace.danger
   if (part.over) return 'overload'
   if (expected === 'dark') return 'bypass'
   if (part.light < DARK_BELOW) {
@@ -100,24 +168,71 @@ function explain(sim: Sim, id: string, expected: Light): Reason {
   return expected === 'dim' ? 'tooBright' : 'tooDim'
 }
 
-function checkRow(sim: Sim, row: Row, roles: Roles): RowResult {
-  if (sim.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
+/** Judges one light over the whole time its row was held. */
+export function judge(trace: Trace, id: string, expected: Light, glow = DEFAULT_GLOW): Reason | null {
+  const { samples, end } = trace
+  const index = trace.lights.indexOf(id)
+  const values = samples.map((s) => s.light[index])
+  const settled = samples.filter((s) => s.t > SETTLE).map((s) => s.light[index])
+  const peak = Math.max(...values)
+  const last = values[values.length - 1]
+  const danger = trace.danger === 'short' || trace.danger === 'polarity' ? trace.danger : partSim(end, id).over ? 'overload' : null
+
+  switch (expected) {
+    case 'fading': {
+      if (danger) return danger
+      if (samples.some((s) => s.t <= glow && s.light[index] < VISIBLE)) return 'tooShort'
+      return last < 0.97 * values[0] ? null : 'staysOn'
+    }
+    case 'flash':
+      if (danger) return danger
+      if (last >= VISIBLE) return 'staysOn'
+      return peak >= FLASH_PEAK ? null : peak < DARK_BELOW ? 'gap' : 'tooShort'
+    case 'blink': {
+      if (danger) return danger
+      const times = flashes(samples, index)
+      if (times.length >= 2 && rateOf(times) !== null) return null
+      return trace.rattling || (peak - Math.min(...settled) > 0.3 && last > DARK_BELOW) ? 'tooFast' : 'noBlink'
+    }
+    case 'dark':
+      // It may still be going out when the row starts, but a light that comes on is not dark, however briefly.
+      return settled.every((v) => v < VISIBLE) && last < DARK_BELOW && peak < Math.max(VISIBLE, 1.1 * values[0]) ? null : explain(trace, id, expected)
+    default: {
+      const steady = settled.slice(-10)
+      return steady.every((v) => matches(expected, v)) ? null : explain(trace, id, expected)
+    }
+  }
+}
+
+/** Two lights are on together for a noticeable part of the time. */
+function overlap(trace: Trace, ids: string[]): boolean {
+  const index = ids.map((id) => trace.lights.indexOf(id))
+  const both = trace.samples.filter((s) => index.every((i) => s.light[i] > 0.5)).length
+  return both > 0.08 * trace.samples.length
+}
+
+function checkRow(trace: Trace, row: Row, roles: Roles): RowResult {
+  if (trace.end.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
   const targets: [string | undefined, Light | null][] = [
     ...(row.lamps ?? []).map((l, i): [string | undefined, Light | null] => [roles.lamps[i], l]),
     ...(row.leds ?? []).map((l, i): [string | undefined, Light | null] => [roles.leds[i], l]),
   ]
   for (const [id, expected] of targets) {
     if (!id) return { verdict: 'fail', reason: 'missing' }
-    if (expected && !matches(expected, partSim(sim, id).light)) return { verdict: 'fail', reason: explain(sim, id, expected) }
+    const reason = expected && judge(trace, id, expected, row.glow)
+    if (reason) return { verdict: 'fail', reason }
   }
+  if (row.alternate && overlap(trace, targets.map(([id]) => id!))) return { verdict: 'fail', reason: 'together' }
   return { verdict: 'pass' }
 }
 
-function firstFailure(results: RowResult[], sims: Sim[]): Report['failure'] {
+const dangerReason = (status: Status): Reason => (status === 'short' || status === 'polarity' ? status : 'overload')
+
+function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] {
   const row = results.findIndex((r) => r.verdict !== 'pass')
-  if (row >= 0) return { row, reason: results[row].reason ?? 'unknown' }
-  const unsafe = sims.findIndex((s) => s.status === 'short' || s.status === 'overload')
-  return unsafe >= 0 ? { row: unsafe, reason: sims[unsafe].status === 'short' ? 'short' : 'overload' } : null
+  const unsafe = traces.findIndex((t) => t.danger)
+  if (unsafe >= 0 && (row < 0 || unsafe < row)) return { row: unsafe, reason: dangerReason(traces[unsafe].danger!) }
+  return row >= 0 ? { row, reason: results[row].reason ?? 'unknown' } : null
 }
 
 /**
@@ -139,14 +254,17 @@ export function evaluate(circuit: Circuit, rows: Row[]): Report {
 
   let best: Report | null = null
   let bestScore = -1
+  // Which lamp is which only changes the circuit itself when a goal unscrews one.
+  const lampsMatter = rows.some((r) => r.out?.length)
   for (const switches of permutations(natural.switches)) {
+    let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
       const roles = { switches, lamps, leds: natural.leds }
-      const sims = rows.map((row) => simulate(applyRow(circuit, row, roles)))
-      const results = sims.map((sim, i) => checkRow(sim, rows[i], roles))
-      const safe: Verdict = sims.some((s) => s.status === 'short' || s.status === 'overload')
+      if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })))
+      const results = traces.map((trace, i) => checkRow(trace, rows[i], roles))
+      const safe: Verdict = traces.some((t) => t.danger)
         ? 'fail'
-        : sims.some((s) => s.status === 'unknown') ? 'unknown' : 'pass'
+        : traces.some((t) => t.end.status === 'unknown') ? 'unknown' : 'pass'
       const score = results.filter((r) => r.verdict === 'pass').length
       if (score <= bestScore) continue
       bestScore = score
@@ -154,7 +272,7 @@ export function evaluate(circuit: Circuit, rows: Row[]): Report {
         passed: score === rows.length && safe === 'pass',
         rows: results,
         safe,
-        failure: firstFailure(results, sims),
+        failure: firstFailure(results, traces),
         roles,
       }
     }

@@ -1,15 +1,15 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import {
-  addPart, canConnect, connect, flipPart, movePart, removePart, removeWire, rotatePart, stepOhms, toggleBulb, toggleSwitch,
+  addPart, canConnect, connect, flipPart, movePart, removePart, removeWire, rotatePart, stepValue, toggleBulb, toggleSwitch, valueOf,
 } from '../circuit/edit'
-import { distanceToPath, GRID, halfExtents, pinPosition, snap, terminalPosition, type Box } from '../circuit/geometry'
+import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, type Box } from '../circuit/geometry'
 import type { Sim } from '../circuit/simulate'
-import { RESISTOR_VALUES, sameTerminal, type Circuit, type Part, type PartType, type Pin, type Point, type Terminal } from '../circuit/types'
-import { partText, ui, useText, type InfoTopic } from '../i18n'
+import { sameTerminal, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
+import { partText, relayPins, ui, useText, type InfoTopic } from '../i18n'
 import type { Hint } from '../levels/levels'
-import { formatOhms, type View } from '../parts/art'
+import { formatValue, type View } from '../parts/art'
 import { CircuitLayers, useRoutes } from './CircuitView'
-import { Flip, Hand, Minus, Plus, Question, Rotate, Scissors, Trash, Unscrew } from './Icons'
+import { Flip, Hand, Minus, Plus, Question, Rotate, Scissors, Tap, Trash, Unscrew } from './Icons'
 
 const STAGE: Box = { x: -276, y: -190, width: 552, height: 320 }
 const MARGIN = 12
@@ -36,7 +36,9 @@ interface Props {
   gaps?: Terminal[]
   hint?: Hint
   /** Announces an event on a wire or lamp in "what if" levels. */
-  event?: { target: string; kind: 'cut' | 'unscrew' }
+  event?: { target: string; kind: 'cut' | 'unscrew' | 'close' }
+  /** The time bar needs room at the top. */
+  timed?: boolean
   ref?: Ref<BenchHandle>
 }
 
@@ -75,14 +77,15 @@ interface Size {
 
 // Pixels kept free for the buttons above and the toolbar below.
 const TOP = 60
+const TIME_BAR = 48
 const BOTTOM = 72
 const SHORT_BENCH = 400
 
 /** Fits a region into the clear part of the bench. `area` is that clear part in circuit units. */
-function fit(region: Box, size: Size) {
+function fit(region: Box, size: Size, timed = false) {
   const w = size.w - size.inset
   const squeeze = Math.min(1, size.h / SHORT_BENCH)
-  const top = TOP * squeeze
+  const top = (TOP + (timed ? TIME_BAR : 0)) * squeeze
   const h = Math.max(80, size.h - top - BOTTOM * squeeze)
   const scale = Math.min(w / region.width, h / region.height, MAX_SCALE)
   const area: Box = {
@@ -95,7 +98,7 @@ function fit(region: Box, size: Size) {
   return { scale, area, viewBox }
 }
 
-export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, badges, marked, gaps, hint, event, ref }: Props) {
+export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, badges, marked, gaps, hint, event, timed, ref }: Props) {
   const text = useText()
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
@@ -114,12 +117,15 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
     return () => observer.disconnect()
   }, [])
 
-  // The view only changes when a part would not fit otherwise, so nothing jumps after a move.
+  // The view only changes when something would not fit otherwise, so nothing jumps after a move.
+  const settled = useRoutes(circuit)
   const { scale, area, viewBox } = useMemo(() => {
-    const usual = fit(STAGE, size)
+    const usual = fit(STAGE, size, timed)
     const parts = partsBox(circuit.parts, MARGIN - 4)
-    return !parts || contains(usual.area, parts) ? usual : fit(union(STAGE, parts), size)
-  }, [circuit.parts, size])
+    if (!parts) return usual
+    const all = Object.values(settled.paths).flat().reduce<Box>((b, p) => union(b, { x: p.x - 8, y: p.y - 8, width: 16, height: 16 }), parts)
+    return contains(usual.area, all) ? usual : fit(union(STAGE, all), size, timed)
+  }, [circuit.parts, settled, size, timed])
   const bounds: Box = { x: area.x + MARGIN, y: area.y + MARGIN, width: area.width - 2 * MARGIN, height: area.height - 2 * MARGIN }
 
   const dragged = gesture?.kind === 'part' && gesture.moved ? gesture : null
@@ -131,6 +137,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
 
   const selectedPart = shown.parts.find((p) => p.id === selected)
   const selectedWire = shown.wires.find((w) => w.id === selected)
+  const value = selectedPart && valueOf(selectedPart)
 
   const toLocal = (clientX: number, clientY: number): Point => {
     const r = svg.current!.getBoundingClientRect()
@@ -163,10 +170,9 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
     let best: Terminal | null = null
     let bestDistance = radius
     for (const part of circuit.parts) {
-      for (const pin of [0, 1] as Pin[]) {
-        const at = pinPosition(part, pin)
+      for (const t of pinsOf(part)) {
+        const at = pinPosition(part, t.pin)
         const distance = Math.hypot(at.x - p.x, at.y - p.y)
-        const t = { part: part.id, pin }
         if (distance < bestDistance && accept(t)) {
           best = t
           bestDistance = distance
@@ -287,7 +293,8 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
 
   const pinName = (t: Terminal) => {
     const part = circuit.parts.find((p) => p.id === t.part)!
-    const sign = part.type === 'battery' || part.type === 'led' ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
+    const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor'
+    const sign = part.type === 'relay' ? text(relayPins[t.pin]) : polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
     return `${text(partText[part.type].name)} ${badges?.[part.id] ?? ''} ${sign} ${text(ui.pin)}`
   }
 
@@ -325,11 +332,10 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
         {from && (
           <g className="targets" aria-hidden="true">
             {circuit.parts.flatMap((p) =>
-              ([0, 1] as Pin[]).map((pin) => {
-                const t = { part: p.id, pin }
+              pinsOf(p).map((t) => {
                 if (!canConnect(circuit, from, t)) return null
-                const at = pinPosition(p, pin)
-                return <circle key={`${p.id}${pin}`} cx={at.x} cy={at.y} r={target && sameTerminal(target, t) ? 24 : 17} className={target && sameTerminal(target, t) ? 'on' : ''} />
+                const at = pinPosition(p, t.pin)
+                return <circle key={`${p.id}${t.pin}`} cx={at.x} cy={at.y} r={target && sameTerminal(target, t) ? 24 : 17} className={target && sameTerminal(target, t) ? 'on' : ''} />
               }),
             )}
           </g>
@@ -345,7 +351,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
         {eventAt && (
           <g className="event" transform={`translate(${eventAt.x} ${eventAt.y})`}>
             <circle r="25" />
-            <svg x="-15" y="-15" width="30" height="30">{event.kind === 'cut' ? <Scissors /> : <Rotate />}</svg>
+            <svg x="-15" y="-15" width="30" height="30">{event.kind === 'cut' ? <Scissors /> : event.kind === 'close' ? <Tap /> : <Rotate />}</svg>
           </g>
         )}
 
@@ -356,7 +362,7 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
           <g className="keys">
             {circuit.parts.map((p) => {
               const h = halfExtents(p)
-              const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'resistor' ? formatOhms(p.ohms!) : ''
+              const state = p.type === 'switch' ? (p.closed ? '●' : '○') : formatValue(p)
               return (
                 <rect
                   key={p.id} x={p.x - h.x} y={p.y - h.y} width={2 * h.x} height={2 * h.y} rx="16" tabIndex={0} role="button"
@@ -371,12 +377,11 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
               )
             })}
             {circuit.parts.flatMap((p) =>
-              ([0, 1] as Pin[]).map((pin) => {
-                const at = pinPosition(p, pin)
-                const t = { part: p.id, pin }
+              pinsOf(p).map((t) => {
+                const at = pinPosition(p, t.pin)
                 return (
                   <circle
-                    key={`${p.id}.${pin}`} cx={at.x} cy={at.y} r="17" tabIndex={0} role="button" aria-label={pinName(t)}
+                    key={`${p.id}.${t.pin}`} cx={at.x} cy={at.y} r="17" tabIndex={0} role="button" aria-label={pinName(t)}
                     aria-pressed={!!pending && sameTerminal(pending, t)}
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter' && e.key !== ' ') return
@@ -393,14 +398,14 @@ export function Bench({ circuit, sim, view, locked, onEdit, onOperate, onInfo, b
 
       {!locked && !gesture && selectedPart && (
         <div className="toolbar" role="toolbar">
-          {selectedPart.type === 'resistor' && (
+          {value && (
             <>
-              <Tool label={text(ui.less)} disabled={selectedPart.ohms === RESISTOR_VALUES[0]} onClick={() => edit(stepOhms(circuit, selectedPart.id, -1))}><Minus /></Tool>
-              <output>{formatOhms(selectedPart.ohms!)}</output>
-              <Tool label={text(ui.more)} disabled={selectedPart.ohms === RESISTOR_VALUES.at(-1)} onClick={() => edit(stepOhms(circuit, selectedPart.id, 1))}><Plus /></Tool>
+              <Tool label={text(ui.less)} disabled={value.value === value.values[0]} onClick={() => edit(stepValue(circuit, selectedPart.id, -1))}><Minus /></Tool>
+              <output>{formatValue(selectedPart)}</output>
+              <Tool label={text(ui.more)} disabled={value.value === value.values.at(-1)} onClick={() => edit(stepValue(circuit, selectedPart.id, 1))}><Plus /></Tool>
             </>
           )}
-          {(selectedPart.type === 'led' || selectedPart.type === 'battery') && (
+          {(selectedPart.type === 'led' || selectedPart.type === 'battery' || selectedPart.type === 'capacitor') && (
             <Tool label={text(ui.flip)} onClick={() => edit(flipPart(circuit, selectedPart.id))}><Flip /></Tool>
           )}
           {selectedPart.type === 'lamp' && (

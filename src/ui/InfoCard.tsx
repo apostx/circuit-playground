@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { flipPart, removeWire, stepOhms, toggleBulb, toggleSwitch } from '../circuit/edit'
-import { RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from '../circuit/types'
+import { flipPart, removeWire, stepValue, toggleBulb, toggleSwitch, valueOf } from '../circuit/edit'
+import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
 import { partText, ui, useText, type InfoTopic } from '../i18n'
 import { wires } from '../levels/levels'
-import { formatOhms, type View } from '../parts/art'
-import { CircuitLayers, useRoutes, useSim } from './CircuitView'
+import { formatValue, type View } from '../parts/art'
+import { CircuitLayers, useRoutes } from './CircuitView'
 import { Close, Flip, Minus, Plus, Scissors, Unscrew } from './Icons'
 import { Mini, MiniWire } from './Mini'
+import { useSim } from './useSim'
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, more: Partial<Part> = {}): Part => ({ id, type, x, y, rot, ...more })
 const battery = part('b1', 'battery', -120, 0, 90)
@@ -29,6 +30,20 @@ const DEMO: Record<InfoTopic, Circuit> = {
     parts: [battery, part('r1', 'resistor', 0, -120, 0, { ohms: 100 }), part('d1', 'led', 120, 0, 90)],
     wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
   },
+  capacitor: {
+    parts: [
+      part('b1', 'battery', -180, 10, 90), part('s1', 'switch', -90, -120, 0, { closed: true }), part('c1', 'capacitor', 0, 10, 90),
+      part('r1', 'resistor', 90, -120, 0, { ohms: 220 }), part('d1', 'led', 180, 10, 90),
+    ],
+    wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 's1.1 c1.0', 'c1.1 b1.1'),
+  },
+  relay: {
+    parts: [
+      part('b1', 'battery', -180, -20, 90), part('k1', 'relay', 0, -80),
+      part('s1', 'switch', 0, 60, 180, { closed: false }), part('l1', 'lamp', 180, 20, 90),
+    ],
+    wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1', 'b1.0 k1.0', 'k1.1 s1.0', 's1.1 b1.1'),
+  },
 }
 
 const TWO_BATTERIES: Circuit = {
@@ -41,7 +56,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   const dialog = useRef<HTMLDialogElement>(null)
   const [circuit, setCircuit] = useState(DEMO[topic])
   const [look, setLook] = useState(view)
-  const sim = useSim(circuit)
+  const { sim } = useSim(circuit)
   const routes = useRoutes(circuit)
   const copy = partText[topic]
 
@@ -51,10 +66,27 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   }, [])
 
   const cut = topic === 'wire' && circuit.wires.length < DEMO.wire.wires.length
-  const ohms = circuit.parts.find((p) => p.type === 'resistor')?.ohms ?? RESISTOR_VALUES[0]
+  const switched = circuit.parts.find((p) => p.type === 'switch')
+  const operable = topic === 'lamp' ? 'l1' : switched?.id
   const operate = (id: string) => {
-    if (topic === 'switch' && id === 's1') setCircuit(toggleSwitch(circuit, id))
-    if (topic === 'lamp' && id === 'l1') setCircuit(toggleBulb(circuit, id))
+    if (id === operable) setCircuit(topic === 'lamp' ? toggleBulb(circuit, id) : toggleSwitch(circuit, id))
+  }
+
+  const flick = (
+    <button type="button" className="chunky" aria-label={text(partText.switch.name)} aria-pressed={!!switched?.closed} onClick={() => operate('s1')}>
+      <Mini type="switch" view={look} closed={!switched?.closed} />
+    </button>
+  )
+  const stepper = (id: string) => {
+    const p = circuit.parts.find((q) => q.id === id)
+    const v = p && valueOf(p)
+    return v && (
+      <>
+        <button type="button" className="chunky" aria-label={text(ui.less)} disabled={v.value === v.values[0]} onClick={() => setCircuit(stepValue(circuit, id, -1))}><Minus /></button>
+        <output>{formatValue(p)}</output>
+        <button type="button" className="chunky" aria-label={text(ui.more)} disabled={v.value === v.values.at(-1)} onClick={() => setCircuit(stepValue(circuit, id, 1))}><Plus /></button>
+      </>
+    )
   }
 
   const controls: Record<InfoTopic, ReactNode> = {
@@ -73,18 +105,10 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     wire: (
       <button type="button" className="chunky" aria-label={text(ui.cut)} aria-pressed={cut} onClick={() => setCircuit(cut ? DEMO.wire : removeWire(circuit, 'w2'))}><Scissors /></button>
     ),
-    switch: (
-      <button type="button" className="chunky" aria-label={text(copy.name)} aria-pressed={!!circuit.parts[1].closed} onClick={() => operate('s1')}>
-        <Mini type="switch" view={look} closed={!circuit.parts[1].closed} />
-      </button>
-    ),
-    resistor: (
-      <>
-        <button type="button" className="chunky" aria-label={text(ui.less)} disabled={ohms === RESISTOR_VALUES[0]} onClick={() => setCircuit(stepOhms(circuit, 'r1', -1))}><Minus /></button>
-        <output>{formatOhms(ohms)}</output>
-        <button type="button" className="chunky" aria-label={text(ui.more)} disabled={ohms === RESISTOR_VALUES.at(-1)} onClick={() => setCircuit(stepOhms(circuit, 'r1', 1))}><Plus /></button>
-      </>
-    ),
+    switch: flick,
+    resistor: stepper('r1'),
+    capacitor: <>{flick}{stepper('c1')}</>,
+    relay: flick,
     led: (
       <button type="button" className="chunky" aria-label={text(ui.flip)} onClick={() => setCircuit(flipPart(circuit, 'd1'))}><Flip /></button>
     ),
@@ -102,7 +126,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
           <svg viewBox="-220 -178 440 320" role="img" aria-label={text(copy.line)}>
             <CircuitLayers circuit={circuit} sim={sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
             {circuit.parts.map((p) => (
-              <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: topic === p.type && (topic === 'switch' || topic === 'lamp') ? 'pointer' : undefined }} />
+              <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: p.id === operable ? 'pointer' : undefined }} />
             ))}
           </svg>
           <div className="controls">{controls[topic]}</div>
