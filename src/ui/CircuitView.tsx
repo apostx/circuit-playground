@@ -6,7 +6,7 @@ import { key, type Circuit, type Part, type Point } from '../circuit/types'
 import { glow, PartArt, type View } from '../parts/art'
 import { Flow } from './Flow'
 
-export const CABLES = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)']
+export const CABLES = ['var(--cable-0)', 'var(--cable-1)', 'var(--cable-2)', 'var(--cable-3)', 'var(--cable-4)']
 
 export function pathData(points: Point[], radius: number): string {
   if (points.length < 2) return ''
@@ -108,7 +108,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
               <circle r={plug ? 6.5 : 5} fill={plug ? plug.color : 'var(--pin-hole)'} />
             </g>
           ) : (
-            <circle key={id} className="pin" cx={at.x} cy={at.y} r={plug ? 4 : 6} fill="#fff" stroke="#16263f" strokeWidth={plug ? 2 : 2.5} />
+            <circle key={id} className="pin" cx={at.x} cy={at.y} r={plug ? 4 : 6} strokeWidth={plug ? 2 : 2.5} />
           )
         }),
       )}
@@ -145,6 +145,7 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
           transform={`translate(4 8) rotate(${part.rot})`}
         />
       )}
+      {picture && part.type !== 'battery' && <rect className="part-edge" x={-w / 2} y={-h / 2} width={w} height={h} rx="16" transform={`translate(0 6) rotate(${part.rot})`} />}
       {(selected || marked) && <rect className="part-ring" x={-body.x - 4} y={-body.y - 4 + (relay ? -2 : 0)} width={2 * body.x + 8} height={2 * body.y + 8 + (relay ? 4 : 0)} rx="20" transform={`rotate(${part.rot})`} />}
       <PartArt part={part} sim={own} view={view} flow={flow} />
       {badge !== undefined && (
@@ -164,14 +165,14 @@ export function Halos({ parts, sim, strength, size = 1, at }: { parts: Part[]; s
     <>
       <defs>
         <radialGradient id={`${uid}warm`}>
-          <stop style={{ stopColor: 'var(--halo)' }} stopOpacity=".85" />
-          <stop offset=".45" style={{ stopColor: 'var(--halo)' }} stopOpacity=".28" />
-          <stop offset="1" style={{ stopColor: 'var(--halo)' }} stopOpacity="0" />
+          <stop stopColor="var(--halo)" stopOpacity=".85" />
+          <stop offset=".45" stopColor="var(--halo)" stopOpacity="var(--halo-mid)" />
+          <stop offset="1" stopColor="var(--halo)" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${uid}red`}>
-          <stop style={{ stopColor: 'var(--led)' }} stopOpacity=".85" />
-          <stop offset=".45" style={{ stopColor: 'var(--led)' }} stopOpacity=".28" />
-          <stop offset="1" style={{ stopColor: 'var(--led)' }} stopOpacity="0" />
+          <stop stopColor="var(--led)" stopOpacity=".85" />
+          <stop offset=".45" stopColor="var(--led)" stopOpacity="var(--halo-mid)" />
+          <stop offset="1" stopColor="var(--led)" stopOpacity="0" />
         </radialGradient>
       </defs>
 

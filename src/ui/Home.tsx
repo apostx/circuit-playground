@@ -2,11 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { chapters, levels } from '../levels/levels'
+import { chapterColor } from '../theme'
 import { Flow } from './Flow'
 import { Check, Flask } from './Icons'
 import { Mini, MiniTopic } from './Mini'
+import { ThemePicker } from './ThemePicker'
 
 const COLS = 4
+/** Room for the rounded ends of the rows. */
+const EDGE = 10
+/** How far the track swings out beyond the last lamp of a row, as a part of a cell. */
+const SWING = 0.41
 
 interface Spot {
   x: number
@@ -14,12 +20,12 @@ interface Spot {
 }
 
 function layout(width: number) {
-  const cell = width / COLS
+  const cell = (width - 2 * EDGE) / COLS
   const row = Math.max(152, Math.min(182, cell * 1.05))
   const spots: Spot[] = levels.map((_, i) => {
     const r = Math.floor(i / COLS)
     const c = i % COLS
-    return { x: (r % 2 ? COLS - 1 - c : c) * cell + cell / 2, y: r * row + row * 0.53 }
+    return { x: EDGE + (r % 2 ? COLS - 1 - c : c) * cell + cell / 2, y: r * row + row * 0.53 }
   })
   return { cell, row, spots, height: row * chapters.length }
 }
@@ -28,7 +34,7 @@ function layout(width: number) {
 function track(a: Spot, b: Spot, cell: number): { d: string; length: number } {
   if (a.y === b.y) return { d: `M${a.x} ${a.y}L${b.x} ${b.y}`, length: 20 * Math.round(Math.abs(b.x - a.x) / 20) }
   const side = a.x > cell * 2 ? 1 : -1
-  const out = cell * 0.41
+  const out = cell * SWING
   const c = Math.min(18, out / 2)
   const x = a.x + side * out
   return {
@@ -54,6 +60,7 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
     <div className="home">
       <header className="home-top">
         <h1 translate="no">Circuit Playground</h1>
+        <ThemePicker />
         <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
       </header>
 
@@ -63,27 +70,26 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
             <>
               <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
                 {chapters.map((_, r) => (
-                  <rect key={r} className="silk" style={{ '--row': `var(--r${r})` } as React.CSSProperties} x="4" y={r * row + 8} width={Math.max(0, width - 8)} height={row - 12} rx="12" />
+                  <rect key={r} className="map-row" style={chapterColor(r)} x="4" y={r * row + 8} width={Math.max(0, width - 8)} height={row - 12} rx="24" />
                 ))}
                 {spots.slice(1).map((b, i) => {
                   const { d, length } = track(spots[i], b, cell)
                   const live = isDone(i)
                   return (
                     <g key={i} className={`track${live ? ' live' : ''}`}>
-                      <path className="track-edge" d={d} />
-                      <path className="track-core" d={d} />
+                      <path className="track-line" d={d} />
                       {live && <Flow d={d} length={length} current={0.12} />}
                     </g>
                   )
                 })}
               </svg>
               {chapters.map((c, r) => (
-                <h2 key={r} style={{ '--row': `var(--r${r})`, top: r * row, [r % 2 ? 'right' : 'left']: 22 } as React.CSSProperties}>{c.title}</h2>
+                <h2 key={r} style={{ ...chapterColor(r), top: r * row + 15, [r % 2 ? 'right' : 'left']: EDGE + cell * (0.5 - SWING) + 14 }}>{c.title}</h2>
               ))}
               {levels.map((l, i) => (
                 <a
                   key={l.id} href={`#level-${l.id}`} className={`node${isDone(i) ? ' done' : ''}${i === nextUp ? ' next' : ''}`}
-                  style={{ left: spots[i].x, top: spots[i].y, width: cell - 8, '--row': `var(--r${Math.floor(i / COLS)})` } as React.CSSProperties}
+                  style={{ left: spots[i].x, top: spots[i].y, width: cell * 0.8, ...chapterColor(Math.floor(i / COLS)) }}
                   aria-label={`${i + 1}. ${ui.level}: ${l.title}${isDone(i) ? `, ${ui.done}` : ''}`}
                 >
                   <span className="pad">

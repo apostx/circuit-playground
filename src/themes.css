@@ -1,0 +1,108 @@
+/*
+ * The three themes. A theme only sets variables, everything else is in styles.css.
+ * It can sit on any element, which is how the theme picker shows small samples of all three.
+ */
+:root, [data-theme] {
+  --hot: #ff4d2e;
+  --alarm: #e5341a;
+  --ok: #0e8457;
+  --fail: #c92a1a;
+  --on-light: #2b1c00;
+  --shade-color: #0a1030;
+}
+
+/* Bright and chunky, every chapter has its own colour. The first visit starts here. */
+:root, [data-theme='toy'] {
+  color-scheme: light;
+  --font: 'Fredoka Variable';
+  --chapter-0: #2f6bea; --chapter-1: #0f7f62; --chapter-2: #b65508; --chapter-3: #7a4be0;
+  --chapter-4: #11789c; --chapter-5: #cc3a7c; --chapter-6: #2d7a3e; --chapter-7: #4b50d6;
+
+  --page: #fff; --canvas: #2f6bea; --dot: rgb(255 255 255 / .2); --paper: #fdfdf8; --rule: #cbdff0;
+  --bar: #fff; --panel: #fff; --field: #f1f3fa; --button: #e9ecf6; --tool: #2a2350;
+  --ink: #2a2350; --soft: #6b6590; --faint: #b0abce;
+  --action: #ffc91f; --action-ink: #3a2500; --link: #5a3fd6; --focus: #2a2350;
+  --select: #ffe14d; --pencil: #fff;
+  --lift: 0 6px 0 rgb(42 35 80 / .16); --press: 0 5px 0 #d99a00; --key: 0 5px 0 #d5daea; --corner: 18px;
+
+  --tile: #fff; --tile-edge: #c9cfe4; --drop: rgb(20 14 60 / .3); --gloss: .5; --shade: .28; --tile-gloss: 0; --tile-shade: .1;
+  --metal: #c3c9da; --metal-dark: #8d94ad; --copper: #ffc65c; --pin-hole: #8a5a12;
+  --battery: #3b3470; --battery-plus: #ff5d4a; --lever: #7e86a3; --knob: #ff5d4a; --switch-base: #c9cfe4; --resistor: #f3cd94;
+  --glass: #e6ecfb; --socket: #dde3f3; --filament-off: #a3abc6; --light: #ffcb1f; --light-core: #fff0a0; --ray: #ffb000;
+  --halo: #fff3ad; --halo-mid: .42;
+  --led-off: #f2aeae; --led: #ff2b48; --led-core: #ff9a94; --led-base: #c72a45;
+  --can: #2f8cf0; --can-stripe: #e4f1ff; --window: #14305f; --charge: #5ff0ae; --coil: #e07f2e; --coil-light: #ffc286;
+  --cable-0: #25d0e8; --cable-1: #ff7fb8; --cable-2: #c3a1ff; --cable-3: #fff; --cable-4: #ffb020; --cable-minus: #3b3470; --dots: #2a2350;
+  --plastic: #fff; --on-plastic: #2a2350; --trench: #dfe3f0; --hole: #4a4570; --strip: #e9ecf6; --strip-used: #ffdc85;
+}
+
+/* Quiet and light */
+[data-theme='day'] {
+  color-scheme: light;
+  --font: 'Figtree Variable';
+  --page: #efeeeb; --canvas: #efeeeb; --dot: #d9d7d1; --paper: #fdfdf8; --rule: #dfe6ea;
+  --bar: #fff; --panel: #fff; --field: #f5f4f2; --button: #f1f0ed; --tool: #1d1d22;
+  --ink: #1d1d22; --soft: #66656c; --faint: #a9a7a0;
+  --action: #2747ff; --action-ink: #fff; --link: #2747ff; --focus: #2747ff;
+  --select: #2747ff; --pencil: #1d1d22;
+  --lift: 0 1px 2px rgb(29 29 34 / .06), 0 10px 30px rgb(29 29 34 / .1); --press: none; --key: none; --corner: 999px;
+
+  --tile: #fff; --tile-edge: transparent; --drop: rgb(29 29 34 / .13); --gloss: .14; --shade: .1; --tile-gloss: 0; --tile-shade: .03;
+  --metal: #b9bec9; --metal-dark: #8f95a3; --copper: #1d1d22; --pin-hole: #fff;
+  --battery: #2b2c36; --battery-plus: #ff5a36; --lever: #5c6170; --knob: #ff5a36; --switch-base: #d7dae1; --resistor: #e9c893;
+  --glass: #dfe3ea; --socket: #eceef2; --filament-off: #9aa1ae; --light: #ffc800; --light-core: #ffe566; --ray: #ffb000;
+  --halo: #ffc800; --halo-mid: .28;
+  --led-off: #eab3ac; --led: #ff2f3f; --led-core: #ff7a70; --led-base: #c93440;
+  --can: #2747ff; --can-stripe: #dfe4ff; --window: #14206b; --charge: #6df0b8; --coil: #d9772b; --coil-light: #f4b075;
+  --cable-0: #2747ff; --cable-1: #ff5a8a; --cable-2: #8b5cf6; --cable-3: #14a38b; --cable-4: #ff8a1f; --cable-minus: #2b2c36; --dots: #fff;
+  --plastic: #fff; --on-plastic: #1d1d22; --trench: #e6e4df; --hole: #55555f; --strip: #eeedea; --strip-used: #ffe1a3;
+}
+
+/* Dark, so the light of the lamps stands out */
+[data-theme='night'] {
+  color-scheme: dark;
+  --font: 'Outfit Variable';
+  --page: #1d1730; --canvas: #1d1730; --dot: #33294f; --paper: #1d1730; --rule: #2b2246;
+  --bar: #150f25; --panel: #2b2344; --field: #372d56; --button: #372d56; --tool: #45396b;
+  --ink: #f6f1ff; --soft: #b5a9d6; --faint: #8576b3; --alarm: #ff7a59;
+  --action: #ffb938; --action-ink: #2a1600; --link: #ffb938; --focus: #ffb938;
+  --select: #ffb938; --pencil: #f6f1ff;
+  --lift: 0 12px 34px rgb(8 4 20 / .5); --press: none; --key: none; --corner: 999px;
+
+  --tile: #43376a; --tile-edge: transparent; --drop: rgb(8 4 20 / .5); --gloss: .22; --shade: .32; --tile-gloss: .07; --tile-shade: .2; --shade-color: #0a0620;
+  --metal: #a79dc6; --metal-dark: #776b9e; --copper: #e6a35c; --pin-hole: #1d1730;
+  --battery: #6c5ce0; --battery-plus: #ff7a59; --lever: #cfc6ea; --knob: #ff7a59; --switch-base: #5b4d88; --resistor: #e7bd8a;
+  --glass: #6a5d93; --socket: #372d56; --filament-off: #b5a9d6; --light: #ffcf4a; --light-core: #fff3c0; --ray: #ffcf4a;
+  --halo: #ffb938; --halo-mid: .32;
+  --led-off: #8c4a66; --led: #ff3657; --led-core: #ff97a2; --led-base: #a72a4c;
+  --can: #2f9fd0; --can-stripe: #d5f1ff; --window: #10283c; --charge: #7dffc9; --coil: #d9803a; --coil-light: #ffc188;
+  --cable-0: #45b5f5; --cable-1: #f0709f; --cable-2: #a184f7; --cable-3: #3fcfa4; --cable-4: #f59a4c; --cable-minus: #8678b8; --dots: #fffbe8;
+  --plastic: #d9d2ec; --on-plastic: #1d1730; --trench: #bcb2d8; --hole: #3a2f5c; --strip: #c4badf; --strip-used: #ffd37a;
+}
+
+/* The few things a variable cannot say */
+[data-theme='toy'] .screen { --canvas: var(--chapter, var(--chapter-0)); }
+[data-theme='toy'] .picture .wire-edge { stroke: color-mix(in srgb, var(--cable) 62%, #1b1450); }
+[data-theme='toy'] .picture .wire-core { stroke-width: 11; }
+[data-theme='toy'] .picture .wire-shine { display: inline; }
+[data-theme='toy'] .breadboard .wire-edge { stroke: color-mix(in srgb, var(--cable) 62%, #1b1450); stroke-width: 9; }
+[data-theme='toy'] .picture .wire.hot .wire-edge { stroke: #fff; }
+[data-theme='toy'] .part-shadow { stroke: none; }
+[data-theme='toy'] .ask { background: var(--chapter, var(--chapter-0)); color: #fff; }
+[data-theme='toy'] .map-row { fill: var(--chapter); }
+[data-theme='toy'] .board h2 { color: #fff; font-size: 17px; }
+[data-theme='toy'] .node { color: #fff; }
+[data-theme='toy'] .track-line { stroke: rgb(20 14 60 / .3); stroke-width: 11; }
+[data-theme='toy'] .track.live .track-line { stroke: var(--light); }
+[data-theme='toy'] .pad { background: color-mix(in srgb, var(--chapter) 72%, #1b1450); box-shadow: inset 0 5px 0 rgb(20 14 60 / .2); }
+[data-theme='toy'] .node.done .pad { background: #fff; box-shadow: 0 6px 0 rgb(20 14 60 / .22); }
+[data-theme='toy'] .node.next .pad { box-shadow: 0 0 0 5px #fff; }
+[data-theme='toy'] .pad b { background: #fff; color: var(--ink); }
+[data-theme='toy'] .node.done .pad b { border: 2px solid #fff; }
+
+[data-theme='night'] .map-row { fill: #241c3b; }
+[data-theme='night'] .pad { background: #33294f; }
+[data-theme='night'] .node.done .pad { background: #5a3f2a; box-shadow: 0 0 46px 10px rgb(255 185 56 / .42); }
+[data-theme='night'] .track-line { stroke: #3d3260; }
+[data-theme='night'] .track.live .track-line { stroke: #c98a2c; }
+[data-theme='night'] .switcher [aria-pressed='true'], [data-theme='night'] .switcher [aria-current='true'] { background: #5b4d88; }

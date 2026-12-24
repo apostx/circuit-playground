@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ui } from '../texts'
 import type { View } from '../parts/art'
 import { Flask, Home, Picture, Schematic, Xray } from './Icons'
+import { ThemePicker } from './ThemePicker'
 
 export interface ViewProps {
   view: View
@@ -17,7 +18,7 @@ export function ViewToggle({ view, onView, xray, onXray }: ViewProps) {
     onXray?.(through)
   }
   return (
-    <div className="view-toggle" role="group">
+    <div className="switcher" role="group">
       <button type="button" aria-pressed={view === 'picture' && !(onXray && xray)} aria-label={ui.picture} title={ui.picture} onClick={picture(false)}>
         <Picture /><span>{ui.picture}</span>
       </button>
@@ -50,6 +51,7 @@ export function TopBar({ title, task, play, children, ...looks }: Props) {
       </div>
       {children}
       <ViewToggle {...looks} />
+      <ThemePicker />
       {!play && <a className="round" href="#play" aria-label={ui.play} title={ui.play}><Flask /></a>}
     </header>
   )

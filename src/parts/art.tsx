@@ -14,7 +14,8 @@ interface ArtProps {
   flow?: ReactNode
 }
 
-export const INK = '#16263f'
+const INK = 'var(--ink)'
+const PAPER = 'var(--paper)'
 
 /** Eyes judge light on a curve: a quarter of the power still looks about half as bright. */
 export const glow = (light: number) => (light < 0.004 ? 0 : Math.min(1.35, Math.sqrt(light)))
@@ -73,7 +74,7 @@ function Plate({ children }: { children?: ReactNode }) {
 function Tile({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   return (
     <>
-      <rect className="tile-base" x={x} y={y} width={w} height={h} rx="16" fill={v('tile')} />
+      <rect className="mount" x={x} y={y} width={w} height={h} rx="16" />
       <rect x={x} y={y} width={w} height={h} rx="16" fill="url(#tile-shade)" />
     </>
   )
@@ -107,8 +108,8 @@ export function BatteryBody({ over, upright }: { over: boolean; upright: string 
       <path d="M-48-15A12 12 0 0 1-36-27H-12V27H-36A12 12 0 0 1-48 15Z" fill={over ? '#ff4d2e' : v('battery-plus')} />
       <rect x="-48" y="-27" width="98" height="54" rx="12" fill={SHADE} />
       <g strokeWidth="5" strokeLinecap="round">
-        <path d="M-30-8V8M-38 0H-22" stroke={v('battery-plus-ink')} />
-        <path d="M-8 0H8" stroke={v('battery-ink')} transform={`translate(28 0) ${upright}`} />
+        <path d="M-30-8V8M-38 0H-22" stroke={'#fff'} />
+        <path d="M-8 0H8" stroke={'#fff'} transform={`translate(28 0) ${upright}`} />
       </g>
     </g>
   )
@@ -121,7 +122,7 @@ export function Bulb({ light, over }: { light: number; over: boolean }) {
     <g strokeLinecap="round" strokeLinejoin="round" fill="none">
       <path d={GLASS} fill={over ? '#59605f' : v('glass')} />
       <path className="lit" d={GLASS} fill="url(#lamp-light)" opacity={Math.min(1, light)} />
-      <path d="M-6 18L-11-10L-4-15L0-9L4-15L11-10L6 18" stroke={light > 0.05 ? v('filament') : v('filament-off')} strokeWidth={light > 0.05 ? 3.4 : 2.6} />
+      <path d="M-6 18L-11-10L-4-15L0-9L4-15L11-10L6 18" stroke={light > 0.05 ? '#ff6a00' : v('filament-off')} strokeWidth={light > 0.05 ? 3.4 : 2.6} />
       <path d="M-20-20A21 21 0 0 1-9-34" stroke="#fff" strokeWidth="5" opacity=".75" />
       <path d="M-15 18H15V31A7 7 0 0 1 8 38H-8A7 7 0 0 1-15 31Z" fill={METAL} />
       <path d="M-15 18H15V31A7 7 0 0 1 8 38H-8A7 7 0 0 1-15 31Z" fill={SHADE} />
@@ -166,7 +167,7 @@ export function SwitchBody({ closed }: { closed?: boolean }) {
       <circle cx="-30" r="10" fill={v('copper')} />
       <g className="lever" style={{ transform: `rotate(${closed ? 0 : -32}deg)`, transformOrigin: '-30px 0' }}>
         <path d="M-30 0H22" stroke={v('lever')} strokeWidth="10" strokeLinecap="round" />
-        <rect x="6" y="-12" width="34" height="24" rx="12" fill={v('accent-part')} />
+        <rect x="6" y="-12" width="34" height="24" rx="12" fill={v('knob')} />
         <rect x="6" y="-12" width="34" height="24" rx="12" fill={SHADE} />
       </g>
       <circle cx="-30" r="4" fill={v('tile')} />
@@ -210,7 +211,7 @@ function LedPicture({ sim, upright, flow }: Inner) {
         <path d="M50 0H27V19H9V12" stroke={METAL} strokeWidth="5" fill="none" strokeLinejoin="round" />
         {flow}
       </Plate>
-      <path d="M-36-23V-11M-42-17H-30" stroke={v('mark')} strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M-36-23V-11M-42-17H-30" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
       <LedBody light={glow(sim.light)} over={sim.over} />
       {sim.over && <Smoke upright={upright} />}
     </>
@@ -239,7 +240,7 @@ function CapacitorPicture({ part, sim, upright, flow }: Inner) {
         {flow}
       </Plate>
       <CapacitorBody sim={sim} />
-      <path d="M-41-27V-17M-46-22H-36" stroke={v('mark')} strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M-41-27V-17M-46-22H-36" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
       <text className="value small" transform={`${upright} translate(0 ${part.rot === 270 ? -36.5 : part.rot === 90 ? 46 : 30.5})`}>{formatValue(part)}</text>
       {sim.over && <Smoke upright={upright} />}
     </>
@@ -273,11 +274,11 @@ function RelayPicture({ sim, flow }: Inner) {
       </g>
       <path d="M-70-40H-50M52-40H70M52 0H70" stroke={v('copper')} strokeWidth="6" />
       <path d="M-70 40H70" stroke={METAL} strokeWidth="5" />
-      <rect x="-10" y="6" width="20" height="50" rx="5" fill={on ? v('accent-part') : v('lever')} />
+      <rect x="-10" y="6" width="20" height="50" rx="5" fill={on ? v('knob') : v('lever')} />
       <rect x="-38" y="21" width="76" height="36" rx="9" fill={v('coil')} />
       <path d="M-27 21V57M-16 21V57M-5 21V57M6 21V57M17 21V57M28 21V57" stroke={v('coil-light')} strokeWidth="4" />
       <rect x="-38" y="21" width="76" height="36" rx="9" fill={SHADE} />
-      {on && <path className="pull" d="M-17 14Q0 1 17 14M-24 6Q0-12 24 6" stroke={v('accent-part')} strokeWidth="4" strokeLinecap="round" />}
+      {on && <path className="pull" d="M-17 14Q0 1 17 14M-24 6Q0-12 24 6" stroke={v('knob')} strokeWidth="4" strokeLinecap="round" />}
       <g fill={v('copper')}>
         <circle cx="50" cy="-40" r="8" />
         <circle cx="50" cy="0" r="8" />
@@ -316,8 +317,8 @@ function LampSymbol({ part, sim, upright, flow }: Inner) {
     <>
       <g {...line}>
         <path d="M-60 0H-26M26 0H60" />
-        <circle r="26" fill="#fff" />
-        <circle className="lit" r="26" fill="#ffd43b" stroke="none" opacity={Math.min(1, light)} />
+        <circle r="26" fill={PAPER} />
+        <circle className="lit" r="26" fill={v('light')} stroke="none" opacity={Math.min(1, light)} />
         <circle r="26" />
         {!part.out && <path d="M-18.4-18.4L18.4 18.4M-18.4 18.4L18.4-18.4" />}
       </g>
@@ -337,7 +338,7 @@ function SwitchSymbol({ part, flow }: Inner) {
           style={{ transform: `rotate(${part.closed ? 0 : -30}deg)`, transformOrigin: '-30px 0' }}
         />
         <circle cx="-30" r="4" fill={INK} />
-        <circle cx="30" r="4" fill={part.closed ? INK : '#fff'} />
+        <circle cx="30" r="4" fill={part.closed ? INK : PAPER} />
       </g>
       {flow}
     </>
@@ -349,7 +350,7 @@ function ResistorSymbol({ part, upright, flow }: Inner) {
     <>
       <g {...line}>
         <path d="M-60 0H-32M32 0H60" />
-        <rect x="-32" y="-13" width="64" height="26" fill="#fff" />
+        <rect x="-32" y="-13" width="64" height="26" fill={PAPER} />
       </g>
       {flow}
       <text className="value" transform={`${upright} translate(${isVertical(part) ? '40 5' : '0 34'})`}>{formatOhms(part.ohms ?? DEFAULT_OHMS)}</text>
@@ -364,7 +365,7 @@ function LedSymbol({ sim, upright, flow }: Inner) {
       <circle className="lit" r="26" fill="#ff3b30" opacity={Math.min(0.4, light * 0.6)} />
       <g {...line}>
         <path d="M-60 0H-15M15 0H60" />
-        <path d="M-15-17V17L15 0Z" fill={sim.over ? '#59605f' : '#fff'} />
+        <path d="M-15-17V17L15 0Z" fill={sim.over ? '#59605f' : PAPER} />
         <path d="M15-17V17" />
         <path d="M3-22L13-36M7-34L13-36L14-29.5M14-19L24-33M18-31L24-33L25-26.5" strokeWidth="2.5" />
       </g>
@@ -394,15 +395,15 @@ function RelaySymbol({ sim, flow }: Inner) {
     <>
       <g {...line}>
         <path d="M-80 40H-26M26 40H80" />
-        <rect x="-26" y="26" width="52" height="28" fill={Math.abs(sim.volts) > 0.8 ? '#ffd9cf' : '#fff'} />
+        <rect x="-26" y="26" width="52" height="28" fill={Math.abs(sim.volts) > 0.8 ? v('knob') : PAPER} />
         <path d="M-80-40H-50M50-40H80M50 0H80" />
         <path d={sim.pulled ? 'M0-20V26' : 'M0-40V26'} strokeDasharray="6 7" strokeWidth="2" strokeLinecap="butt" />
         <g className={sim.rattling ? 'rattle' : undefined}>
           <path className="lever quick" d="M-50-40H49" style={{ transform: `rotate(${sim.rattling ? LEVER_ANGLE / 2 : sim.pulled ? LEVER_ANGLE : 0}deg)`, transformOrigin: '-50px -40px' }} />
         </g>
         <circle cx="-50" cy="-40" r="4" fill={INK} />
-        <circle cx="50" cy="-40" r="4" fill={sim.pulled ? '#fff' : INK} />
-        <circle cx="50" cy="0" r="4" fill={sim.pulled ? INK : '#fff'} />
+        <circle cx="50" cy="-40" r="4" fill={sim.pulled ? PAPER : INK} />
+        <circle cx="50" cy="0" r="4" fill={sim.pulled ? INK : PAPER} />
       </g>
       {flow}
     </>
@@ -418,7 +419,7 @@ const SYMBOL = {
   capacitor: CapacitorSymbol, relay: RelaySymbol,
 }
 
-/** Shared gradients. Every look sets their strength with its own variables. */
+/** Shared gradients. Every theme sets their strength with its own variables. */
 export function Paints() {
   const stop = (offset: number, color: string, opacity: string | number) => <stop offset={offset} style={{ stopColor: color, stopOpacity: opacity }} />
   return (

@@ -52,7 +52,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, board, incoming
   return (
     <main className={`screen play ${view}`}>
       <TopBar title={ui.play} view={view} onView={onView} play {...(board && { xray, onXray })}>
-        <nav className="view-toggle">
+        <nav className="switcher">
           <a href="#play" aria-current={!board} aria-label={ui.bench} title={ui.bench}><Table /></a>
           <a href="#play-board" aria-current={board} aria-label={partText.board.name} title={partText.board.name}><Holes /></a>
         </nav>

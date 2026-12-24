@@ -538,6 +538,8 @@ export const chapters: Chapter[] = [
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)
 
+export const chapterOf = (level: Level) => chapters.findIndex((c) => c.levels.includes(level))
+
 export const stockLeft = (level: Level, circuit: Circuit, type: PartType) =>
   (level.stock[type] ?? 0) - circuit.parts.filter((p) => p.type === type).length
 
