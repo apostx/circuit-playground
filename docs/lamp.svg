@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 304" width="860" height="304">
+<title>One working circuit in two views</title>
+<defs><radialGradient id="glow"><stop stop-color="#ffce36"/><stop offset="1" stop-color="#ffce36" stop-opacity="0"/></radialGradient></defs>
+<style>
+.symbols,.light,.bridge,.schematic .parts {display:none}
+.schematic .symbols,.on .light,.connected .bridge {display:inline}
+.wire {stroke-width:5}
+.schematic .wire {stroke-width:2.4}
+.on .wire {stroke:#d57309}
+.lever {transform-origin:170px 59px;transform:rotate(-25deg)}
+.closed .lever {transform:rotate(0deg)}
+</style>
+<rect width="860" height="304" rx="18" fill="#f5f9fb"/>
+<path d="M430 22V282" stroke="#cfdae2"/>
+<g fill="#20364a" font-family="system-ui,sans-serif" font-weight="600" font-size="19" text-anchor="middle"><text x="215" y="35">Illustrated view</text><text x="645" y="35">Schematic view</text></g>
+<g transform="translate(5 34)" class="closed connected on"><g stroke="#20364a" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path class="wire" d="M66 123V59H170M249 59H350V103M350 161V214H249M170 214H66V140"/>
+  <path class="wire bridge" d="M249 214H170"/>
+  <path class="wire lever" d="M170 59H249"/>
+  <g fill="#fff" stroke-width="3"><circle cx="170" cy="59" r="5"/><circle cx="249" cy="59" r="5"/><circle cx="249" cy="214" r="5"/><circle cx="170" cy="214" r="5"/></g>
+  <circle class="light" fill="url(#glow)" stroke="none" cx="350" cy="125" r="68"/>
+  <g class="parts">
+    <rect x="57" y="85" width="18" height="12" rx="3" fill="#b9c9d6"/>
+    <rect x="44" y="93" width="44" height="87" rx="6" fill="#e1e9ee"/>
+    <path d="M45 115H87V100Q87 94 81 94H51Q45 94 45 100Z" fill="#ffae49" stroke="none"/>
+    <path d="M60 105H72M66 99V111M60 166H72"/>
+    <path d="M333 149C333 138 318 134 318 113A32 32 0 0 1 382 113C382 134 367 138 367 149Z" fill="#fff"/>
+    <circle class="light" cx="350" cy="114" r="30" stroke="none" fill="#ffdb57"/>
+    <path d="M342 149L336 112L344 119L350 111L356 119L364 112L358 149"/>
+    <rect x="333" y="149" width="34" height="21" rx="5" fill="#d2dee6"/><path d="M334 156H366M334 163H366"/>
+  </g>
+  <g class="symbols">
+    <path d="M39 123H93M52 140H80M93 105V117M87 111H99M88 151H98"/>
+    <circle cx="350" cy="132" r="29"/><path d="M329.5 111.5L370.5 152.5M370.5 111.5L329.5 152.5"/>
+  </g>
+</g>
+<g fill="#344c60" font-family="system-ui,sans-serif" font-size="16" text-anchor="middle">
+  <text x="210" y="89">Switch</text><text x="210" y="244">Return wire</text>
+</g></g>
+<g transform="translate(435 34)" class="closed connected on schematic"><g stroke="#20364a" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path class="wire" d="M66 123V59H170M249 59H350V103M350 161V214H249M170 214H66V140"/>
+  <path class="wire bridge" d="M249 214H170"/>
+  <path class="wire lever" d="M170 59H249"/>
+  <g fill="#fff" stroke-width="3"><circle cx="170" cy="59" r="5"/><circle cx="249" cy="59" r="5"/><circle cx="249" cy="214" r="5"/><circle cx="170" cy="214" r="5"/></g>
+  <circle class="light" fill="url(#glow)" stroke="none" cx="350" cy="125" r="68"/>
+  <g class="parts">
+    <rect x="57" y="85" width="18" height="12" rx="3" fill="#b9c9d6"/>
+    <rect x="44" y="93" width="44" height="87" rx="6" fill="#e1e9ee"/>
+    <path d="M45 115H87V100Q87 94 81 94H51Q45 94 45 100Z" fill="#ffae49" stroke="none"/>
+    <path d="M60 105H72M66 99V111M60 166H72"/>
+    <path d="M333 149C333 138 318 134 318 113A32 32 0 0 1 382 113C382 134 367 138 367 149Z" fill="#fff"/>
+    <circle class="light" cx="350" cy="114" r="30" stroke="none" fill="#ffdb57"/>
+    <path d="M342 149L336 112L344 119L350 111L356 119L364 112L358 149"/>
+    <rect x="333" y="149" width="34" height="21" rx="5" fill="#d2dee6"/><path d="M334 156H366M334 163H366"/>
+  </g>
+  <g class="symbols">
+    <path d="M39 123H93M52 140H80M93 105V117M87 111H99M88 151H98"/>
+    <circle cx="350" cy="132" r="29"/><path d="M329.5 111.5L370.5 152.5M370.5 111.5L329.5 152.5"/>
+  </g>
+</g>
+<g fill="#344c60" font-family="system-ui,sans-serif" font-size="16" text-anchor="middle">
+  <text x="210" y="89">Switch</text><text x="210" y="244">Return wire</text>
+</g></g>
+</svg>
