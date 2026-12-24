@@ -1,5 +1,5 @@
+import '@fontsource-variable/baloo-2'
 import '@fontsource-variable/figtree'
-import '@fontsource-variable/fredoka'
 import '@fontsource-variable/outfit'
 import './themes.css'
 import './styles.css'

@@ -1,6 +1,7 @@
 /*
  * The three themes. A theme only sets variables, everything else is in styles.css.
- * It can sit on any element, which is how the theme picker shows small samples of all three.
+ * Fonts need the letters of many languages, because browsers translate the page: Fredoka, for one, has no ő.
+ * A theme can sit on any element, which is how the theme picker shows small samples of all three.
  */
 :root, [data-theme] {
   --hot: #ff4d2e;
@@ -14,7 +15,7 @@
 /* Bright and chunky, every chapter has its own colour. The first visit starts here. */
 :root, [data-theme='toy'] {
   color-scheme: light;
-  --font: 'Fredoka Variable';
+  --font: 'Baloo 2 Variable';
   --chapter-0: #2f6bea; --chapter-1: #0f7f62; --chapter-2: #b65508; --chapter-3: #7a4be0;
   --chapter-4: #11789c; --chapter-5: #cc3a7c; --chapter-6: #2d7a3e; --chapter-7: #4b50d6;
 
