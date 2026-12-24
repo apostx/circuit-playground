@@ -1,4 +1,4 @@
-import { GRID, halfExtents, outward, pinPosition } from './geometry'
+import { GRID, halfExtents, outward, pinPosition, pinsOf } from './geometry'
 import { key, type Circuit, type Part, type Point, type Terminal } from './types'
 
 export interface Routes {
@@ -108,8 +108,7 @@ export function route(circuit: Circuit): Routes {
         blocked[(y - originY) * cols + x - originX] = 1
       }
     }
-    blocked[cellOf(pinPosition(p, 0))] = 1
-    blocked[cellOf(pinPosition(p, 1))] = 1
+    for (const t of pinsOf(p)) blocked[cellOf(pinPosition(p, t.pin))] = 1
   }
 
   // Edges are stored on their left or upper cell: bit 1 = to the right, bit 2 = down.

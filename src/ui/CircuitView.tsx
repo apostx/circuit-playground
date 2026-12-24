@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react'
-import { pinPosition } from '../circuit/geometry'
+import { pinPosition, pinsOf, shapeOf } from '../circuit/geometry'
 import { route, type Routes } from '../circuit/router'
-import { partSim, simulate, type Sim } from '../circuit/simulate'
+import { isTimed, partSim, type Sim } from '../circuit/simulate'
 import { key, type Circuit, type Part, type Point } from '../circuit/types'
 import { glow, PartArt, type View } from '../parts/art'
 import { Flow } from './Flow'
@@ -48,8 +48,6 @@ export function useRoutes(circuit: Circuit): Routes {
   return useMemo(() => route(circuit), [shape])
 }
 
-export const useSim = (circuit: Circuit): Sim => useMemo(() => simulate(circuit), [circuit])
-
 interface Props {
   circuit: Circuit
   sim: Sim
@@ -75,7 +73,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
   }
 
   return (
-    <g className={`circuit ${view}`}>
+    <g className={`circuit ${view}${isTimed(circuit) ? ' live' : ''}`}>
       <defs>
         <radialGradient id={`${uid}warm`}>
           <stop stopColor="#ffd43b" stopOpacity=".85" />
@@ -90,7 +88,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
       </defs>
 
       {circuit.parts.map((p) => {
-        const light = glow(partSim(sim, p.id).light)
+        const light = glow(partSim(sim, p.id).halo)
         if (light === 0) return null
         const r = p.type === 'led' ? 90 : 135
         return (
@@ -124,7 +122,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
       ))}
 
       {circuit.parts.flatMap((p) =>
-        ([0, 1] as const).map((pin) => {
+        pinsOf(p).map(({ pin }) => {
           const id = `${p.id}.${pin}`
           const at = pinPosition(p, pin)
           const plug = plugs.get(id)
@@ -146,17 +144,33 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
   const own = partSim(sim, part.id)
   const flowing = part.type !== 'battery' && !(part.type === 'lamp' && part.out)
   const picture = view === 'picture'
-  const d = part.type === 'led' && picture ? 'M-60 0H-42V29H-9V12M9 12V19H27V0H60' : 'M-60 0H60'
+  const relay = part.type === 'relay'
+  const { body } = shapeOf(part.type)
+  const [w, h] = relay ? [140, 124] : [100, part.type === 'battery' ? 52 : 68]
+  let flow = undefined
+  if (relay) {
+    flow = (
+      <>
+        <Flow d={picture ? 'M-80 40H-40M40 40H80' : 'M-80 40H-26M26 40H80'} length={picture ? 80 : 108} current={own.current} />
+        {!own.rattling && <Flow d={own.pulled ? 'M-80-40H-50L50 0H80' : 'M-80-40H80'} length={own.pulled ? 168 : 160} current={own.contact} />}
+      </>
+    )
+  } else if (flowing) {
+    // Charge gathers on the plates of a capacitor. Nothing crosses the gap.
+    const [d, length] = part.type === 'led' && picture ? ['M-60 0H-42V29H-9V12M9 12V19H27V0H60', 180]
+      : part.type === 'capacitor' ? (picture ? ['M-60 0H-34M34 0H60', 52] : ['M-60 0H-8M8 0H60', 104]) : ['M-60 0H60', 120]
+    flow = <Flow d={d as string} length={length as number} current={own.current} hot={own.over} />
+  }
   return (
     <g transform={`translate(${part.x} ${part.y})`} className={`part ${part.type}${marked ? ' marked' : ''}`}>
       {picture && (
         <rect
-          className="part-shadow" x={-50} y={part.type === 'battery' ? -26 : -34} width="100" height={part.type === 'battery' ? 52 : 68} rx="13"
+          className="part-shadow" x={-w / 2} y={-h / 2} width={w} height={h} rx="13"
           transform={`translate(4 8) rotate(${part.rot})`}
         />
       )}
-      {(selected || marked) && <rect className="part-ring" x={-56} y={-46} width="112" height="92" rx="20" transform={`rotate(${part.rot})`} />}
-      <PartArt part={part} sim={own} view={view} flow={flowing ? <Flow d={d} length={part.type === 'led' && picture ? 180 : 120} current={own.current} hot={own.over} /> : undefined} />
+      {(selected || marked) && <rect className="part-ring" x={-body.x - 4} y={-body.y - 4 + (relay ? -2 : 0)} width={2 * body.x + 8} height={2 * body.y + 8 + (relay ? 4 : 0)} rx="20" transform={`rotate(${part.rot})`} />}
+      <PartArt part={part} sim={own} view={view} flow={flow} />
       {badge !== undefined && (
         <g className="badge" transform={part.rot === 90 || part.rot === 270 ? 'translate(38 -40)' : 'translate(46 -34)'}>
           <circle r="13" />

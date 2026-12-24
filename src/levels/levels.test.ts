@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { flipPart, removeWire, rotatePart, toggleBulb, toggleSwitch } from '../circuit/edit'
+import { flipPart, removeWire, rotatePart, toggleSwitch, updatePart } from '../circuit/edit'
 import { tooClose } from '../circuit/geometry'
-import { partSim, simulate } from '../circuit/simulate'
 import type { Circuit, Part, PartType } from '../circuit/types'
-import { evaluate, lightName } from './evaluate'
-import { chapters, levels, stockLeft, wires, type BuildLevel, type PredictLevel } from './levels'
+import { evaluate } from './evaluate'
+import { chapters, levels, outcome, stockLeft, wires, type BuildLevel, type PredictLevel } from './levels'
 
 const build = (id: string) => {
   const level = levels.find((l) => l.id === id)
@@ -15,6 +14,11 @@ const extra = (id: string, type: PartType, more: Partial<Part> = {}): Part => ({
 const make = (level: BuildLevel, parts: Part[], ...list: string[]): Circuit => ({
   parts: [...level.start.parts, ...parts],
   wires: wires(...list),
+})
+/** The circuit with further parts and wires. */
+const more = (c: Circuit, parts: Part[], ...list: string[]): Circuit => ({
+  parts: [...c.parts, ...parts],
+  wires: [...c.wires, ...wires(...list).map((w) => ({ ...w, id: `x${w.id}` }))],
 })
 const run = (level: BuildLevel, c: Circuit) => evaluate(c, level.rows)
 const s1 = extra('s1', 'switch', { closed: false })
@@ -52,6 +56,28 @@ const solutions: Record<string, (l: BuildLevel) => Circuit[]> = {
   'save-led': (l) => [100, 220, 470].map((ohms) => make(l, [extra('r1', 'resistor', { ohms })], 'b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1')),
   'night-light': (l) => [
     make(l, [s1, extra('r1', 'resistor', { ohms: 22 })], 'b1.0 r1.0', 'r1.1 l1.0', 's1.0 r1.0', 's1.1 r1.1', 'l1.1 b1.1'),
+  ],
+  afterglow: (l) => [
+    ...[4700, 10000].map((uf) => more(l.start, [extra('c1', 'capacitor', { uf })], 's1.1 c1.0', 'c1.1 b1.1')),
+    // Right across the LED it holds less charge, but still enough.
+    more(l.start, [extra('c1', 'capacitor', { uf: 10000 })], 'd1.0 c1.0', 'c1.1 d1.1'),
+  ],
+  longer: (l) => [4700, 10000].map((uf) => ({ ...l.start, parts: l.start.parts.map((p) => (p.type === 'capacitor' ? { ...p, uf } : p)) })),
+  'camera-flash': (l) => [
+    more(l.start, [s1, s2], 'b1.0 s1.0', 's1.1 c1.0', 'c1.0 s2.0', 's2.1 l1.0'),
+    more(l.start, [s1, s2], 'b1.0 s2.0', 's2.1 c1.0', 'c1.0 s1.0', 's1.1 l1.0'),
+  ],
+  inverse: (l) => [more(l.start, [], 'b1.0 k1.2', 'k1.3 l1.0')],
+  changeover: (l) => [
+    more(l.start, [], 'b1.0 k1.2', 'k1.3 l1.0', 'k1.4 l2.0', 'l1.1 b1.1', 'l2.1 b1.1'),
+    more(l.start, [], 'b1.0 k1.2', 'k1.4 l1.0', 'k1.3 l2.0', 'l1.1 b1.1', 'l2.1 b1.1'),
+    // The lever may just as well sit on the return path.
+    more(l.start, [], 'b1.1 k1.2', 'k1.4 l1.0', 'k1.3 l2.0', 'l1.1 b1.0', 'l2.1 b1.0'),
+  ],
+  blinker: (l) => [4700, 10000].map((uf) => more(l.start, [extra('c1', 'capacitor', { uf })], 'k1.1 c1.0', 'c1.1 k1.0')),
+  crossing: (l) => [
+    more(l.start, [], 'k1.3 l1.0', 'l1.1 b1.1', 'k1.4 l2.0', 'l2.1 b1.1'),
+    more(l.start, [], 'k1.4 l1.0', 'l1.1 b1.1', 'k1.3 l2.0', 'l2.1 b1.1'),
   ],
 }
 
@@ -91,14 +117,10 @@ describe('levels', () => {
   })
 
   it('predictions follow the simulator', () => {
-    const outcome = (id: string) => {
-      const l = levels.find((x) => x.id === id) as PredictLevel
-      const before = simulate(l.start)
-      const after = simulate(l.event.kind === 'cut' ? removeWire(l.start, l.event.wire) : toggleBulb(l.start, l.event.lamp))
-      return [lightName(partSim(before, l.watch).light), lightName(partSim(after, l.watch).light)]
-    }
-    expect(outcome('what-if-cut')).toEqual(['bright', 'dark'])
-    expect(outcome('what-if-unscrew')).toEqual(['dim', 'dark'])
+    const answer = (id: string) => outcome(levels.find((l) => l.id === id) as PredictLevel)
+    expect(answer('what-if-cut')).toBe('dark')
+    expect(answer('what-if-unscrew')).toBe('dark')
+    expect(answer('what-if-full')).toBe('flash')
   })
 })
 
@@ -118,6 +140,35 @@ describe('evaluator feedback', () => {
     expect(run(dimmer, make(dimmer, [], 'b1.0 l1.0', 'l1.1 b1.1')).failure).toEqual({ row: 0, reason: 'tooBright' })
     expect(run(dimmer, make(dimmer, [extra('r1', 'resistor', { ohms: 220 })], 'b1.0 r1.0', 'r1.1 l1.0', 'l1.1 b1.1')).failure)
       .toEqual({ row: 0, reason: 'tooDim' })
+  })
+
+  it('explains lights that change with time', () => {
+    const glow = build('afterglow')
+    const wired = solutions.afterglow(glow)[0]
+    expect(run(glow, glow.start).failure).toEqual({ row: 1, reason: 'tooShort' })
+    expect(run(glow, flipPart(wired, 'c1')).failure).toEqual({ row: 0, reason: 'polarity' })
+    expect(run(glow, more(wired, [], 's1.0 s1.1')).failure).toEqual({ row: 1, reason: 'staysOn' })
+    expect(run(build('longer'), build('longer').start).failure).toEqual({ row: 1, reason: 'tooShort' })
+
+    const blinker = build('blinker')
+    expect(run(blinker, blinker.start).failure).toEqual({ row: 0, reason: 'tooFast' })
+    const slow = solutions.blinker(blinker)[0]
+    expect(run(blinker, updatePart(slow, 'c1', (p) => ({ ...p, uf: 470 }))).failure).toEqual({ row: 0, reason: 'tooFast' })
+    expect(run(blinker, updatePart(slow, 'r1', (p) => ({ ...p, ohms: 220 }))).failure).toEqual({ row: 0, reason: 'noBlink' })
+  })
+
+  it('wants the camera flash to work more than once', () => {
+    // In one loop the capacitor fills through the lamp: it flashes, but never empties again.
+    const flash = build('camera-flash')
+    const parts = [...flash.start.parts, s1, s2]
+    const report = run(flash, { parts, wires: wires('b1.0 s2.0', 's2.1 c1.0', 'c1.1 l1.0', 'l1.1 b1.1') })
+    expect(report.failure).toEqual({ row: 3, reason: 'gap' })
+  })
+
+  it('wants the railway lights to take turns', () => {
+    const crossing = build('crossing')
+    const together = more(crossing.start, [], 'k1.4 l1.0', 'l1.1 b1.1', 'k1.4 l2.0', 'l2.1 b1.1')
+    expect(run(crossing, together).failure).toEqual({ row: 0, reason: 'together' })
   })
 
   it('rejects a switch that turns the lamp off by shorting the battery', () => {

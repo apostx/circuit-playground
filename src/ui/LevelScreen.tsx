@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { historyReducer, removeWire, startHistory, toggleBulb } from '../circuit/edit'
-import { looseTerminals, partSim } from '../circuit/simulate'
+import { historyReducer, startHistory } from '../circuit/edit'
+import { isTimed, looseTerminals } from '../circuit/simulate'
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { lightText, reasonText, ui, useText, type InfoTopic } from '../i18n'
-import { applyRow, evaluate, lightName, naturalRoles, type Reason, type Verdict } from '../levels/evaluate'
-import { hasStates, levels, stockLeft, type BuildLevel, type Level, type PredictLevel } from '../levels/levels'
+import { applyRow, evaluate, holdOf, naturalRoles, type Light, type Reason, type Verdict } from '../levels/evaluate'
+import { afterEvent, GUESSES, hasStates, levels, outcome, stockLeft, type BuildLevel, type Level, type PredictLevel } from '../levels/levels'
 import type { View } from '../parts/art'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { Bench, type BenchHandle } from './Bench'
-import { useSim } from './CircuitView'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows, Mark } from './GoalCard'
-import { Next, Play, Question, Rotate, Scissors } from './Icons'
-import { Mini } from './Mini'
+import { Next, Play, Question, Rotate, Scissors, Tap } from './Icons'
+import { Mini, MiniStrip } from './Mini'
+import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
 import { Tray } from './Tray'
 import { useHistoryKeys } from './useHistoryKeys'
+import { useSim, type Pace } from './useSim'
 import { WinCard } from './WinCard'
 
 export interface ScreenProps {
@@ -79,7 +80,8 @@ function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDon
   const bench = useRef<BenchHandle>(null)
 
   const shown = staged ?? circuit
-  const sim = useSim(shown)
+  const [pace, setPace] = useState<Pace>('normal')
+  const { sim, rate, engine, restart } = useSim(shown, phase === 'testing' ? 'normal' : pace)
 
   useEffect(() => saveCircuit(level.id, circuit), [level.id, circuit])
   useEffect(() => () => void run.current++, [])
@@ -102,10 +104,14 @@ function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDon
     const alive = () => run.current === id
     setPhase('testing')
     const states = hasStates(rows)
+    const timed = isTimed(circuit)
+    // The test starts with empty capacitors, exactly like the evaluation it illustrates.
+    restart()
+    setPace('normal')
     for (let i = 0; i < rows.length; i++) {
       setActive(i)
       setStaged(applyRow(circuit, rows[i], report.roles))
-      await wait(states ? 750 : 350)
+      await wait(timed ? holdOf(rows[i]) * 1000 : states ? 750 : 350)
       if (!alive()) return
       setMarks((m) => [...m, report.rows[i].verdict])
       await wait(states ? 300 : 200)
@@ -149,11 +155,12 @@ function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDon
   useHistoryKeys(undo, redo)
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
-  const marked = reason === 'reversed' ? shown.parts.filter((p) => p.type === 'led').map((p) => p.id)
+  const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)
     : undefined
   // Safety joins the goals once the short-circuit level has shown what it means.
   const showSafe = levels.indexOf(level) >= 3 || safe === 'fail'
+  const timedLevel = !!(level.stock.capacitor || level.stock.relay)
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
   return (
@@ -167,10 +174,11 @@ function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDon
       </aside>
       <section className="stage">
         <Bench
-          ref={bench} circuit={shown} sim={sim} view={view} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked}
+          ref={bench} circuit={shown} sim={sim} view={view} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
           gaps={reason === 'gap' ? looseTerminals(shown) : undefined} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
         />
-        <StatusChip status={sim.status} />
+        <StatusChip status={sim.status} rate={rate} />
+        {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}
         {reason && <p className="reason" role="status">{text(reasonText[reason])}</p>}
         <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo}
@@ -188,20 +196,21 @@ function BuildScreen({ level, next, allDone, view, onView, onLang, onInfo, onDon
   )
 }
 
-const GUESSES = ['bright', 'dim', 'dark'] as const
-
 function PredictScreen({ level, next, view, onView, onLang, onInfo, onDone, onPlay }: LevelProps & { level: PredictLevel }) {
   const text = useText()
-  const [guess, setGuess] = useState<(typeof GUESSES)[number] | null>(null)
+  const [guess, setGuess] = useState<Light | null>(null)
   const [phase, setPhase] = useState<'ask' | 'watch' | 'shown'>('ask')
   const [cardOpen, setCardOpen] = useState(true)
   const { event, start } = level
-  const after = useMemo(() => (event.kind === 'cut' ? removeWire(start, event.wire) : toggleBulb(start, event.lamp)), [event, start])
+  const after = useMemo(() => afterEvent(level), [level])
+  const timed = isTimed(start)
   const circuit = phase === 'ask' ? start : after
-  const sim = useSim(circuit)
-  const answer = lightName(partSim(useSim(after), level.watch).light)
+  const [pace, setPace] = useState<Pace>('normal')
+  const { sim, engine, restart } = useSim(circuit, pace)
+  const answer = useMemo(() => outcome(level), [level])
   const badges = useBadges(start, { lamp: start.parts.filter((p) => p.type === 'lamp').length })
-  const target = event.kind === 'cut' ? event.wire : event.lamp
+  const target = event.kind === 'cut' ? event.wire : event.kind === 'close' ? event.switch : event.lamp
+  const EventIcon = event.kind === 'cut' ? Scissors : event.kind === 'close' ? Tap : Rotate
 
   useEffect(() => {
     if (phase !== 'watch') return
@@ -209,7 +218,7 @@ function PredictScreen({ level, next, view, onView, onLang, onInfo, onDone, onPl
       setPhase('shown')
       setCardOpen(true)
       onDone(level.id)
-    }, 1300)
+    }, timed ? 2200 : 1300)
     return () => clearTimeout(timer)
   }, [phase])
 
@@ -219,36 +228,39 @@ function PredictScreen({ level, next, view, onView, onLang, onInfo, onDone, onPl
       <aside className="goal" aria-label={text(ui.goal)}>
         <ul className="goal-rows">
           <li>
-            <span className="inputs"><span className="event-icon">{event.kind === 'cut' ? <Scissors /> : <Rotate />}</span></span>
+            <span className="inputs"><span className="event-icon">{event.kind === 'close' ? <Mini tight type="switch" view={view} closed /> : <EventIcon />}</span></span>
             <span className="arrow"><Next /></span>
             <span className="outputs what"><Mini tight type="lamp" view={view} badge={badges[level.watch]} /><Question /></span>
           </li>
         </ul>
         <div className="guesses" role="group">
-          {GUESSES.map((g) => (
+          {(level.guesses ?? GUESSES).map((g) => (
             <button
               key={g} type="button" disabled={phase !== 'ask'} aria-pressed={guess === g} aria-label={text(lightText[g])}
               onClick={() => {
                 setGuess(g)
+                setPace('normal')
                 setPhase('watch')
               }}
             >
               <Mini tight type="lamp" view={view} light={g} />
-              <span>{text(lightText[g])}</span>
+              <span>{text(lightText[g])}<MiniStrip light={g} /></span>
               {phase === 'shown' && (g === answer ? <Mark verdict="pass" /> : g === guess ? <Mark verdict="fail" /> : null)}
             </button>
           ))}
         </div>
       </aside>
       <section className="stage">
-        <Bench circuit={circuit} sim={sim} view={view} locked onInfo={onInfo} badges={badges} event={phase === 'ask' ? { target, kind: event.kind } : undefined} marked={phase === 'ask' ? [target] : undefined} />
+        <Bench circuit={circuit} sim={sim} view={view} locked onInfo={onInfo} badges={badges} timed={timed} event={phase === 'ask' ? { target, kind: event.kind } : undefined} marked={phase === 'ask' ? [target] : undefined} />
         <StatusChip status={sim.status} />
+        {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         {phase === 'shown' && cardOpen && (
           <WinCard
             heading={text(guess === answer ? ui.yes : ui.surprise)} learned={text(level.learned)} next={next}
             onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
             onAgain={() => {
               setGuess(null)
+              restart()
               setPhase('ask')
             }}
           />

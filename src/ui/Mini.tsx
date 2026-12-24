@@ -1,10 +1,9 @@
-import type { PartSim } from '../circuit/simulate'
+import { IDLE } from '../circuit/simulate'
 import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
 import type { Light } from '../levels/evaluate'
 import { PartArt, type View } from '../parts/art'
 
-const IDLE: PartSim = { current: 0, volts: 0, light: 0, over: false, reversed: false }
-const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1 }
+const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1, fading: 1, flash: 1, blink: 1 }
 
 interface Props {
   type: PartType
@@ -25,15 +24,18 @@ const CROP: Record<PartType, string> = {
   switch: '-54 -42 108 62',
   resistor: '-54 -36 108 72',
   led: '-54 -58 108 94',
+  capacitor: '-54 -42 108 88',
+  relay: '-92 -78 184 156',
 }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
 export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, rot = 0, tight = false }: Props) {
   const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms: DEFAULT_OHMS }
+  const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
   return (
-    <svg className={`mini ${view} ${type}${tight ? ' tight' : ''}`} viewBox={tight ? CROP[type] : '-66 -58 132 112'} aria-hidden="true">
+    <svg className={`mini ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}`} viewBox={tight || type === 'relay' ? CROP[type] : '-66 -58 132 112'} aria-hidden="true">
       {Array.from({ length: rays }, (_, i) => {
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
@@ -47,6 +49,18 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
       )}
     </svg>
   )
+}
+
+const STRIP: Partial<Record<Light, string>> = {
+  fading: 'M2 20V4H16C26 5 34 17 50 19V20Z',
+  flash: 'M2 20H18L20 4H22C24 14 27 19 32 20H50Z',
+  blink: 'M2 20V4H11V20H20V4H29V20H38V4H47V20Z',
+}
+
+/** A light that changes, drawn the way the tape on the bench records it. */
+export function MiniStrip({ light }: { light: Light }) {
+  const d = STRIP[light]
+  return d && <svg className="mini-strip" viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
 }
 
 /** The wire as a tray-sized picture. */

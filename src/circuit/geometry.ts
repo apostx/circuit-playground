@@ -1,28 +1,70 @@
-import type { Circuit, Part, Pin, Point, Rotation, Terminal } from './types'
+import type { Circuit, Part, PartType, Pin, Point, Rotation, Terminal } from './types'
 
 export const GRID = 20
-/** Every part is drawn along its own x axis with a pin at each end. */
-export const PIN_OFFSET = 60
-export const BODY = { halfLength: 52, halfWidth: 44 }
 
-const UNIT: Record<Rotation, Point> = {
-  0: { x: 1, y: 0 },
-  90: { x: 0, y: 1 },
-  180: { x: -1, y: 0 },
-  270: { x: 0, y: -1 },
+interface PinSpec extends Point {
+  /** Direction in which a wire naturally leaves the pin. */
+  out: Point
+}
+
+interface Shape {
+  pins: PinSpec[]
+  /** Half size of the body, along and across the part's own x axis. */
+  body: Point
+  /** Half size including the pins. */
+  reach: Point
+}
+
+const LEFT: Point = { x: -1, y: 0 }
+const RIGHT: Point = { x: 1, y: 0 }
+
+/** A pin at each end of the part's own x axis. */
+const TWO_PINS: Shape = {
+  pins: [{ x: -60, y: 0, out: LEFT }, { x: 60, y: 0, out: RIGHT }],
+  body: { x: 52, y: 44 },
+  reach: { x: 60, y: 44 },
+}
+
+const SHAPES: Record<PartType, Shape> = {
+  battery: TWO_PINS,
+  lamp: TWO_PINS,
+  switch: TWO_PINS,
+  resistor: TWO_PINS,
+  led: TWO_PINS,
+  capacitor: TWO_PINS,
+  relay: {
+    pins: [
+      { x: -80, y: 40, out: LEFT },
+      { x: 80, y: 40, out: RIGHT },
+      { x: -80, y: -40, out: LEFT },
+      { x: 80, y: -40, out: RIGHT },
+      { x: 80, y: 0, out: RIGHT },
+    ],
+    body: { x: 72, y: 60 },
+    reach: { x: 80, y: 60 },
+  },
+}
+
+export const shapeOf = (type: PartType): Shape => SHAPES[type]
+export const pinsOf = (part: Part): Terminal[] => SHAPES[part.type].pins.map((_, pin) => ({ part: part.id, pin }))
+
+function rotate({ x, y }: Point, rot: Rotation): Point {
+  switch (rot) {
+    case 0: return { x, y }
+    case 90: return { x: -y || 0, y: x }
+    case 180: return { x: -x || 0, y: -y || 0 }
+    case 270: return { x: y, y: -x || 0 }
+  }
 }
 
 export const isVertical = (part: Part) => part.rot === 90 || part.rot === 270
 
 /** Direction pointing out of the part at the given pin. */
-export function outward(part: Part, pin: Pin): Point {
-  const u = UNIT[part.rot]
-  return pin === 1 ? u : { x: -u.x || 0, y: -u.y || 0 }
-}
+export const outward = (part: Part, pin: Pin): Point => rotate(SHAPES[part.type].pins[pin].out, part.rot)
 
 export function pinPosition(part: Part, pin: Pin): Point {
-  const o = outward(part, pin)
-  return { x: part.x + o.x * PIN_OFFSET, y: part.y + o.y * PIN_OFFSET }
+  const p = rotate(SHAPES[part.type].pins[pin], part.rot)
+  return { x: part.x + p.x, y: part.y + p.y }
 }
 
 export function terminalPosition(circuit: Circuit, t: Terminal): Point | null {
@@ -33,8 +75,8 @@ export function terminalPosition(circuit: Circuit, t: Terminal): Point | null {
 export const snap = (v: number) => Math.round(v / GRID) * GRID
 
 export function halfExtents(part: Part, withPins = false): Point {
-  const along = withPins ? PIN_OFFSET : BODY.halfLength
-  return isVertical(part) ? { x: BODY.halfWidth, y: along } : { x: along, y: BODY.halfWidth }
+  const half = withPins ? SHAPES[part.type].reach : SHAPES[part.type].body
+  return isVertical(part) ? { x: half.y, y: half.x } : half
 }
 
 /** True when two parts are so close that no wire could pass between them. */

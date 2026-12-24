@@ -1,6 +1,7 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'resistor' | 'led'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'resistor' | 'led' | 'capacitor' | 'relay'
 export type Rotation = 0 | 90 | 180 | 270
-export type Pin = 0 | 1
+/** Index into the part's pins. Most parts have two. */
+export type Pin = number
 
 export interface Part {
   id: string
@@ -14,6 +15,8 @@ export interface Part {
   out?: boolean
   /** Resistors only. */
   ohms?: number
+  /** Capacitors only, in microfarads. */
+  uf?: number
 }
 
 export interface Terminal {
@@ -38,12 +41,17 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay']
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
 export const DEFAULT_OHMS = 220
+export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]
+export const DEFAULT_UF = 4700
+
+/** Relay pins: the two ends of the coil, then the lever and the contacts it rests on and is pulled to. */
+export const RELAY = { coilA: 0, coilB: 1, lever: 2, resting: 3, pulled: 4 }
 
 export const EMPTY: Circuit = { parts: [], wires: [] }
 
-/** Pin 0 is the battery's + side and the LED's anode. */
+/** Pin 0 is the + side of batteries, LEDs and capacitors. */
 export const key = (t: Terminal) => `${t.part}.${t.pin}`
 export const sameTerminal = (a: Terminal, b: Terminal) => a.part === b.part && a.pin === b.pin

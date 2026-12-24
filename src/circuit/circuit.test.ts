@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { wires } from '../levels/levels'
-import { addPart, canConnect, connect, historyReducer, movePart, parseCircuit, removePart, rotatePart, startHistory, stepOhms, toggleSwitch } from './edit'
-import { tooClose, pinPosition } from './geometry'
+import { addPart, canConnect, connect, historyReducer, movePart, parseCircuit, removePart, rotatePart, startHistory, stepValue, toggleSwitch } from './edit'
+import { Engine } from './engine'
+import { tooClose, pinPosition, pinsOf } from './geometry'
 import { route } from './router'
 import { simulate } from './simulate'
 import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
-import { EMPTY, type Circuit, type Part, type PartType, type Rotation } from './types'
+import { EMPTY, PART_TYPES, type Circuit, type Part, type PartType, type Rotation } from './types'
 
 const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
 const circuit = (parts: Part[], ...list: string[]): Circuit => ({ parts, wires: wires(...list) })
@@ -111,6 +112,100 @@ describe('solver', () => {
   })
 })
 
+describe('engine', () => {
+  const s1 = part('s1', 'switch', { closed: true })
+  const c1 = part('c1', 'capacitor', { uf: 1000 })
+  const k1 = part('k1', 'relay')
+  const r1 = part('r1', 'resistor', { ohms: 1000 })
+
+  it('charges a capacitor along the textbook curve', () => {
+    const engine = new Engine(circuit([b, r1, c1], 'b1.0 r1.0', 'r1.1 c1.0', 'c1.1 b1.1'))
+    engine.run(1)
+    expect(engine.sim.parts.c1.volts).toBeCloseTo(BATTERY_VOLTS * (1 - Math.exp(-1)), 1)
+    engine.run(1)
+    expect(engine.sim.parts.c1.volts).toBeCloseTo(BATTERY_VOLTS * (1 - Math.exp(-2)), 1)
+  })
+
+  it('keeps the charge when a switch opens, and does not call the first surge a short circuit', () => {
+    const c = circuit([b, s1, c1], 'b1.0 s1.0', 's1.1 c1.0', 'c1.1 b1.1')
+    const engine = new Engine(c)
+    for (let i = 0; i < 20; i++) {
+      engine.run(0.02)
+      expect(engine.sim.status).not.toBe('short')
+    }
+    engine.load(toggleSwitch(c, 's1'))
+    engine.run(3)
+    expect(engine.sim.parts.c1.volts).toBeCloseTo(BATTERY_VOLTS, 1)
+  })
+
+  it('still reports a lasting short circuit and a capacitor that is the wrong way round', () => {
+    const short = new Engine(circuit([b, c1], 'b1.0 c1.0', 'c1.1 b1.1', 'b1.0 b1.1'))
+    short.run(0.5)
+    expect(short.sim.status).toBe('short')
+    const reversed = new Engine(circuit([b, c1], 'b1.0 c1.1', 'c1.0 b1.1'))
+    reversed.run(0.5)
+    expect(reversed.sim.status).toBe('polarity')
+    expect(reversed.sim.parts.c1.over).toBe(true)
+  })
+
+  it('moves the relay lever only with enough voltage, and holds it with less', () => {
+    const at = (ohms: number) => circuit([b, part('r1', 'resistor', { ohms }), k1], 'b1.0 r1.0', 'r1.1 k1.0', 'k1.1 b1.1')
+    const engine = new Engine(at(47))
+    engine.run(0.2)
+    expect(engine.sim.parts.k1.pulled).toBe(false)
+    engine.load(at(10))
+    engine.run(0.2)
+    expect(engine.sim.parts.k1.pulled).toBe(true)
+    engine.load(at(100))
+    engine.run(0.2)
+    expect(engine.sim.parts.k1.pulled).toBe(true)
+    engine.load(at(1000))
+    engine.run(0.2)
+    expect(engine.sim.parts.k1.pulled).toBe(false)
+  })
+
+  it('blinks at the rate the parts produce, the same whatever the frame length', () => {
+    const blinker = (uf: number) => circuit(
+      [b, k1, part('r1', 'resistor', { ohms: 22 }), part('c1', 'capacitor', { uf }), l1],
+      'b1.0 k1.2', 'k1.3 r1.0', 'r1.1 k1.0', 'k1.1 b1.1', 'k1.0 c1.0', 'c1.1 b1.1', 'k1.4 l1.0', 'l1.1 b1.1',
+    )
+    const rate = (uf: number, frame: number) => {
+      const engine = new Engine(blinker(uf))
+      while (engine.time < 6) engine.run(frame)
+      expect(engine.sim.status).toBe('blinking')
+      return engine.rate!
+    }
+    expect(rate(4700, 0.033)).toBeCloseTo(rate(4700, 0.007), 1)
+    expect(rate(4700, 0.033)).toBeGreaterThan(1.7 * rate(10000, 0.033))
+    // A filament cannot follow faster changes: they blur into a steady glow.
+    const fast = new Engine(blinker(470))
+    fast.run(3)
+    expect(fast.sim.status).toBe('rattling')
+    expect(fast.rate).toBeNull()
+  })
+
+  it('stays stable on random circuits with every kind of part', () => {
+    let seed = 11
+    const random = (n: number) => ((seed = (seed * 48271) % 2147483647), seed % n)
+    for (let run = 0; run < 60; run++) {
+      const count = 3 + random(7)
+      let c: Circuit = { parts: [], wires: [] }
+      for (let i = 0; i < count; i++) {
+        c.parts.push(part(`p${i}`, i === 0 ? 'battery' : PART_TYPES[random(PART_TYPES.length)], { closed: random(2) === 0, ohms: [10, 100, 1000][random(3)], uf: [470, 10000][random(2)] }))
+      }
+      const pin = () => {
+        const all = pinsOf(c.parts[random(count)])
+        return all[random(all.length)]
+      }
+      for (let i = 0; i < count * 2; i++) c = connect(c, pin(), pin())
+      const engine = new Engine(c)
+      for (let i = 0; i < 20; i++) engine.run(0.05)
+      expect(engine.sim.status, `run ${run}`).not.toBe('unknown')
+      for (const p of Object.values(engine.sim.parts)) expect(Number.isFinite(p.current) && Number.isFinite(p.light)).toBe(true)
+    }
+  })
+})
+
 describe('router', () => {
   const at = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0) => part(id, type, { x, y, rot })
   const loop = circuit([at('b1', 'battery', -200, 0, 90), at('l1', 'lamp', 200, 0, 90)], 'b1.0 l1.0', 'l1.1 b1.1')
@@ -185,15 +280,18 @@ describe('editing', () => {
 
   it('stops at the ends of the resistor range', () => {
     let c = circuit([part('r1', 'resistor', { ohms: 22 })])
-    c = stepOhms(stepOhms(stepOhms(c, 'r1', -1), 'r1', -1), 'r1', -1)
+    c = stepValue(stepValue(stepValue(c, 'r1', -1), 'r1', -1), 'r1', -1)
     expect(c.parts[0].ohms).toBe(10)
   })
 
   it('rejects damaged saved circuits', () => {
     const c = circuit([b, l1], 'b1.0 l1.0')
     expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
-    for (const bad of [null, 3, {}, { parts: [b, b], wires: [] }, { parts: [{ ...b, rot: 45 }], wires: [] }, { parts: [b], wires: c.wires }]) {
+    for (const bad of [null, 3, {}, { parts: [b, b], wires: [] }, { parts: [{ ...b, rot: 45 }], wires: [] }, { parts: [part('c1', 'capacitor', { uf: 5 })], wires: [] }, { parts: [b], wires: c.wires }]) {
       expect(parseCircuit(bad)).toBeNull()
     }
+    // Only a relay has a fourth pin.
+    expect(parseCircuit(circuit([part('k1', 'relay'), l1], 'k1.3 l1.0'))).not.toBeNull()
+    expect(parseCircuit(circuit([part('k1', 'relay'), l1], 'k1.3 l1.3'))).toBeNull()
   })
 })

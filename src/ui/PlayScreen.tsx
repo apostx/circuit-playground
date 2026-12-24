@@ -1,16 +1,17 @@
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { historyReducer, startHistory } from '../circuit/edit'
 import { EMPTY, PART_TYPES, type Circuit, type Part } from '../circuit/types'
 import { ui, useText } from '../i18n'
 import { wires } from '../levels/levels'
 import { loadCircuit, saveCircuit } from '../storage'
 import { Bench, type BenchHandle } from './Bench'
-import { useSim } from './CircuitView'
 import { HistoryButtons, StatusChip } from './Extras'
 import type { ScreenProps } from './LevelScreen'
+import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
 import { Tray } from './Tray'
 import { useHistoryKeys } from './useHistoryKeys'
+import { useSim, type Pace } from './useSim'
 
 const MAX_PARTS = 24
 
@@ -31,7 +32,8 @@ export function PlayScreen({ view, onView, onLang, onInfo, incoming }: ScreenPro
     return incoming ? historyReducer(saved, { type: 'edit', circuit: incoming }) : saved
   })
   const circuit = history.present
-  const sim = useSim(circuit)
+  const [pace, setPace] = useState<Pace>('normal')
+  const { sim, rate, engine } = useSim(circuit, pace)
   const bench = useRef<BenchHandle>(null)
   useEffect(() => saveCircuit('play', circuit), [circuit])
   const undo = () => dispatch({ type: 'undo' })
@@ -44,10 +46,11 @@ export function PlayScreen({ view, onView, onLang, onInfo, incoming }: ScreenPro
       <TopBar title={text(ui.play)} view={view} onView={onView} onLang={onLang} play />
       <section className="stage">
         <Bench
-          ref={bench} circuit={circuit} sim={sim} view={view} onInfo={onInfo}
+          ref={bench} circuit={circuit} sim={sim} view={view} onInfo={onInfo} timed={!!engine}
           onEdit={(c) => dispatch({ type: 'edit', circuit: c })} onOperate={(c) => dispatch({ type: 'operate', circuit: c })}
         />
-        <StatusChip status={sim.status} />
+        <StatusChip status={sim.status} rate={rate} />
+        {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo} empties
           onReset={() => circuit.parts.length > 0 && dispatch({ type: 'edit', circuit: EMPTY })}

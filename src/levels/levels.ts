@@ -1,6 +1,7 @@
 import type { Circuit, Part, PartType, Pin, Rotation, Wire } from '../circuit/types'
+import { removeWire, toggleBulb, toggleSwitch } from '../circuit/edit'
 import type { Text } from '../i18n'
-import type { Row } from './evaluate'
+import { judge, watch, type Light, type Row } from './evaluate'
 
 export type Hint =
   | { kind: 'connect'; from: [string, Pin]; to: [string, Pin] }
@@ -30,9 +31,24 @@ export interface BuildLevel extends LevelBase {
 /** Guess first, then watch it happen. The right answer comes from the simulator. */
 export interface PredictLevel extends LevelBase {
   kind: 'predict'
-  event: { kind: 'cut'; wire: string } | { kind: 'unscrew'; lamp: string }
+  event: { kind: 'cut'; wire: string } | { kind: 'unscrew'; lamp: string } | { kind: 'close'; switch: string }
   /** Lamp the question is about. */
   watch: string
+  /** Possible answers. Bright, dim or dark when left out. */
+  guesses?: Light[]
+}
+
+export const GUESSES: Light[] = ['bright', 'dim', 'dark']
+
+/** The circuit after the event of a prediction level. */
+export const afterEvent = ({ start, event }: PredictLevel): Circuit =>
+  event.kind === 'cut' ? removeWire(start, event.wire)
+    : event.kind === 'unscrew' ? toggleBulb(start, event.lamp) : toggleSwitch(start, event.switch)
+
+/** What the watched lamp does once the event has happened. */
+export function outcome(level: PredictLevel): Light | undefined {
+  const [, after] = watch([{ circuit: level.start, seconds: 1 }, { circuit: afterEvent(level), seconds: 2 }])
+  return (level.guesses ?? GUESSES).find((guess) => judge(after, level.watch, guess) === null)
 }
 
 export type Level = BuildLevel | PredictLevel
@@ -292,6 +308,154 @@ export const chapters: Chapter[] = [
           { switches: [false], lamps: ['dim'] },
           { switches: [true], lamps: ['bright'] },
         ],
+      },
+    ],
+  },
+  {
+    title: t('Kondenzátor', 'Capacitors'),
+    levels: [
+      {
+        kind: 'build',
+        id: 'afterglow',
+        title: t('Utófény', 'Afterglow'),
+        task: t('Lekapcsolás után még világítson.', 'Keep it glowing after switch-off.'),
+        learned: t('A kondenzátor töltést gyűjt, aztán visszaadja.', 'A capacitor stores charge and gives it back.'),
+        start: {
+          parts: [
+            battery, part('s1', 'switch', -80, -140, 0, { closed: true }),
+            part('r1', 'resistor', 100, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 1, resistor: 1, led: 1, capacitor: 1 },
+        rows: [
+          { switches: [true], leds: ['lit'], seconds: 1.6 },
+          { switches: [false], leds: ['fading'] },
+        ],
+        introduces: 'capacitor',
+        hint: { kind: 'tray' },
+      },
+      {
+        kind: 'build',
+        id: 'longer',
+        title: t('Még tovább!', 'Longer!'),
+        task: t('Világítson 2 másodpercig egyedül.', 'Glow for 2 seconds on its own.'),
+        learned: t('Nagyobb kondenzátor, több töltés.', 'Bigger capacitor, more charge.'),
+        start: {
+          parts: [
+            battery, part('s1', 'switch', -80, -140, 0, { closed: true }), part('c1', 'capacitor', 0, 0, 90, { uf: 470 }),
+            part('r1', 'resistor', 100, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 's1.1 c1.0', 'c1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 1, resistor: 1, led: 1, capacitor: 1 },
+        rows: [
+          { switches: [true], leds: ['lit'], seconds: 1.6 },
+          { switches: [false], leds: ['fading'], glow: 2 },
+        ],
+      },
+      {
+        kind: 'predict',
+        id: 'what-if-full',
+        title: t('Mi lesz, ha…?', 'What if…?'),
+        task: t('Zárjuk a kapcsolót.', 'We close the switch.'),
+        learned: t('Ha megtelt, nem enged át több áramot.', 'Once full, it lets no more current through.'),
+        start: {
+          parts: [
+            battery, part('s1', 'switch', -80, -140, 0, { closed: false }),
+            part('c1', 'capacitor', 100, -140, 0, { uf: 10000 }), lampRight,
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 c1.0', 'c1.1 l1.0', 'l1.1 b1.1'),
+        },
+        event: { kind: 'close', switch: 's1' },
+        watch: 'l1',
+        guesses: ['bright', 'flash', 'dark'],
+      },
+      {
+        kind: 'build',
+        id: 'camera-flash',
+        title: t('Vaku', 'Camera flash'),
+        task: t('Egyik kapcsoló tölt, a másik villant.', 'One switch charges, the other flashes.'),
+        learned: t('A töltés megvárja, amíg kell.', 'The charge waits until you need it.'),
+        start: { parts: [battery, part('c1', 'capacitor', 0, 0, 90, { uf: 10000 }), lampRight], wires: wires('c1.1 b1.1', 'l1.1 c1.1') },
+        stock: { battery: 1, lamp: 1, switch: 2, capacitor: 1 },
+        rows: [
+          { switches: [true, false], lamps: ['dark'] },
+          { switches: [false, true], lamps: ['flash'] },
+          { switches: [true, false], lamps: ['dark'] },
+          { switches: [false, true], lamps: ['flash'] },
+        ],
+      },
+    ],
+  },
+  {
+    title: t('Relé és villogó', 'Relays and blinkers'),
+    levels: [
+      {
+        kind: 'build',
+        id: 'inverse',
+        title: t('Fordítva', 'Backwards'),
+        task: t('Zárt kapcsolónál aludjon ki.', 'Closing the switch turns it off.'),
+        learned: t('A mágnes elhúzta a kart a lámpától.', 'The magnet pulled the lever off the lamp.'),
+        start: {
+          parts: [battery, part('s1', 'switch', -60, 120, 180, { closed: false }), part('k1', 'relay', 0, -60), lampRight],
+          wires: wires('b1.1 s1.1', 's1.0 k1.1', 'b1.0 k1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 1, relay: 1, lamp: 1 },
+        rows: [
+          { switches: [false], lamps: ['bright'] },
+          { switches: [true], lamps: ['dark'] },
+        ],
+        introduces: 'relay',
+      },
+      {
+        kind: 'build',
+        id: 'changeover',
+        title: t('Ide vagy oda', 'This or that'),
+        task: t('Mindig csak az egyik lámpa égjen.', 'Only one lamp lit at a time.'),
+        learned: t('A relé karja két út között vált.', 'The relay lever picks one of two paths.'),
+        start: {
+          parts: [
+            battery, part('s1', 'switch', -60, 120, 180, { closed: false }), part('k1', 'relay', 0, -60),
+            part('l1', 'lamp', 220, -120), part('l2', 'lamp', 220, 20),
+          ],
+          wires: wires('b1.1 s1.1', 's1.0 k1.1', 'b1.0 k1.0'),
+        },
+        stock: { battery: 1, switch: 1, relay: 1, lamp: 2 },
+        rows: [
+          { switches: [false], lamps: ['bright', 'dark'] },
+          { switches: [true], lamps: ['dark', 'bright'] },
+        ],
+      },
+      {
+        kind: 'build',
+        id: 'blinker',
+        title: t('Villogó', 'Blinker'),
+        task: t('A relé berreg. Lassítsd le!', 'The relay rattles. Slow it down!'),
+        learned: t('A kondenzátor egy ideig még tartja a mágnest.', 'The capacitor keeps the magnet on a bit longer.'),
+        start: {
+          parts: [battery, part('k1', 'relay', -40, -80), part('r1', 'resistor', 120, -80, 90, { ohms: 22 }), part('l1', 'lamp', 240, 20, 90)],
+          wires: wires('b1.0 k1.2', 'k1.3 r1.0', 'r1.1 k1.1', 'k1.0 b1.1', 'k1.4 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, relay: 1, resistor: 1, lamp: 1, capacitor: 1 },
+        rows: [{ lamps: ['blink'] }],
+        hint: { kind: 'tray' },
+      },
+      {
+        kind: 'build',
+        id: 'crossing',
+        title: t('Vasúti lámpa', 'Railway lights'),
+        task: t('Villogjanak felváltva!', 'Make them take turns!'),
+        learned: t('Áramkört építettél, ami magától dolgozik!', 'You built a circuit that runs by itself!'),
+        start: {
+          parts: [
+            battery, part('k1', 'relay', -40, -80), part('r1', 'resistor', 120, -80, 90, { ohms: 22 }),
+            part('c1', 'capacitor', -40, 60, 180, { uf: 10000 }), part('l1', 'lamp', 260, -100, 90), part('l2', 'lamp', 260, 60, 90),
+          ],
+          wires: wires('b1.0 k1.2', 'k1.3 r1.0', 'r1.1 k1.1', 'k1.0 b1.1', 'k1.1 c1.0', 'c1.1 b1.1'),
+        },
+        stock: { battery: 1, relay: 1, resistor: 1, lamp: 2, capacitor: 1 },
+        rows: [{ lamps: ['blink', 'blink'], alternate: true }],
       },
     ],
   },

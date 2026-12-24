@@ -1,18 +1,31 @@
-import { BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
-import type { Circuit, Part, Terminal } from './types'
+import { pinsOf } from './geometry'
+import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
+import { key, type Circuit, type Part, type Terminal } from './types'
 
-/** `blocked`: the loop may be complete, but an LED facing the wrong way stops the current. */
-export type Status = 'empty' | 'open' | 'blocked' | 'closed' | 'short' | 'overload' | 'unknown'
+/**
+ * `blocked`: the loop may be complete, but an LED facing the wrong way stops the current.
+ * `stored`: the battery is cut off and a charged capacitor keeps things going.
+ * `rattling`: a relay keeps switching itself off, too fast to follow by eye.
+ * `polarity`: a capacitor is charged the wrong way round.
+ */
+export type Status =
+  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'blinking' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
 
 export interface PartSim {
   current: number
   volts: number
   /** Light output relative to one lamp on one fresh battery. */
   light: number
-  /** Too much current for this part: a smoking LED or lamp, or a shorted battery. */
+  /** Light on the surroundings. Follows more slowly, so fast blinking never flashes a large area. */
+  halo: number
+  /** Too much for this part: a smoking LED, lamp or capacitor, or a shorted battery. */
   over: boolean
-  /** LED facing the wrong way while a voltage pushes against it. */
+  /** LED or capacitor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
+  /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. */
+  contact: number
+  pulled: boolean
+  rattling: boolean
 }
 
 export interface WireSim {
@@ -33,51 +46,67 @@ const LED_MAX_AMPS = 0.04
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
 const LAMP_MAX_LIGHT = 6
 
-const DARK_PART: PartSim = { current: 0, volts: 0, light: 0, over: false, reversed: false }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false }
 
-export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? DARK_PART
+export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
-function readPart(part: Part, current: number, volts: number): PartSim {
+export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
+
+/** Parts that behave differently from one moment to the next. Everything else settles at once. */
+export const isTimed = (c: Circuit) => c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay')
+
+export function readPart(part: Part, { current, volts, contact = 0 }: PartReading): PartSim {
   const amps = Math.abs(current)
-  if (part.type === 'lamp') {
-    const light = (amps * amps * LAMP_OHMS) / LAMP_FULL_WATTS
-    const over = light > LAMP_MAX_LIGHT
-    return { current, volts, light: over ? 0 : light, over, reversed: false }
+  const base = { ...IDLE, current, volts, contact }
+  switch (part.type) {
+    case 'lamp': {
+      const light = (amps * amps * LAMP_OHMS) / LAMP_FULL_WATTS
+      return { ...base, light, halo: light, over: light > LAMP_MAX_LIGHT }
+    }
+    case 'led': {
+      const light = Math.max(0, current) / LED_FULL_AMPS
+      return { ...base, light, halo: light, over: amps > LED_MAX_AMPS, reversed: volts < -0.5 }
+    }
+    case 'capacitor':
+      return { ...base, over: volts < -0.5, reversed: volts < -0.5 }
+    case 'battery':
+      return { ...base, over: amps > SHORT_AMPS }
+    default:
+      return base
   }
-  if (part.type === 'led') {
-    const over = amps > LED_MAX_AMPS
-    return { current, volts, light: over ? 0 : Math.max(0, current) / LED_FULL_AMPS, over, reversed: volts < -0.5 }
-  }
-  return { current, volts, light: 0, over: part.type === 'battery' && amps > SHORT_AMPS, reversed: false }
 }
 
+/** A part that gets too much goes dark, whatever its current says. */
+export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0 } : p)
+
+export const readWire = (current: number): WireSim => ({ current, hot: Math.abs(current) > SHORT_AMPS / 2 })
+
+export function statusOf(circuit: Circuit, parts: Sim['parts']): Status {
+  const batteries = circuit.parts.filter((p) => p.type === 'battery')
+  if (batteries.some((b) => parts[b.id].over)) return 'short'
+  if (circuit.parts.some((p) => p.type === 'capacitor' && parts[p.id].over)) return 'polarity'
+  if (circuit.parts.some((p) => parts[p.id].over)) return 'overload'
+  if (batteries.some((b) => Math.abs(parts[b.id].current) > FLOW_MIN)) return 'closed'
+  if (circuit.parts.some((p) => p.type === 'capacitor' && Math.abs(parts[p.id].current) > FLOW_MIN)) return 'stored'
+  if (batteries.length === 0) return 'empty'
+  // A full capacitor stops the current just like an LED that faces the wrong way.
+  const stops = (p: Part) => parts[p.id].reversed || (p.type === 'capacitor' && parts[p.id].volts > 0.5)
+  return circuit.parts.some(stops) ? 'blocked' : 'open'
+}
+
+/** The state of a circuit in which nothing changes with time. */
 export function simulate(circuit: Circuit): Sim {
   const solution = solve(circuit)
-  const sim: Sim = { status: 'open', parts: {}, wires: {} }
-  if (!solution.ok) return { ...sim, status: 'unknown' }
-
-  for (const p of circuit.parts) {
-    const { current, volts } = solution.parts[p.id]
-    sim.parts[p.id] = readPart(p, current, volts)
-  }
-  for (const w of circuit.wires) {
-    const current = solution.wires[w.id] ?? 0
-    sim.wires[w.id] = { current, hot: Math.abs(current) > SHORT_AMPS / 2 }
-  }
-
-  const batteries = circuit.parts.filter((p) => p.type === 'battery')
-  if (batteries.length === 0) sim.status = 'empty'
-  else if (batteries.some((b) => sim.parts[b.id].over)) sim.status = 'short'
-  else if (circuit.parts.some((p) => sim.parts[p.id].over)) sim.status = 'overload'
-  else if (batteries.some((b) => Math.abs(sim.parts[b.id].current) > FLOW_MIN)) sim.status = 'closed'
-  else if (circuit.parts.some((p) => sim.parts[p.id].reversed)) sim.status = 'blocked'
-  return sim
+  if (!solution.ok) return { status: 'unknown', parts: {}, wires: {} }
+  const parts: Sim['parts'] = {}
+  for (const p of circuit.parts) parts[p.id] = burn(readPart(p, solution.parts[p.id]))
+  const wires: Sim['wires'] = {}
+  for (const w of circuit.wires) wires[w.id] = readWire(solution.wires[w.id] ?? 0)
+  return { status: statusOf(circuit, parts), parts, wires }
 }
 
-/** Pins with no wire attached: the places to look when the loop is broken. */
+/** Pins with no wire attached: the places to look when the loop is broken. A relay may well have spare ones. */
 export function looseTerminals(circuit: Circuit): Terminal[] {
-  const used = new Set(circuit.wires.flatMap((w) => [`${w.a.part}.${w.a.pin}`, `${w.b.part}.${w.b.pin}`]))
-  return circuit.parts
-    .flatMap((p): Terminal[] => [{ part: p.id, pin: 0 }, { part: p.id, pin: 1 }])
-    .filter((t) => !used.has(`${t.part}.${t.pin}`))
+  const used = new Set(circuit.wires.flatMap((w) => [key(w.a), key(w.b)]))
+  return circuit.parts.filter((p) => p.type !== 'relay').flatMap(pinsOf).filter((t) => !used.has(key(t)))
 }

@@ -10,14 +10,15 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ## What works today
 
-- **16 levels in 4 chapters**: the loop, switches, two lamps, resistors and LEDs. Goals are shown as pictures: this switch position gives this light. Two of the levels ask for a prediction first.
-- **A free bench** with batteries, lamps, switches, resistors and LEDs. Any level can be copied there, and undo brings the previous bench back.
+- **24 levels in 6 chapters**: the loop, switches, two lamps, resistors and LEDs, capacitors, relays and blinkers. Goals are shown as pictures: this switch position gives this light. Three of the levels ask for a prediction first.
+- **A free bench** with batteries, lamps, switches, resistors, LEDs, capacitors and relays. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same.
+- **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **A card for every part**: a live circuit with one thing to try, the picture next to its symbol, one short sentence, and a deeper line on request. A new part introduces itself the first time it appears.
 - **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, and a failed test stops in the state that went wrong.
 - Hungarian and English, mouse, touch and keyboard. Progress is kept in the browser.
 
-Capacitors, the breadboard and PCB layout are not built yet. The [original lamp demo](docs/lamp.html) is still in the repository.
+The breadboard and PCB layout are not built yet. The [original lamp demo](docs/lamp.html) is still in the repository.
 
 ## Run it
 
@@ -37,9 +38,10 @@ Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After
 | Path | What it does |
 | --- | --- |
 | `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs. Every wire keeps a tiny resistance, so each one has its own current. |
+| `src/circuit/engine.ts` | Runs circuits with capacitors and relays in 4 ms steps, and measures how fast lights blink. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
-| `src/levels/evaluate.ts` | Simulates every goal row and accepts any design that behaves correctly. |
+| `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/parts/art.tsx` | Both drawings of every part. |
 
 To add a level, add an entry to `levels.ts` and a working design to `solutions` in `levels.test.ts`. The tests check that it starts unsolved and can be solved with the parts provided.

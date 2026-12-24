@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { isVertical } from '../circuit/geometry'
+import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
-import { DEFAULT_OHMS, type Part } from '../circuit/types'
+import { DEFAULT_OHMS, DEFAULT_UF, type Part } from '../circuit/types'
 import { useText } from '../i18n'
 
 export type View = 'picture' | 'schematic'
@@ -19,7 +20,11 @@ const INK = '#16263f'
 /** Eyes judge light on a curve: a quarter of the power still looks about half as bright. */
 export const glow = (light: number) => (light < 0.004 ? 0 : Math.min(1.35, Math.sqrt(light)))
 
-export const formatOhms = (ohms: number) => (ohms >= 1000 ? `${ohms / 1000} kΩ` : `${ohms} Ω`)
+const formatOhms = (ohms: number) => (ohms >= 1000 ? `${ohms / 1000} kΩ` : `${ohms} Ω`)
+
+/** The adjustable value of a part with its unit, or an empty string. */
+export const formatValue = (part: Part) =>
+  part.type === 'resistor' ? formatOhms(part.ohms ?? DEFAULT_OHMS) : part.type === 'capacitor' ? `${part.uf ?? DEFAULT_UF} µF` : ''
 
 const BAND = ['#1c1c1c', '#7a4a24', '#d8352a', '#f08a24', '#f5d327', '#3f9b46', '#2f6fd0', '#8a4fc0', '#8c8c8c', '#f4f4f4']
 
@@ -183,6 +188,64 @@ function LedPicture({ sim, upright, flow }: Inner) {
   )
 }
 
+/** The can shows how full it is. Its striped end is the negative one, as on a real part. */
+function CapacitorPicture({ part, sim, upright, flow }: Inner) {
+  const charge = Math.max(0, Math.min(1, sim.volts / BATTERY_VOLTS))
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H50" stroke="#aebcc4" strokeWidth="5" />
+        {flow}
+      </Plate>
+      <g className={sim.over ? 'shake' : undefined}>
+        <rect x="-33" y="-19" width="66" height="36" rx="8" fill={sim.over ? '#59605f' : '#2f5fa8'} stroke={INK} strokeWidth="2.5" />
+        <path d="M17-17.7V15.7H25A6.7 6.7 0 0 0 31.7 9V-11A6.7 6.7 0 0 0 25-17.7Z" fill="#dfe8f2" />
+        <path d="M24.5-6V4" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+        <rect x="-26" y="-12" width="38" height="22" rx="5" fill="#0d2038" stroke={INK} strokeWidth="2" />
+        <rect className="charge" x="-24" y="-10" width="34" height="18" rx="3.5" fill="#7ef0c0" style={{ transform: `scaleX(${charge})`, transformOrigin: '10px 0' }} />
+      </g>
+      <path d="M-41-27V-17M-46-22H-36" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <text className="value small" transform={`${upright} translate(0 ${part.rot === 270 ? -36.5 : part.rot === 90 ? 46 : 30.5})`}>{formatValue(part)}</text>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+const LEVER_ANGLE = 21.8
+
+function RelayPicture({ sim, flow }: Inner) {
+  const on = Math.abs(sim.volts) > 0.8
+  return (
+    <>
+      <g className="plate">
+        <path d="M-80-40H-66M-80 40H-66M66-40H80M66 0H80M66 40H80" stroke="#d9a65a" strokeWidth="9" />
+        <rect x="-70" y="-62" width="140" height="124" rx="13" fill="#f5f8ee" stroke={INK} strokeWidth="2.5" />
+      </g>
+      <path d="M-70-40H-50M52-40H70M52 0H70" stroke="#d9a65a" strokeWidth="7" />
+      <path d="M-70 40H70" stroke="#aebcc4" strokeWidth="5" />
+      <g stroke={INK} strokeWidth="2.5">
+        <rect x="-10" y="6" width="20" height="50" rx="4" fill={on ? '#ff6b4a' : '#aebcc4'} />
+        <rect x="-36" y="22" width="72" height="34" rx="7" fill="#c8733a" />
+      </g>
+      <path d="M-26 23V55M-16 23V55M-6 23V55M4 23V55M14 23V55M24 23V55" stroke="#f2b27a" strokeWidth="3.5" />
+      {on && <path className="pull" d="M-17 14Q0 1 17 14M-24 6Q0-12 24 6" stroke="#ff6b4a" strokeWidth="3.5" strokeLinecap="round" />}
+      <g fill="#d9a65a" stroke={INK} strokeWidth="2.5">
+        <circle cx="50" cy="-40" r="7" />
+        <circle cx="50" cy="0" r="7" />
+      </g>
+      <g className={sim.rattling ? 'rattle' : undefined}>
+        <g className="lever quick" style={{ transform: `rotate(${sim.rattling ? LEVER_ANGLE / 2 : sim.pulled ? LEVER_ANGLE : 0}deg)`, transformOrigin: '-50px -40px' }}>
+          <path d="M-50-40H48" stroke={INK} strokeWidth="11" strokeLinecap="round" />
+          <path d="M-50-40H48" stroke="#aebcc4" strokeWidth="6" strokeLinecap="round" />
+        </g>
+      </g>
+      <circle cx="-50" cy="-40" r="7.5" fill="#d9a65a" stroke={INK} strokeWidth="2.5" />
+      <circle cx="-50" cy="-40" r="2.5" fill={INK} />
+      {flow}
+    </>
+  )
+}
+
 const line = { stroke: INK, strokeWidth: 3, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 function BatterySymbol({ sim, upright, part }: Inner) {
@@ -264,5 +327,46 @@ function LedSymbol({ sim, upright, flow }: Inner) {
   )
 }
 
-const PICTURE = { battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, resistor: ResistorPicture, led: LedPicture }
-const SYMBOL = { battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, resistor: ResistorSymbol, led: LedSymbol }
+function CapacitorSymbol({ part, sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path d="M-60 0H-7M7 0H60" />
+        <path d="M-7-22V22M7-22V22" strokeWidth="4.5" strokeLinecap="butt" />
+        <path d="M-22-19V-7M-28-13H-16" strokeWidth="2.5" />
+      </g>
+      {flow}
+      <text className="value" transform={`${upright} translate(${isVertical(part) ? '58 5' : '0 42'})`}>{formatValue(part)}</text>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+function RelaySymbol({ sim, flow }: Inner) {
+  return (
+    <>
+      <g {...line}>
+        <path d="M-80 40H-26M26 40H80" />
+        <rect x="-26" y="26" width="52" height="28" fill={Math.abs(sim.volts) > 0.8 ? '#ffd9cf' : '#fff'} />
+        <path d="M-80-40H-50M50-40H80M50 0H80" />
+        <path d={sim.pulled ? 'M0-20V26' : 'M0-40V26'} strokeDasharray="6 7" strokeWidth="2" strokeLinecap="butt" />
+        <g className={sim.rattling ? 'rattle' : undefined}>
+          <path className="lever quick" d="M-50-40H49" style={{ transform: `rotate(${sim.rattling ? LEVER_ANGLE / 2 : sim.pulled ? LEVER_ANGLE : 0}deg)`, transformOrigin: '-50px -40px' }} />
+        </g>
+        <circle cx="-50" cy="-40" r="4" fill={INK} />
+        <circle cx="50" cy="-40" r="4" fill={sim.pulled ? '#fff' : INK} />
+        <circle cx="50" cy="0" r="4" fill={sim.pulled ? INK : '#fff'} />
+      </g>
+      {flow}
+    </>
+  )
+}
+
+const PICTURE = {
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, resistor: ResistorPicture, led: LedPicture,
+  capacitor: CapacitorPicture, relay: RelayPicture,
+}
+const SYMBOL = {
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, resistor: ResistorSymbol, led: LedSymbol,
+  capacitor: CapacitorSymbol, relay: RelaySymbol,
+}
