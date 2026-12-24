@@ -2,7 +2,17 @@
 
 Circuit Playground is a browser-based electronics playground for complete beginners, including children. The goal is to take a learner from lighting their first bulb to drawing a schematic and designing a printed circuit board (PCB) for a circuit they understand.
 
-This document describes product expectations. The milestones below are proposals. No application features have been implemented yet.
+This document describes product expectations. The milestones below are proposals. The small demo below illustrates the intended learning experience.
+
+## Try the lamp demo
+
+![The same closed circuit shown with a battery and glowing bulb on the left and standard schematic symbols on the right](docs/lamp.svg)
+
+[Download the interactive demo](https://github.com/apostx/circuit-playground/raw/refs/heads/main/docs/lamp.html) and open `lamp.html` in a browser. It works offline. [View the source](docs/lamp.html).
+
+Close the switch first. Why is the lamp still dark? Connect the return wire, then select **Schematic view**. Try opening the switch again.
+
+The key interaction is that the learner can change the drawing without changing the circuit. The lamp, switch and short explanation respond immediately to each experiment. This prototype uses a fixed circuit with two controls. The full editor should let learners build the connections themselves.
 
 ## The first five minutes
 
