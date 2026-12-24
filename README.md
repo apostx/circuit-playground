@@ -2,17 +2,49 @@
 
 Circuit Playground is a browser-based electronics playground for complete beginners, including children. The goal is to take a learner from lighting their first bulb to drawing a schematic and designing a printed circuit board (PCB) for a circuit they understand.
 
-This document describes product expectations. The milestones below are proposals. The small demo below illustrates the intended learning experience.
+![The level map: a circuit board where every finished level lights a lamp](docs/map.png)
 
-## Try the lamp demo
+| Levels | Parts |
+| --- | --- |
+| ![A level that tests a two-switch circuit against its pictorial goal](docs/level.png) | ![The resistor card with a small live circuit to try](docs/part.png) |
 
-![The same closed circuit shown with a battery and glowing bulb on the left and standard schematic symbols on the right](docs/lamp.svg)
+## What works today
 
-[Download the interactive demo](https://github.com/apostx/circuit-playground/raw/refs/heads/main/docs/lamp.html) and open `lamp.html` in a browser. It works offline. [View the source](docs/lamp.html).
+- **16 levels in 4 chapters**: the loop, switches, two lamps, resistors and LEDs. Goals are shown as pictures: this switch position gives this light. Two of the levels ask for a prediction first.
+- **A free bench** with batteries, lamps, switches, resistors and LEDs. Any level can be copied there, and undo brings the previous bench back.
+- **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same.
+- **A card for every part**: a live circuit with one thing to try, the picture next to its symbol, one short sentence, and a deeper line on request. A new part introduces itself the first time it appears.
+- **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, and a failed test stops in the state that went wrong.
+- Hungarian and English, mouse, touch and keyboard. Progress is kept in the browser.
 
-Close the switch first. Why is the lamp still dark? Connect the return wire, then select **Schematic view**. Try opening the switch again.
+Capacitors, the breadboard and PCB layout are not built yet. The [original lamp demo](docs/lamp.html) is still in the repository.
 
-The key interaction is that the learner can change the drawing without changing the circuit. The lamp, switch and short explanation respond immediately to each experiment. This prototype uses a fixed circuit with two controls. The full editor should let learners build the connections themselves.
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+`npm test` runs the simulator, router and level tests. `npm run build` writes the static site to `dist`.
+
+### Publish on GitHub Pages
+
+Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After that, every push to `main` is tested and published by [`pages.yml`](.github/workflows/pages.yml).
+
+### Find your way around
+
+| Path | What it does |
+| --- | --- |
+| `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs. Every wire keeps a tiny resistance, so each one has its own current. |
+| `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
+| `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
+| `src/levels/evaluate.ts` | Simulates every goal row and accepts any design that behaves correctly. |
+| `src/parts/art.tsx` | Both drawings of every part. |
+
+To add a level, add an entry to `levels.ts` and a working design to `solutions` in `levels.test.ts`. The tests check that it starts unsolved and can be solved with the parts provided.
+
+The rest of this document describes product expectations. The milestones below are proposals.
 
 ## The first five minutes
 
@@ -85,4 +117,4 @@ Start with a battery, wires, a switch, an incandescent bulb and a resistor. Supp
 
 The first release is ready to try when these activities work on GitHub Pages, switching views preserves the circuit, and the evaluator accepts alternative working designs while explaining common mistakes. Verify the lamp behavior with working, disconnected, bypassed and short-circuited examples.
 
-Breadboard editing, PCB routing, manufacturing exports and advanced simulation can follow in later milestones. The choice of simulator, rendering library and repository structure remains open.
+Breadboard editing, PCB routing, manufacturing exports and advanced simulation can follow in later milestones. The first release uses React, SVG and a small simulator of its own.

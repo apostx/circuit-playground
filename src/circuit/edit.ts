@@ -1,0 +1,148 @@
+import { nearestFree, type Box } from './geometry'
+import {
+  DEFAULT_OHMS, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
+  type Circuit, type Part, type PartType, type Rotation, type Terminal,
+} from './types'
+
+export const WIRE_COLORS = 5
+
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', resistor: 'r', led: 'd' }
+
+function freshId(prefix: string, taken: { id: string }[]): string {
+  const ids = new Set(taken.map((t) => t.id))
+  for (let i = 1; ; i++) if (!ids.has(`${prefix}${i}`)) return `${prefix}${i}`
+}
+
+const updatePart = (c: Circuit, id: string, change: (p: Part) => Part): Circuit => ({
+  ...c,
+  parts: c.parts.map((p) => (p.id === id ? change(p) : p)),
+})
+
+export function addPart(c: Circuit, type: PartType, x: number, y: number, bounds?: Box): Circuit {
+  const part: Part = { id: freshId(PREFIX[type], c.parts), type, x, y, rot: type === 'battery' ? 90 : 0 }
+  if (type === 'switch') part.closed = false
+  if (type === 'resistor') part.ohms = DEFAULT_OHMS
+  return { ...c, parts: [...c.parts, nearestFree(part, c.parts, bounds)] }
+}
+
+const others = (c: Circuit, id: string) => c.parts.filter((p) => p.id !== id)
+
+export const movePart = (c: Circuit, id: string, x: number, y: number, bounds?: Box): Circuit =>
+  updatePart(c, id, (p) => nearestFree({ ...p, x, y }, others(c, id), bounds))
+
+export const rotatePart = (c: Circuit, id: string, bounds?: Box): Circuit =>
+  updatePart(c, id, (p) => nearestFree({ ...p, rot: ((p.rot + 90) % 360) as Rotation }, others(c, id), bounds))
+
+/**
+ * Pulls the part out and puts it back the other way around: the wires stay where they are and meet the
+ * opposite pins. Rotating is different, because there the wires follow their pins and nothing changes.
+ */
+export function flipPart(c: Circuit, id: string): Circuit {
+  const swap = (t: Terminal): Terminal => (t.part === id ? { part: id, pin: t.pin === 0 ? 1 : 0 } : t)
+  const turned = updatePart(c, id, (p) => ({ ...p, rot: ((p.rot + 180) % 360) as Rotation }))
+  return { ...turned, wires: c.wires.map((w) => ({ ...w, a: swap(w.a), b: swap(w.b) })) }
+}
+
+export const removePart = (c: Circuit, id: string): Circuit => ({
+  parts: others(c, id),
+  wires: c.wires.filter((w) => w.a.part !== id && w.b.part !== id),
+})
+
+export const removeWire = (c: Circuit, id: string): Circuit => ({ ...c, wires: c.wires.filter((w) => w.id !== id) })
+
+export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, closed: !p.closed }))
+
+export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, out: !p.out }))
+
+export const stepOhms = (c: Circuit, id: string, step: 1 | -1): Circuit =>
+  updatePart(c, id, (p) => {
+    const i = RESISTOR_VALUES.indexOf(p.ohms ?? DEFAULT_OHMS) + step
+    return { ...p, ohms: RESISTOR_VALUES[Math.max(0, Math.min(RESISTOR_VALUES.length - 1, i))] }
+  })
+
+export function canConnect(c: Circuit, a: Terminal, b: Terminal): boolean {
+  if (sameTerminal(a, b)) return false
+  return !c.wires.some(
+    (w) => (sameTerminal(w.a, a) && sameTerminal(w.b, b)) || (sameTerminal(w.a, b) && sameTerminal(w.b, a)),
+  )
+}
+
+export function connect(c: Circuit, a: Terminal, b: Terminal): Circuit {
+  if (!canConnect(c, a, b)) return c
+  const id = freshId('w', c.wires)
+  return { ...c, wires: [...c.wires, { id, a, b, color: (Number(id.slice(1)) - 1) % WIRE_COLORS }] }
+}
+
+/** Rejects anything that is not a well-formed circuit, so damaged saved data can never break the page. */
+export function parseCircuit(value: unknown): Circuit | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { parts, wires } = value as Partial<Circuit>
+  if (!Array.isArray(parts) || !Array.isArray(wires)) return null
+  const ids = new Set<string>()
+  for (const p of parts) {
+    if (!p || typeof p.id !== 'string' || ids.has(p.id) || !PART_TYPES.includes(p.type)) return null
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
+    if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
+    ids.add(p.id)
+  }
+  const pinOk = (t: Terminal | undefined) => !!t && ids.has(t.part) && (t.pin === 0 || t.pin === 1)
+  const wireIds = new Set<string>()
+  for (const w of wires) {
+    if (!w || typeof w.id !== 'string' || wireIds.has(w.id) || !pinOk(w.a) || !pinOk(w.b)) return null
+    if (!Number.isInteger(w.color) || w.color < 0 || w.color >= WIRE_COLORS) return null
+    wireIds.add(w.id)
+  }
+  return { parts, wires }
+}
+
+export interface History {
+  past: Circuit[]
+  present: Circuit
+  future: Circuit[]
+}
+
+export type HistoryAction =
+  | { type: 'edit'; circuit: Circuit }
+  /** Flipping a switch or unscrewing a bulb: operating the circuit is not an undo step. */
+  | { type: 'operate'; circuit: Circuit }
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'load'; circuit: Circuit }
+
+const LIMIT = 60
+
+/** Undo restores the build but leaves switches and bulbs the way the learner last set them. */
+function keepOperated(target: Circuit, current: Circuit): Circuit {
+  const now = new Map(current.parts.map((p) => [p.id, p]))
+  return {
+    ...target,
+    parts: target.parts.map((p) => {
+      const n = now.get(p.id)
+      return n && n.type === p.type && (n.closed !== p.closed || n.out !== p.out) ? { ...p, closed: n.closed, out: n.out } : p
+    }),
+  }
+}
+
+export const startHistory = (circuit: Circuit = EMPTY): History => ({ past: [], present: circuit, future: [] })
+
+export function historyReducer(h: History, action: HistoryAction): History {
+  switch (action.type) {
+    case 'edit':
+      if (action.circuit === h.present) return h
+      return { past: [...h.past, h.present].slice(-LIMIT), present: action.circuit, future: [] }
+    case 'operate':
+      return { ...h, present: action.circuit }
+    case 'undo': {
+      const last = h.past.at(-1)
+      if (!last) return h
+      return { past: h.past.slice(0, -1), present: keepOperated(last, h.present), future: [h.present, ...h.future] }
+    }
+    case 'redo': {
+      const [next, ...future] = h.future
+      if (!next) return h
+      return { past: [...h.past, h.present], present: keepOperated(next, h.present), future }
+    }
+    case 'load':
+      return startHistory(action.circuit)
+  }
+}

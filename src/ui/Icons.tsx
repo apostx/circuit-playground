@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react'
+
+const icon = (children: ReactNode) =>
+  function Icon() {
+    return (
+      <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    )
+  }
+
+export const Undo = icon(<path d="M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3" />)
+export const Redo = icon(<path d="M15 5l5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3" />)
+export const Restart = icon(<path d="M4 12a8 8 0 1 0 2.5-5.8M4 3v5h5" />)
+export const Rotate = icon(<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5" />)
+export const Flip = icon(<path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" />)
+export const Trash = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />)
+export const Scissors = icon(<><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M8.5 7.8L20 17M8.5 16.2L20 7" /></>)
+export const Question = icon(<path d="M8 8.5a4 4 0 1 1 5.6 3.7c-1.1.5-1.6 1.2-1.6 2.3M12 19v.1" />)
+export const Minus = icon(<path d="M5 12h14" />)
+export const Plus = icon(<path d="M5 12h14M12 5v14" />)
+export const Play = icon(<path d="M7 4.5v15l12-7.5z" fill="currentColor" />)
+export const Next = icon(<path d="M4 12h15M13 6l6 6-6 6" />)
+export const Close = icon(<path d="M6 6l12 12M18 6L6 18" />)
+export const Check = icon(<path d="M4.5 12.5l5 5 10-11" strokeWidth="3.4" />)
+export const Cross = icon(<path d="M7 7l10 10M17 7L7 17" strokeWidth="3.4" />)
+export const Home = icon(<path d="M3.5 11.5L12 4l8.5 7.5M6 10v10h12V10M10 20v-5.5h4V20" />)
+export const Flask = icon(<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9" />)
+export const Unscrew = icon(<path d="M9 15c0-2.5-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 4.5-3 7zM9 18h6M10 21h4" />)
+export const Picture = icon(<path d="M9 16c0-3-3.5-3.8-3.5-8a6.5 6.5 0 0 1 13 0c0 4.2-3.5 5-3.5 8zM9.5 20h5" />)
+export const Schematic = icon(<><circle cx="12" cy="12" r="6" /><path d="M1.5 12H6M18 12h4.5M7.8 7.8l8.4 8.4M7.8 16.2l8.4-8.4" /></>)
+export const Bolt = icon(<path d="M13 2L5 13.5h6L10 22l9-12h-6.5z" fill="currentColor" />)
+export const Ring = icon(<circle cx="12" cy="12" r="8" />)
+export const BrokenRing = icon(<path d="M15 4.6A8 8 0 1 0 19.4 9M14.5 1.5l1.5 4M22 8.5l-4-.5" />)
+
+export const Hand = () => (
+  <path
+    d="M-6 0C-6-6 3-6 3 0V13C3 9 11 9 11 14 11 11 18 11 18 16 18 13 25 14 25 19V30C25 40 19 46 9 46 0 46-4 42-9 34L-17 22C-20 17-14 13-10 17L-6 21Z"
+    fill="#fff" stroke="#16263f" strokeWidth="3" strokeLinejoin="round"
+  />
+)

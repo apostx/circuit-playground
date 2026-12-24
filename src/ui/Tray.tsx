@@ -1,0 +1,90 @@
+import { useRef, useState, type PointerEvent } from 'react'
+import type { PartType } from '../circuit/types'
+import { partText, ui, useText, type InfoTopic } from '../i18n'
+import type { View } from '../parts/art'
+import { Question } from './Icons'
+import { Mini } from './Mini'
+
+export interface TrayItem {
+  type: PartType
+  /** Pieces left. Leave out for an endless supply. */
+  left?: number
+}
+
+interface Props {
+  items: TrayItem[]
+  view: View
+  nudge?: boolean
+  onDrop: (type: PartType, x: number, y: number) => boolean
+  onAdd: (type: PartType) => void
+  onInfo: (topic: InfoTopic) => void
+}
+
+interface Drag {
+  type: PartType
+  x0: number
+  y0: number
+  x: number
+  y: number
+  moved: boolean
+}
+
+export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
+  const text = useText()
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const active = useRef<number | null>(null)
+
+  const down = (type: PartType) => (e: PointerEvent) => {
+    if (e.button !== 0 || active.current !== null) return
+    active.current = e.pointerId
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setDrag({ type, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false })
+  }
+  const move = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== active.current) return
+    const moved = drag.moved || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8
+    setDrag({ ...drag, x: e.clientX, y: e.clientY, moved })
+  }
+  const up = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== active.current) return
+    active.current = null
+    setDrag(null)
+    if (drag.moved) onDrop(drag.type, e.clientX, e.clientY)
+    else onAdd(drag.type)
+  }
+  const cancel = () => {
+    active.current = null
+    setDrag(null)
+  }
+
+  return (
+    <div className="tray" role="group" aria-label={text(ui.tray)}>
+      {items.map(({ type, left }) => {
+        const name = text(partText[type].name)
+        const empty = left !== undefined && left <= 0
+        return (
+          <div key={type} className={`tile${empty ? ' empty' : ''}${nudge && !empty ? ' nudge' : ''}`}>
+            <button
+              type="button" className="take" disabled={empty} aria-label={left === undefined ? name : `${name}, ${left}`}
+              onPointerDown={down(type)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+              // Pointers are handled above; a click without one comes from the keyboard.
+              onClick={(e) => e.detail === 0 && onAdd(type)}
+            >
+              <Mini type={type} view={view} light={type === 'lamp' || type === 'led' ? 'bright' : 'dark'} />
+              <span>{name}</span>
+              {left !== undefined && left > 1 && <b className="count">{left}×</b>}
+            </button>
+            <button type="button" className="ask" aria-label={`${name}: ${text(ui.about)}`} title={text(ui.about)} onClick={() => onInfo(type)}>
+              <Question />
+            </button>
+          </div>
+        )
+      })}
+      {drag?.moved && (
+        <div className="ghost" style={{ left: drag.x, top: drag.y }}>
+          <Mini type={drag.type} view={view} rot={drag.type === 'battery' ? 90 : 0} />
+        </div>
+      )}
+    </div>
+  )
+}

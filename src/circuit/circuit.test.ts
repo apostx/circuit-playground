@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest'
+import { wires } from '../levels/levels'
+import { addPart, canConnect, connect, historyReducer, movePart, parseCircuit, removePart, rotatePart, startHistory, stepOhms, toggleSwitch } from './edit'
+import { tooClose, pinPosition } from './geometry'
+import { route } from './router'
+import { simulate } from './simulate'
+import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
+import { EMPTY, type Circuit, type Part, type PartType, type Rotation } from './types'
+
+const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
+const circuit = (parts: Part[], ...list: string[]): Circuit => ({ parts, wires: wires(...list) })
+
+const b = part('b1', 'battery')
+const l1 = part('l1', 'lamp')
+const l2 = part('l2', 'lamp')
+
+describe('solver', () => {
+  it('lights one lamp with the current Ohm predicts', () => {
+    const s = solve(circuit([b, l1], 'b1.0 l1.0', 'l1.1 b1.1'))
+    expect(s.ok).toBe(true)
+    expect(s.parts.l1.current).toBeCloseTo(BATTERY_VOLTS / (LAMP_OHMS + BATTERY_OHMS), 3)
+    // Out of the + pin, through the lamp, back into the - pin.
+    expect(s.parts.b1.current).toBeCloseTo(-s.parts.l1.current, 6)
+    expect(s.wires.w1).toBeCloseTo(s.parts.l1.current, 6)
+    expect(s.wires.w2).toBeCloseTo(s.parts.l1.current, 6)
+  })
+
+  it('carries no current through a broken loop', () => {
+    const sim = simulate(circuit([b, l1], 'b1.0 l1.0'))
+    expect(sim.status).toBe('open')
+    expect(sim.parts.l1.light).toBe(0)
+    expect(sim.wires.w1.current).toBeCloseTo(0, 9)
+  })
+
+  it('dims lamps in series and keeps lamps in parallel bright', () => {
+    const series = simulate(circuit([b, l1, l2], 'b1.0 l1.0', 'l1.1 l2.0', 'l2.1 b1.1'))
+    expect(series.parts.l1.light).toBeCloseTo(0.25, 1)
+    const parallel = simulate(circuit([b, l1, l2], 'b1.0 l1.0', 'l1.1 b1.1', 'l1.0 l2.0', 'l2.1 l1.1'))
+    expect(parallel.parts.l1.light).toBeGreaterThan(0.95)
+    expect(parallel.parts.l2.light).toBeGreaterThan(0.95)
+    expect(parallel.wires.w1.current).toBeCloseTo(2 * parallel.parts.l2.current, 2)
+  })
+
+  it('tells a short circuit from an open one and marks only the hot path', () => {
+    const sim = simulate(circuit([b, l1], 'b1.0 l1.0', 'l1.1 b1.1', 'l1.0 l1.1'))
+    expect(sim.status).toBe('short')
+    expect(sim.parts.b1.over).toBe(true)
+    expect(sim.parts.l1.light).toBeLessThan(0.02)
+    expect(sim.wires.w3.hot).toBe(true)
+  })
+
+  it('stays closed and safe when a lamp is bypassed by an open switch', () => {
+    const s1 = part('s1', 'switch', { closed: false })
+    const c = circuit([b, l1, s1], 'b1.0 l1.0', 'l1.1 b1.1', 's1.0 l1.0', 's1.1 l1.1')
+    expect(simulate(c).status).toBe('closed')
+    expect(simulate(toggleSwitch(c, 's1')).status).toBe('short')
+  })
+
+  it('makes the LED one-way, and overloads it without a resistor', () => {
+    const d = part('d1', 'led')
+    const r = part('r1', 'resistor', { ohms: 220 })
+    const good = simulate(circuit([b, r, d], 'b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'))
+    expect(good.status).toBe('closed')
+    expect(good.parts.d1.current).toBeGreaterThan(0.009)
+    expect(good.parts.d1.current).toBeLessThan(0.013)
+    const reversed = simulate(circuit([b, r, d], 'b1.0 r1.0', 'r1.1 d1.1', 'd1.0 b1.1'))
+    expect(reversed.status).toBe('blocked')
+    expect(reversed.parts.d1).toMatchObject({ reversed: true, light: 0 })
+    const naked = simulate(circuit([b, d], 'b1.0 d1.0', 'd1.1 b1.1'))
+    expect(naked.status).toBe('overload')
+    expect(naked.parts.d1.over).toBe(true)
+  })
+
+  it('handles two batteries: helping, opposing and side by side', () => {
+    const b2 = part('b2', 'battery')
+    const helping = simulate(circuit([b, b2, l1], 'b1.0 l1.0', 'l1.1 b2.1', 'b2.0 b1.1'))
+    expect(helping.parts.l1.light).toBeGreaterThan(3.5)
+    const opposing = simulate(circuit([b, b2, l1], 'b1.0 l1.0', 'l1.1 b2.0', 'b2.1 b1.1'))
+    expect(opposing.parts.l1.light).toBeCloseTo(0, 6)
+    const sideBySide = simulate(circuit([b, b2, l1], 'b1.0 l1.0', 'l1.1 b1.1', 'b1.0 b2.0', 'b1.1 b2.1'))
+    expect(sideBySide.status).toBe('closed')
+    expect(sideBySide.parts.l1.light).toBeCloseTo(1, 1)
+  })
+
+  it('converges and conserves current on random circuits', () => {
+    let seed = 7
+    const random = (n: number) => ((seed = (seed * 48271) % 2147483647), seed % n)
+    const types: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led']
+    for (let run = 0; run < 400; run++) {
+      const count = 3 + random(8)
+      let c: Circuit = { parts: [], wires: [] }
+      for (let i = 0; i < count; i++) {
+        c.parts.push(part(`p${i}`, i === 0 ? 'battery' : types[random(5)], { closed: random(2) === 0, ohms: [10, 100, 1000][random(3)] }))
+      }
+      for (let i = 0; i < count * 2; i++) {
+        c = connect(c, { part: `p${random(count)}`, pin: random(2) as 0 | 1 }, { part: `p${random(count)}`, pin: random(2) as 0 | 1 })
+      }
+      const s = solve(c)
+      expect(s.ok, `run ${run}`).toBe(true)
+      for (const p of c.parts) {
+        for (const pin of [0, 1] as const) {
+          let sum = pin === 0 ? s.parts[p.id].current : -s.parts[p.id].current
+          for (const w of c.wires) {
+            if (w.a.part === p.id && w.a.pin === pin) sum += s.wires[w.id]
+            if (w.b.part === p.id && w.b.pin === pin) sum -= s.wires[w.id]
+          }
+          expect(Math.abs(sum), `run ${run} ${p.id}.${pin}`).toBeLessThan(1e-4)
+        }
+      }
+    }
+  })
+})
+
+describe('router', () => {
+  const at = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0) => part(id, type, { x, y, rot })
+  const loop = circuit([at('b1', 'battery', -200, 0, 90), at('l1', 'lamp', 200, 0, 90)], 'b1.0 l1.0', 'l1.1 b1.1')
+
+  it('joins the right pins with right-angled steps', () => {
+    const { paths, junctions } = route(loop)
+    for (const w of loop.wires) {
+      const path = paths[w.id]
+      const pos = (end: typeof w.a) => pinPosition(loop.parts.find((p) => p.id === end.part)!, end.pin)
+      expect(path[0]).toEqual(pos(w.a))
+      expect(path.at(-1)).toEqual(pos(w.b))
+      for (let i = 1; i < path.length; i++) expect(path[i].x === path[i - 1].x || path[i].y === path[i - 1].y).toBe(true)
+    }
+    expect(junctions).toEqual([])
+  })
+
+  it('finds a tidy route between any two pins on a crowded bench', () => {
+    let c = EMPTY
+    for (let i = 0; i < 24; i++) c = addPart(c, i % 3 ? 'lamp' : 'battery', 0, 0)
+    const pins = c.parts.flatMap((p) => [{ part: p.id, pin: 0 as const }, { part: p.id, pin: 1 as const }])
+    for (let i = 0; i < pins.length; i++) {
+      const [from, to] = [pins[i], pins[(i * 7 + 5) % pins.length]]
+      if (canConnect(c, from, to)) c = connect(c, from, to)
+    }
+    expect(c.wires.length).toBeGreaterThan(40)
+    for (const path of Object.values(route(c).paths)) {
+      for (let i = 1; i < path.length; i++) expect(path[i].x === path[i - 1].x || path[i].y === path[i - 1].y).toBe(true)
+    }
+  })
+
+  it('marks a junction only where wires really join', () => {
+    const joined = circuit(loop.parts, 'b1.0 l1.0', 'l1.1 b1.1', 'l1.0 l1.1')
+    expect(route(joined).junctions.length).toBe(2)
+    const crossing = circuit(
+      [at('l1', 'lamp', -200, 0), at('l2', 'lamp', 200, 0), at('r1', 'resistor', 0, -200, 90), at('r2', 'resistor', 0, 200, 90)],
+      'l1.1 l2.0', 'r1.1 r2.0',
+    )
+    expect(route(crossing).junctions).toEqual([])
+  })
+})
+
+describe('editing', () => {
+  it('never drops parts on top of each other', () => {
+    let c = EMPTY
+    for (let i = 0; i < 8; i++) c = addPart(c, 'lamp', 0, 0)
+    c = movePart(c, 'l1', c.parts[4].x + 5, c.parts[4].y - 3)
+    c = rotatePart(c, 'l2')
+    for (const p of c.parts) for (const q of c.parts) if (p !== q) expect(tooClose(p, q)).toBe(false)
+  })
+
+  it('takes the wires along when a part is removed', () => {
+    const c = circuit([b, l1], 'b1.0 l1.0', 'l1.1 b1.1')
+    expect(removePart(c, 'l1')).toEqual({ parts: [b], wires: [] })
+  })
+
+  it('ignores a duplicate or self connection', () => {
+    const c = circuit([b, l1], 'b1.0 l1.0')
+    expect(connect(c, { part: 'l1', pin: 0 }, { part: 'b1', pin: 0 })).toBe(c)
+    expect(connect(c, { part: 'l1', pin: 0 }, { part: 'l1', pin: 0 })).toBe(c)
+  })
+
+  it('undoes edits but leaves switches as the learner set them', () => {
+    let h = startHistory({ parts: [part('s1', 'switch', { closed: false })], wires: [] })
+    h = historyReducer(h, { type: 'edit', circuit: addPart(h.present, 'lamp', 300, 0) })
+    h = historyReducer(h, { type: 'operate', circuit: toggleSwitch(h.present, 's1') })
+    h = historyReducer(h, { type: 'undo' })
+    expect(h.present.parts).toHaveLength(1)
+    expect(h.present.parts[0].closed).toBe(true)
+    h = historyReducer(h, { type: 'redo' })
+    expect(h.present.parts).toHaveLength(2)
+  })
+
+  it('stops at the ends of the resistor range', () => {
+    let c = circuit([part('r1', 'resistor', { ohms: 22 })])
+    c = stepOhms(stepOhms(stepOhms(c, 'r1', -1), 'r1', -1), 'r1', -1)
+    expect(c.parts[0].ohms).toBe(10)
+  })
+
+  it('rejects damaged saved circuits', () => {
+    const c = circuit([b, l1], 'b1.0 l1.0')
+    expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
+    for (const bad of [null, 3, {}, { parts: [b, b], wires: [] }, { parts: [{ ...b, rot: 45 }], wires: [] }, { parts: [b], wires: c.wires }]) {
+      expect(parseCircuit(bad)).toBeNull()
+    }
+  })
+})
