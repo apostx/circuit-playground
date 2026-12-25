@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { selfShorted } from '../circuit/board'
-import { historyReducer, startHistory } from '../circuit/edit'
+import { historyReducer, spare, startHistory } from '../circuit/edit'
 import { checkPcb, runsOf, type Side } from '../circuit/pcb'
 import { isTimed } from '../circuit/simulate'
 import { PART_TYPES, type Circuit } from '../circuit/types'
@@ -48,12 +48,13 @@ function useBadges(circuit: Circuit, counts: { switch?: number; lamp?: number })
 }
 
 /** Reasons that point at the multimeter. */
-const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'around']
+const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'around', 'live']
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
 export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
+  const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked), [level])
   useEffect(() => {
     if (!introduces || wasIntroduced(introduces)) return
     saveIntroduced(introduces)
@@ -176,7 +177,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   // Safety joins the goals once the short-circuit level has shown what it means.
   // On circuit boards two checks of the copper take its place.
   const layout = !!level.start.pcb
-  const showSafe = layout ? reason === 'overload' : levels.indexOf(level) >= 3 || safe === 'fail'
+  const showSafe = layout ? reason === 'overload' : (levels.indexOf(level) >= 3 && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay)
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
   const cells = rows.length + (layout ? 2 : 0) + Number(showSafe) + 1
@@ -185,7 +186,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
 
   // The tray of a circuit board goes away when everything is placed. That leaves more room for drawing.
   // Breadboards only need that on very small screens.
-  const items = trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type), ohms: type === 'resistor' ? planned?.ohms : undefined }))
+  const items = trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type), ohms: type === 'resistor' ? planned?.ohms : undefined, unmarked: !!spare(shown, type, kept) }))
   const placed = !!level.plan && items.every((item) => item.left <= 0)
   const drawing = layout && placed
 
@@ -201,7 +202,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       </aside>
       <section className="stage">
         <Workbench
-          ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
+          ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} kept={kept} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
           gaps={reason === 'gap' || reason === 'unconnected' ? openParts(shown, rows) : undefined} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
         />
         <StatusChip status={sim.status} rate={rate} />

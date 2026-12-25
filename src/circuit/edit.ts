@@ -29,10 +29,14 @@ export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   return part
 }
 
-export const addPart = (c: Circuit, type: PartType, x: number, y: number, bounds?: Box): Circuit => ({
-  ...c,
-  parts: [...c.parts, nearestFree(newPart(c, type, x, y), c.parts, bounds)],
-})
+/** A part of `kept` that is no longer on the bench. A resistor of unknown value must come back as the same one. */
+export const spare = (c: Circuit, type: PartType, kept?: Part[]): Part | undefined =>
+  kept?.find((p) => p.type === type && !c.parts.some((q) => q.id === p.id))
+
+export const addPart = (c: Circuit, type: PartType, x: number, y: number, bounds?: Box, kept?: Part[]): Circuit => {
+  const back = spare(c, type, kept)
+  return { ...c, parts: [...c.parts, nearestFree(back ? { ...back, x, y } : newPart(c, type, x, y), c.parts, bounds)] }
+}
 
 const others = (c: Circuit, id: string) => c.parts.filter((p) => p.id !== id)
 
@@ -67,7 +71,7 @@ export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(c, i
 
 export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, out: !p.out }))
 
-/** Turns the knob of a multimeter to voltage or to current. */
+/** Turns the knob of a multimeter. */
 export const setMode = (c: Circuit, id: string, mode: Part['mode']): Circuit =>
   c.parts.find((p) => p.id === id)?.mode === mode ? c : updatePart(c, id, (p) => ({ ...p, mode }))
 
@@ -76,7 +80,7 @@ const step = (values: number[], value: number, by: 1 | -1) =>
 
 /** The adjustable value of a part and the steps it can take, or null for parts without one. */
 export function valueOf(part: Part): { value: number; values: number[] } | null {
-  if (part.type === 'resistor') return { value: part.ohms ?? DEFAULT_OHMS, values: RESISTOR_VALUES }
+  if (part.type === 'resistor') return part.unmarked ? null : { value: part.ohms ?? DEFAULT_OHMS, values: RESISTOR_VALUES }
   if (part.type === 'capacitor') return { value: part.uf ?? DEFAULT_UF, values: CAPACITOR_VALUES }
   return null
 }
@@ -113,7 +117,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
-    if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A') return null
+    if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
     if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
     if (pcb ? !validPads(pcb, p) : p.pads) return null
     ids.set(p.id, p.type)

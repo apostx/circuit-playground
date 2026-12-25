@@ -132,6 +132,7 @@ a { color: inherit; text-decoration: none; }
 .toolbar button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; }
 .toolbar button:hover:not(:disabled), .toolbar button[aria-pressed='true'] { background: rgb(255 255 255 / .18); }
 .toolbar button:disabled { opacity: .35; }
+@media (max-width: 359px) { .toolbar button { width: 40px; } .looks button span { font-size: 14px; } }
 .letter { font-size: 20px; font-weight: 700; line-height: 1; }
 .toolbar output { min-width: 62px; text-align: center; font-weight: 700; }
 
@@ -473,7 +474,8 @@ a { color: inherit; text-decoration: none; }
   .goal-rows .mini.battery { width: 38px; }
   .mark { width: 22px; height: 22px; }
   .goal .arrow .icon { width: 11px; height: 11px; }
-  .status { left: 8px; padding-right: 11px; font-size: 15px; }
+  /* Long messages take two lines and leave the buttons next to them alone. */
+  .status { left: 8px; max-width: calc(100% - 178px); padding-right: 11px; font-size: 15px; line-height: 1.15; }
 }
 /* Phones on their side: the tray moves to the right edge. */
 @media (max-height: 520px) and (min-width: 600px) {

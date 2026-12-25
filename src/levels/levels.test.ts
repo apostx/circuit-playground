@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, updatePart } from '../circuit/edit'
+import { addPart, flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, updatePart } from '../circuit/edit'
 import { addToBoard, plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
 import { readingOf } from '../circuit/meter'
 import { checkPcb, cut, takeOff, turnOnPcb } from '../circuit/pcb'
 import { simulate } from '../circuit/simulate'
-import type { Circuit, Part, PartType } from '../circuit/types'
+import { EMPTY, RESISTOR_VALUES, type Circuit, type Part, type PartType } from '../circuit/types'
 import { evaluate, openParts } from './evaluate'
 import { board, chapters, jumpers, levels, lines, pcb, stockLeft, wires, type Level } from './levels'
 
@@ -103,6 +103,17 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     more(l.start, [extra('r2', 'resistor', { ohms: 100 })], 'r1.0 r2.0', 'r2.1 r1.1'),
     make(l, [extra('r2', 'resistor', { ohms: 100 })], 'b1.0 r1.0', 'b1.0 r2.1', 'r1.1 m1.0', 'r2.0 m1.0', 'm1.1 b1.1'),
   ],
+  'measure-ohms': (l) => [make(l, [], 'm1.0 r3.0', 'm1.1 r3.1'), make(l, [], 'm1.1 r3.0', 'm1.0 r3.1')],
+  'free-end': (l) => [
+    // Either end will do, and the lamp may stay lit.
+    removeWire(l.start, 'w3'), removeWire(l.start, 'w4'),
+    removePart(removePart(l.start, 'b1'), 'l1'),
+  ],
+  'add-ohms': (l) => [
+    make(l, [extra('r2', 'resistor', { ohms: 470 })], 'm1.0 r1.0', 'r1.1 r2.0', 'r2.1 m1.1'),
+    make(l, [extra('r2', 'resistor', { ohms: 470 })], 'm1.0 r2.0', 'r2.1 r1.1', 'r1.0 m1.1'),
+  ],
+  'half-ohms': (l) => [more(l.start, [extra('r2', 'resistor', { ohms: 100 })], 'r1.0 r2.0', 'r2.1 r1.1')],
   afterglow: (l) => [
     ...[4700, 10000].map((uf) => more(l.start, [extra('c1', 'capacitor', { uf })], 's1.1 c1.0', 'c1.1 b1.1')),
     // Right across the LED it holds less charge, but still enough.
@@ -313,6 +324,44 @@ describe('evaluator feedback', () => {
     expect(run(level, extraLine)).toMatchObject({ passed: false, failure: { row: 3, reason: 'touching' }, layout: { connected: 'pass', apart: 'fail' } })
     const bridge = build('copper-bridge')
     expect(run(bridge, bridge.start)).toMatchObject({ safe: 'fail', failure: { reason: 'touching' }, layout: { connected: 'pass' } })
+  })
+
+  it('explains what a multimeter on ohms shows', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason
+    const free = build('free-end')
+    expect(at(free, free.start)).toBe('live')
+    expect(at(free, removePart(free.start, 'b1'))).toBe('readsLow')
+    expect(at(free, setMode(free.start, 'm1', 'V'))).toBe('wrongMode')
+    const unknown = build('measure-ohms')
+    expect(at(unknown, unknown.start)).toBe('gap')
+    expect(at(unknown, make(unknown, [], 'm1.0 r1.0', 'm1.1 r1.1'))).toBe('readsHigh')
+    expect(at(unknown, make(unknown, [], 'm1.0 r2.0', 'm1.1 r2.1'))).toBe('readsLow')
+  })
+
+  it('reaches the resistances to build in one way only', () => {
+    const found = (id: string) => {
+      const level = build(id)
+      const passing: string[] = []
+      for (const a of RESISTOR_VALUES) for (const b of RESISTOR_VALUES.filter((v) => v >= a)) {
+        const parts = [extra('r1', 'resistor', { ohms: a }), extra('r2', 'resistor', { ohms: b }), level.start.parts.find((p) => p.type === 'meter')!]
+        for (const [way, ...list] of [['row', 'm1.0 r1.0', 'r1.1 r2.0', 'r2.1 m1.1'], ['side', 'm1.0 r1.0', 'm1.1 r1.1', 'r1.0 r2.0', 'r1.1 r2.1'], ['one', 'm1.0 r1.0', 'm1.1 r1.1']]) {
+          if (run(level, { parts, wires: wires(...list) }).passed) passing.push(`${way} ${a} ${b}`)
+        }
+      }
+      return passing
+    }
+    expect(found('add-ohms')).toEqual(['row 100 470'])
+    expect(found('half-ohms')).toEqual(['side 100 100'])
+  })
+
+  it('gives a resistor of unknown value back as the same one', () => {
+    const { start } = build('measure-ohms')
+    const kept = start.parts.filter((p) => p.unmarked)
+    const gone = removePart(start, 'r2')
+    const back = addPart(gone, 'resistor', 0, 0, undefined, kept).parts.at(-1)!
+    expect(back).toMatchObject({ id: 'r2', ohms: 47, unmarked: true })
+    expect(stepValue(start, 'r2', 1).parts).toEqual(start.parts)
+    expect(addPart(EMPTY, 'resistor', 0, 0).parts[0].unmarked).toBeUndefined()
   })
 
   it('explains what a multimeter shows', () => {

@@ -108,7 +108,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
           <Tool label={ui.more} disabled={value.value === value.values.at(-1)} onClick={() => onEdit(stepValue(circuit, part.id, 1))}><Plus /></Tool>
         </>
       )}
-      {part.type === 'meter' && (['V', 'A'] as const).map((mode) => (
+      {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}
       {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor' || part.type === 'meter') && (

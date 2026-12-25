@@ -1,6 +1,6 @@
 import { looseParts, selfShorted } from '../circuit/board'
 import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
-import { readingOf, type Reading } from '../circuit/meter'
+import { amountOf, modeFor, readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
 import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import type { Circuit, PartType } from '../circuit/types'
@@ -32,7 +32,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'readsLow' | 'readsHigh' | 'around' | 'hidden' | 'unknown'
+  | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -220,12 +220,15 @@ function overlap(trace: Trace, ids: string[]): boolean {
 
 function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Reading): Reason | null {
   if (trace.danger) return dangerReason(trace.danger)
-  const shown = readingOf(circuit.parts.find((p) => p.id === id)!, partSim(trace.end, id))
+  const meter = circuit.parts.find((p) => p.id === id)!
+  const sim = partSim(trace.end, id)
+  const shown = readingOf(meter, sim)
   if (shown === expected) return null
   if (shown === `-${expected}`) return 'swapped'
-  const value = Math.abs(parseFloat(shown))
+  if (meter.mode === 'Ω' && !Number.isFinite(sim.ohms)) return Number.isNaN(sim.ohms) ? 'live' : 'gap'
+  const value = Math.abs(amountOf(shown))
   if (value === 0 && looseParts(circuit).length > 0) return 'gap'
-  return value < parseFloat(expected) ? 'readsLow' : 'readsHigh'
+  return value < amountOf(expected) ? 'readsLow' : 'readsHigh'
 }
 
 /** On A, a multimeter is like a wire: placed across a light, it takes the current away. */
@@ -236,7 +239,7 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowRe
   if (trace.end.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
   const meters = (row.meters ?? []).map((expected, i) => ({ id: roles.meters[i], expected }))
   // A multimeter with the wrong setting also explains why a lamp in its path stays dark.
-  const wrong = ({ id, expected }: (typeof meters)[number]) => circuit.parts.some((p) => p.id === id && p.mode !== (expected.endsWith('V') ? 'V' : 'A'))
+  const wrong = ({ id, expected }: (typeof meters)[number]) => circuit.parts.some((p) => p.id === id && p.mode !== modeFor(expected))
   if (!trace.danger && meters.some(wrong)) return { verdict: 'fail', reason: 'wrongMode' }
   const targets: [string | undefined, Light | null][] = [
     ...(row.lamps ?? []).map((l, i): [string | undefined, Light | null] => [roles.lamps[i], l]),

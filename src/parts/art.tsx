@@ -25,7 +25,7 @@ const formatOhms = (ohms: number) => (ohms >= 1000 ? `${ohms / 1000} kΩ` : `${o
 
 /** The adjustable value of a part with its unit, or an empty string. */
 export const formatValue = (part: Part) =>
-  part.type === 'resistor' ? formatOhms(part.ohms ?? DEFAULT_OHMS) : part.type === 'capacitor' ? `${part.uf ?? DEFAULT_UF} µF` : ''
+  part.type === 'resistor' ? (part.unmarked ? '?' : formatOhms(part.ohms ?? DEFAULT_OHMS)) : part.type === 'capacitor' ? `${part.uf ?? DEFAULT_UF} µF` : ''
 
 const BAND = ['#1c1c1c', '#7a4a24', '#d8352a', '#f08a24', '#f5d327', '#3f9b46', '#2f6fd0', '#8a4fc0', '#8c8c8c', '#f4f4f4']
 
@@ -177,26 +177,26 @@ export function SwitchBody({ closed }: { closed?: boolean }) {
 }
 
 function ResistorPicture({ part, upright, flow }: Inner) {
-  const ohms = part.ohms ?? DEFAULT_OHMS
   return (
     <>
       <Plate>
         <path d="M-50 0H50" stroke={METAL} strokeWidth="5" />
         {flow}
       </Plate>
-      <ResistorBody ohms={ohms} />
-      <text className="value" transform={`${upright} translate(0 ${isVertical(part) ? 46 : 29})`}>{formatOhms(ohms)}</text>
+      <ResistorBody part={part} />
+      <text className="value" transform={`${upright} translate(0 ${isVertical(part) ? 46 : 29})`}>{formatValue(part)}</text>
     </>
   )
 }
 
 const RESISTOR = 'M-34-9Q-34-17-26-17H-19Q-14-12-9-12H9Q14-12 19-17H26Q34-17 34-9V9Q34 17 26 17H19Q14 12 9 12H-9Q-14 12-19 17H-26Q-34 17-34 9Z'
 
-export function ResistorBody({ ohms }: { ohms: number }) {
+/** The bands tell the value, so a resistor of unknown value has none. */
+export function ResistorBody({ part }: { part: Part }) {
   return (
     <>
       <path d={RESISTOR} fill={v('resistor')} />
-      {resistorBands(ohms).map((color, i) => (
+      {!part.unmarked && resistorBands(part.ohms ?? DEFAULT_OHMS).map((color, i) => (
         <rect key={i} x={[-27, -9, 1.5, 20][i]} y={i === 0 || i === 3 ? -17 : -12} width="7" height={i === 0 || i === 3 ? 34 : 24} fill={color} />
       ))}
       <path d={RESISTOR} fill={SHADE} />
@@ -333,23 +333,24 @@ export function MeterBeside({ part, sim, sockets }: { part: Part; sim: PartSim; 
   )
 }
 
+const KNOB = [{ letter: 'V', x: -37, y: 42, angle: -80 }, { letter: 'Ω', x: 0, y: 11, angle: 0 }, { letter: 'A', x: 37, y: 42, angle: 80 }]
+
 function MeterFace({ part, sim }: { part: Part; sim: PartSim }) {
   const { digits, unit } = display(part, sim)
-  const amps = part.mode === 'A'
+  const mode = part.mode ?? 'V'
   return (
     <>
       <rect x="-64" y="-64" width="128" height="128" rx="20" fill={SHADE} />
-      <rect x="-48" y="-49" width="96" height="46" rx="10" fill={v('screen')} />
-      <text className="digits" x="42" y="-16" style={{ fontSize: digits.length > 4 ? 22 : 29 }}>
+      <rect x="-50" y="-49" width="100" height="40" rx="10" fill={v('screen')} />
+      <text className="digits" x="44" y="-19" style={{ fontSize: digits.length > 4 ? 22 : 29 }}>
         {pretty(digits)}<tspan dx="4" style={{ fontSize: 16 }}>{unit}</tspan>
       </text>
       <g className="knob-letters">
-        <text className={amps ? undefined : 'on'} x="-37" y="37">V</text>
-        <text className={amps ? 'on' : undefined} x="37" y="37">A</text>
+        {KNOB.map(({ letter, x, y }) => <text key={letter} className={letter === mode ? 'on' : undefined} x={x} y={y}>{letter}</text>)}
       </g>
-      <circle cy="27" r="19" fill={v('meter-knob')} />
-      <circle cy="27" r="19" fill={SHADE} />
-      <path className="lever" d="M0 27V13" stroke={v('knob')} strokeWidth="6" strokeLinecap="round" style={{ transform: `rotate(${amps ? 80 : -80}deg)`, transformOrigin: '0 27px' }} />
+      <circle cy="33" r="16.5" fill={v('meter-knob')} />
+      <circle cy="33" r="16.5" fill={SHADE} />
+      <path className="lever" d="M0 33V21" stroke={v('knob')} strokeWidth="6" strokeLinecap="round" style={{ transform: `rotate(${KNOB.find((k) => k.letter === mode)!.angle}deg)`, transformOrigin: '0 33px' }} />
     </>
   )
 }
@@ -412,7 +413,7 @@ function ResistorSymbol({ part, upright, flow }: Inner) {
         <rect x="-32" y="-13" width="64" height="26" fill={PAPER} />
       </g>
       {flow}
-      <text className="value" transform={`${upright} translate(${isVertical(part) ? '40 5' : '0 34'})`}>{formatOhms(part.ohms ?? DEFAULT_OHMS)}</text>
+      <text className="value" transform={`${upright} translate(${isVertical(part) ? '40 5' : '0 34'})`}>{formatValue(part)}</text>
     </>
   )
 }

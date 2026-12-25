@@ -15,10 +15,12 @@ export interface Part {
   out?: boolean
   /** Resistors only. */
   ohms?: number
+  /** Resistors only: the value is not printed on it and cannot be changed, so it has to be measured. */
+  unmarked?: boolean
   /** Capacitors only, in microfarads. */
   uf?: number
-  /** Multimeters only: whether the knob is set to voltage or to current. */
-  mode?: 'V' | 'A'
+  /** Multimeters only: whether the knob is set to voltage, current or resistance. */
+  mode?: 'V' | 'A' | 'Ω'
   /** Faults that cannot be seen, only measured: an empty battery and a bulb with a broken wire inside. */
   fault?: boolean
   /** On a breadboard: the hole each leg is plugged into. `x`, `y` and `rot` then only place the part in the schematic. */
