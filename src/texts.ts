@@ -22,6 +22,7 @@ export const ui = {
   remove: 'Remove (or double-click the part)',
   cut: 'Cut (or double-click the wire)',
   pull: 'Remove (or double-click the wire)',
+  cutLine: 'Remove (or double-click the line)',
   about: 'What is this?',
   unscrew: 'Unscrew the bulb',
   screwIn: 'Screw the bulb in',
@@ -30,6 +31,8 @@ export const ui = {
   flip: 'Turn around',
   goal: 'Goal',
   noSmoke: 'Nothing overheats',
+  allConnected: 'All pads are connected',
+  noneTouch: 'No wrong connections',
   passed: 'passed',
   failed: 'failed',
   workspace: 'Workbench',
@@ -43,6 +46,8 @@ export const ui = {
   tape: 'The light over the last few seconds',
   bench: 'Table',
   xray: 'X-ray',
+  sides: ['Top side', 'Bottom side'],
+  hideParts: 'Hide the parts',
   plan: 'Schematic',
   hole: 'hole',
   theme: 'Color theme',
@@ -79,6 +84,8 @@ export const reasonText = {
   tooFast: 'The lamp blinks too fast to see.',
   together: 'Both lamps are lit at the same time.',
   sameStrip: 'Both legs are in one metal strip, so they touch.',
+  unconnected: 'Some pads are not connected yet.',
+  touching: 'These copper lines must not touch.',
   unknown: 'This circuit cannot be calculated.',
 }
 
@@ -157,6 +164,12 @@ export const partText = {
     'A breadboard is a plate full of holes for building circuits. Metal strips are hidden under the holes. Legs that are plugged into the same strip are connected.',
     'Press the eye to hide or show the metal strips.',
     'Each column of five holes has one strip. The gap in the middle separates the upper columns from the lower columns. The + row and the − row each have one long strip. Only one leg fits into each hole.',
+  ),
+  pcb: explain(
+    'Circuit board',
+    'A circuit board is a plate with thin copper lines on it. The lines replace the wires. Each leg of a part is fixed to a round copper pad.',
+    'Press the eye to hide the parts. Now you can follow the copper lines.',
+    'Almost every electronic device contains a circuit board. Lines that touch are connected, so other lines must stay apart. Many boards have lines on both sides. The metal inside each pad connects the two sides.',
   ),
 }
 

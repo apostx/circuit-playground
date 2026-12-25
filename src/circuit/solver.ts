@@ -1,5 +1,5 @@
 import { pinsOf } from './geometry'
-import { endNode, HOLE, pinNode } from './holes'
+import { COPPER, endNode, HOLE, pinNode } from './holes'
 import { DEFAULT_OHMS, DEFAULT_UF, RELAY, type Circuit, type Part } from './types'
 
 export const BATTERY_VOLTS = 4.5
@@ -102,7 +102,7 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
   const node = new Map<string, number>()
   const name = (id: string) => void (node.has(id) || node.set(id, node.size))
   for (const p of circuit.parts) for (const t of pinsOf(p)) name(pinNode(p, t.pin))
-  for (const w of circuit.wires) for (const t of [w.a, w.b]) if (t.part === HOLE) name(endNode(t))
+  for (const w of circuit.wires) for (const t of [w.a, w.b]) if (t.part === HOLE || t.part === COPPER) name(endNode(t))
   const pin = (p: Part, i: number) => node.get(pinNode(p, i))!
 
   const linear: Conductor[] = []

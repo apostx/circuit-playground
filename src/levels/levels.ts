@@ -1,5 +1,6 @@
-import type { Circuit, Part, PartType, Pin, Rotation, Wire } from '../circuit/types'
+import type { Circuit, Part, PartType, Pcb, Pin, Rotation, Wire } from '../circuit/types'
 import { end, hole } from '../circuit/holes'
+import { draw, etch, extend, padsAt, pointAt } from '../circuit/pcb'
 import type { InfoTopic } from '../texts'
 import type { Row } from './evaluate'
 
@@ -9,6 +10,8 @@ export type Hint =
   | { kind: 'wire'; id: string }
   /** On a breadboard: from one hole to another, for a leg or a new wire. */
   | { kind: 'plug'; from: string; to: string }
+  /** On a circuit board: from one grid point to another. */
+  | { kind: 'draw'; from: [number, number]; to: [number, number] }
 
 export interface Level {
   id: string
@@ -21,7 +24,7 @@ export interface Level {
   /** Everything the learner may use, including the parts already on the bench. */
   stock: Partial<Record<PartType, number>>
   rows: Row[]
-  /** Schematic to build from. */
+  /** Schematic to build from. A circuit board must have exactly its connections. */
   plan?: Circuit
   /** Part explained before the first try, because it appears here for the first time. */
   introduces?: InfoTopic
@@ -63,6 +66,27 @@ export const board = (parts: Part[], holes: string[], ...list: string[]): Circui
   board: true,
 })
 
+/** Copper lines written as "3,0 3,4 7,4", by column and row. With a leading "_" they are on the bottom side. */
+export const lines = (c: Circuit, ...list: string[]): Circuit =>
+  list.reduce((sofar, text) => {
+    const [first, ...corners] = text.replace('_', '').split(' ').map((corner) => {
+      const [col, row] = corner.split(',').map(Number)
+      return pointAt(c.pcb!, col, row)
+    })
+    const path = corners.reduce((path, corner) => extend(c, 0, path, corner, () => true), [first])
+    return draw(sofar, text.startsWith('_') ? 1 : 0, path)
+  }, c)
+
+/** Puts parts on a circuit board, in the order of the parts: "2 0" is the place of the first pad, "2 0 90" also turns the part. */
+export function pcb([cols, rows, sides = 1]: [number, number, (1 | 2)?], parts: Part[], spots: string[], ...copper: string[]): Circuit {
+  const bare: Pcb = { cols, rows, sides, copper: [] }
+  const placed = parts.map((p, i) => {
+    const [col, row, turn = 0] = spots[i].split(' ').map(Number)
+    return { ...p, pads: padsAt(bare, p.type, col, row, turn as Rotation)! }
+  })
+  return lines(etch(placed, bare), ...copper)
+}
+
 const battery = part('b1', 'battery', -200, 0, 90)
 const lampRight = part('l1', 'lamp', 200, 0, 90)
 
@@ -73,6 +97,37 @@ const onOff: Row[] = [
   { switches: [false], lamps: ['dark'] },
   { switches: [true], lamps: ['lit'] },
 ]
+
+// Schematics that become circuit boards
+const LOOP: Circuit = { parts: [battery, lampRight], wires: wires('b1.0 l1.0', 'l1.1 b1.1') }
+const PAIR: Circuit = {
+  parts: [battery, part('l1', 'lamp', 20, 0, 90), part('l2', 'lamp', 200, 0, 90)],
+  wires: wires('b1.0 l1.0', 'l1.0 l2.0', 'l1.1 b1.1', 'l2.1 l1.1'),
+}
+const SWITCHED: Circuit = {
+  parts: [battery, part('s1', 'switch', 0, -140, 0, { closed: false }), lampRight],
+  wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1'),
+}
+const INDICATOR: Circuit = {
+  parts: [
+    battery, part('s1', 'switch', -80, -140, 0, { closed: false }), part('r1', 'resistor', 100, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90),
+  ],
+  wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+}
+const CROSSED: Circuit = {
+  parts: [
+    battery, part('s1', 'switch', 0, -120, 0, { closed: false }), part('s2', 'switch', 0, 0, 0, { closed: false }),
+    part('l1', 'lamp', 200, -40, 90), part('l2', 'lamp', 320, 60, 90),
+  ],
+  wires: wires('b1.0 s1.0', 'b1.0 s2.0', 's1.1 l1.0', 's2.1 l2.0', 'l1.1 b1.1', 'l2.1 b1.1'),
+}
+const BLINKER: Circuit = {
+  parts: [
+    battery, part('k1', 'relay', -40, -80), part('r1', 'resistor', 120, -80, 90, { ohms: 22 }), part('l1', 'lamp', 240, 20, 90),
+    part('c1', 'capacitor', -40, 60, 180, { uf: 4700 }),
+  ],
+  wires: wires('b1.0 k1.2', 'k1.3 r1.0', 'r1.1 k1.1', 'k1.0 b1.1', 'k1.4 l1.0', 'l1.1 b1.1', 'k1.1 c1.0', 'c1.1 k1.0'),
+}
 
 export const chapters: Chapter[] = [
   {
@@ -520,7 +575,7 @@ export const chapters: Chapter[] = [
       },
       {
         id: 'board-afterglow',
-        title: 'The last circuit',
+        title: 'Breadboard afterglow',
         task: 'Build an LED that glows after you switch it off.',
         learned: 'You turned a schematic into a working circuit!',
         start: board([battery], ['+1 -1']),
@@ -537,6 +592,106 @@ export const chapters: Chapter[] = [
           { switches: [true], leds: ['lit'], seconds: 1.6 },
           { switches: [false], leds: ['fading'] },
         ],
+      },
+    ],
+  },
+  {
+    title: 'Circuit boards',
+    levels: [
+      {
+        id: 'copper-line',
+        title: 'Copper lines',
+        task: 'Draw a line between the two pads of the same color.',
+        learned: 'A copper line does the same job as a wire.',
+        start: pcb([11, 7], LOOP.parts, ['3 0', '3 4'], '7,0 7,4'),
+        plan: LOOP,
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+        introduces: 'pcb',
+        hint: { kind: 'draw', from: [3, 0], to: [3, 4] },
+      },
+      {
+        id: 'copper-detour',
+        title: 'The long way around',
+        task: 'Connect the last two pads. The lines must not touch.',
+        learned: 'Copper lines that touch are connected. So this line needs its own way.',
+        start: pcb([11, 8], LOOP.parts, ['3 0', '7 5 180'], '3,0 3,2 7,2 7,5'),
+        plan: LOOP,
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+      },
+      {
+        id: 'copper-bridge',
+        title: 'One line too many',
+        task: 'The battery overheats. Remove the wrong copper line.',
+        learned: 'The wrong line connected + directly to −.',
+        start: pcb([11, 8], PAIR.parts, ['3 0', '3 2 90', '7 2 90'], '3,0 3,2', '3,2 7,2', '3,6 7,6', '7,0 9,0 9,6 7,6', '5,2 5,6'),
+        plan: PAIR,
+        stock: { battery: 1, lamp: 2 },
+        rows: [{ lamps: ['bright', 'bright'] }],
+      },
+      {
+        id: 'copper-turn',
+        title: 'No way around',
+        task: 'Turn the lamp so that the two lines do not cross.',
+        learned: 'Good places for the parts make short lines.',
+        // All four pads sit on the edge, and their colors alternate. So no line can go around the other one.
+        start: pcb([5, 7], LOOP.parts, ['0 0', '4 6 180']),
+        plan: LOOP,
+        stock: { battery: 1, lamp: 1 },
+        rows: [{ lamps: ['lit'] }],
+      },
+    ],
+  },
+  {
+    title: 'Design a circuit board',
+    levels: [
+      {
+        id: 'pcb-switch',
+        title: 'Lamp and switch',
+        task: 'Connect the parts like in the schematic.',
+        learned: 'Schematic and board show the same connections.',
+        start: pcb([11, 9], SWITCHED.parts, ['3 0', '1 3', '5 6']),
+        plan: SWITCHED,
+        stock: { battery: 1, switch: 1, lamp: 1 },
+        rows: onOff,
+      },
+      {
+        id: 'pcb-place',
+        title: 'Your own layout',
+        task: 'Place the parts, then draw the copper lines.',
+        learned: 'You decided where every part and every line goes.',
+        start: pcb([11, 9], [battery], ['3 0']),
+        plan: INDICATOR,
+        stock: { battery: 1, switch: 1, resistor: 1, led: 1 },
+        rows: [
+          { switches: [false], leds: ['dark'] },
+          { switches: [true], leds: ['lit'] },
+        ],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'pcb-sides',
+        title: 'Two sides',
+        task: 'Two lines must cross. Draw one on the bottom side.',
+        learned: 'Lines on different sides of the board do not touch.',
+        start: pcb([11, 11, 2], CROSSED.parts, ['3 0', '1 2 90', '9 2 90', '6 9', '4 9 180'], '3,0 3,1 1,1 1,2', '3,1 9,1 9,2'),
+        plan: CROSSED,
+        stock: { battery: 1, switch: 2, lamp: 2 },
+        rows: [
+          { switches: [true, false], lamps: ['lit', 'dark'] },
+          { switches: [false, true], lamps: ['dark', 'lit'] },
+        ],
+      },
+      {
+        id: 'pcb-blinker',
+        title: 'Blinking board',
+        task: 'Build the blinking lamp as a circuit board.',
+        learned: 'You designed a circuit board that works on its own!',
+        start: pcb([13, 11, 2], [battery, BLINKER.parts[1]], ['4 0', '4 7']),
+        plan: BLINKER,
+        stock: { battery: 1, relay: 1, resistor: 1, lamp: 1, capacitor: 1 },
+        rows: [{ lamps: ['blink'] }],
       },
     ],
   },

@@ -1,0 +1,460 @@
+import { home } from './board'
+import { newPart, updatePart, WIRE_COLORS } from './edit'
+import { groups } from './groups'
+import { COPPER } from './holes'
+import { key, type Circuit, type Part, type PartType, type Pcb, type Point, type Rotation, type Wire } from './types'
+
+/**
+ * A printed circuit board. Pads and copper sit on a grid that is wide enough to keep neighbouring lines apart,
+ * so two lines either touch or they do not. Lines run along the grid; the slanted corners are only drawn.
+ */
+export const PITCH = 20
+export const MAX_POINTS = 400
+const MIN_SIZE = 4
+
+/** 0 is the top side with the parts, 1 the bottom side. The metal in every pad connects both. */
+export type Side = 0 | 1
+
+export const pointsOf = (b: Pcb) => b.cols * b.rows
+export const pointAt = (b: Pcb, col: number, row: number) => row * b.cols + col
+const colOf = (b: Pcb, point: number) => point % b.cols
+const rowOf = (b: Pcb, point: number) => Math.floor(point / b.cols)
+export const inside = (b: Pcb, col: number, row: number) => col >= 0 && row >= 0 && col < b.cols && row < b.rows
+
+export const positionOf = (b: Pcb, point: number): Point => ({
+  x: (colOf(b, point) - (b.cols - 1) / 2) * PITCH,
+  y: (rowOf(b, point) - (b.rows - 1) / 2) * PITCH,
+})
+
+/** The grid point closest to a place, also for places beside the board. */
+export function nearestPoint(b: Pcb, p: Point): number {
+  const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)))
+  return pointAt(b, clamp(p.x / PITCH + (b.cols - 1) / 2, b.cols - 1), clamp(p.y / PITCH + (b.rows - 1) / 2, b.rows - 1))
+}
+
+export function neighbour(b: Pcb, point: number, dx: number, dy: number): number | null {
+  const [col, row] = [colOf(b, point) + dx, rowOf(b, point) + dy]
+  return inside(b, col, row) ? pointAt(b, col, row) : null
+}
+
+// A piece of copper joins two neighbouring points. One number holds its side, its first point and its direction.
+const pieceOf = (b: Pcb, side: Side, p: number, q: number) => side * 2 * pointsOf(b) + Math.min(p, q) * 2 + (Math.abs(p - q) === 1 ? 0 : 1)
+
+function endsOf(b: Pcb, piece: number): { side: Side; p: number; q: number } {
+  const side = piece >= 2 * pointsOf(b) ? 1 : 0
+  const rest = piece - side * 2 * pointsOf(b)
+  const p = rest >> 1
+  return { side, p, q: p + (rest & 1 ? b.cols : 1) }
+}
+
+export function isPcb(value: unknown): value is Pcb {
+  const b = value as Partial<Pcb> | null
+  const size = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= MIN_SIZE
+  if (typeof b !== 'object' || b === null || !size(b.cols) || !size(b.rows) || b.cols * b.rows > MAX_POINTS) return false
+  if ((b.sides !== 1 && b.sides !== 2) || !Array.isArray(b.copper) || new Set(b.copper).size !== b.copper.length) return false
+  const { cols, rows, sides } = b
+  return b.copper.every((piece) => {
+    if (!Number.isInteger(piece) || piece < 0 || piece >= sides * 2 * cols * rows) return false
+    const { p } = endsOf(b as Pcb, piece)
+    return piece & 1 ? p + cols < cols * rows : p % cols < cols - 1
+  })
+}
+
+/** Copper from one pad, crossing or loose end to the next: the line one can point at and cut. */
+export interface Run {
+  id: string
+  side: Side
+  points: number[]
+  pieces: number[]
+}
+
+const padsOf = (c: Circuit) => new Set(c.parts.flatMap((p) => p.pads ?? []))
+
+const cache = new WeakMap<Circuit, Run[]>()
+
+export function runsOf(c: Circuit): Run[] {
+  const known = cache.get(c)
+  if (known) return known
+  const b = c.pcb!
+  const pads = padsOf(c)
+  const runs: Run[] = []
+  for (const side of [0, 1] as const) {
+    const at = new Map<number, number[]>()
+    for (const piece of b.copper) {
+      const e = endsOf(b, piece)
+      if (e.side !== side) continue
+      for (const p of [e.p, e.q]) at.set(p, [...(at.get(p) ?? []), piece])
+    }
+    const used = new Set<number>()
+    const stops = (p: number) => pads.has(p) || at.get(p)!.length !== 2
+    const walk = (start: number, first: number) => {
+      const points = [start]
+      const pieces: number[] = []
+      for (let piece: number | undefined = first; piece !== undefined; ) {
+        used.add(piece)
+        pieces.push(piece)
+        const e = endsOf(b, piece)
+        const here: number = e.p === points[points.length - 1] ? e.q : e.p
+        points.push(here)
+        piece = stops(here) ? undefined : at.get(here)!.find((x) => !used.has(x))
+      }
+      runs.push({ id: `t${Math.min(...pieces)}`, side, points, pieces })
+    }
+    for (const [p, pieces] of at) if (stops(p)) for (const piece of pieces) if (!used.has(piece)) walk(p, piece)
+    // What is left are closed rings that touch nothing.
+    for (const [p, pieces] of at) for (const piece of pieces) if (!used.has(piece)) walk(p, piece)
+  }
+  cache.set(c, runs)
+  return runs
+}
+
+/** Name of the electrical node at a point: the two sides only meet in a pad. */
+const nodeAt = (b: Pcb, pads: Set<number>, side: Side, point: number) => (side === 0 || pads.has(point) ? point : pointsOf(b) + point)
+
+/** The wires of a board follow from its copper, so everything that understands wires understands boards. */
+export function etch(parts: Part[], pcb: Pcb): Circuit {
+  const c: Circuit = { parts, wires: [], pcb }
+  const pads = padsOf(c)
+  const runs = runsOf(c)
+  const end = (run: Run, point: number) => ({ part: COPPER, pin: nodeAt(pcb, pads, run.side, point) })
+  const wires: Wire[] = runs.map((r) => ({ id: r.id, a: end(r, r.points[0]), b: end(r, r.points[r.points.length - 1]), color: 0 }))
+  const etched = { ...c, wires }
+  cache.set(etched, runs)
+  return etched
+}
+
+const withCopper = (c: Circuit, copper: number[]) => etch(c.parts, { ...c.pcb!, copper })
+
+/** Adds a line along neighbouring points. */
+export function draw(c: Circuit, side: Side, path: number[]): Circuit {
+  const b = c.pcb!
+  const copper = new Set(b.copper)
+  for (let i = 1; i < path.length; i++) copper.add(pieceOf(b, side, path[i - 1], path[i]))
+  return copper.size === b.copper.length ? c : withCopper(c, [...copper])
+}
+
+export function cut(c: Circuit, runId: string): Circuit {
+  const run = runsOf(c).find((r) => r.id === runId)
+  return run ? withCopper(c, c.pcb!.copper.filter((piece) => !run.pieces.includes(piece))) : c
+}
+
+/** The line that has a point, but not as its end. */
+export const runThrough = (c: Circuit, side: Side, point: number) => runsOf(c).find((r) => r.side === side && r.points.includes(point))
+
+/** Whether there is a pad or copper at a point, seen from one side. */
+export function hasMetal(c: Circuit, side: Side, point: number): boolean {
+  return padsOf(c).has(point) || !!runThrough(c, side, point)
+}
+
+const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+const TURN = 0.1
+const AGAIN = 2
+
+/**
+ * Continues a line to another point. Going back over the line takes it back. Metal in between is avoided when the
+ * detour is shorter than `avoid`, so a quick movement does not touch it by accident, but a clear one can.
+ */
+export function extend(c: Circuit, side: Side, path: number[], to: number, isFriend: (point: number) => boolean, avoid = 3): number[] {
+  const b = c.pcb!
+  const back = path.indexOf(to)
+  if (back >= 0) return path.slice(0, back + 1)
+  const pads = padsOf(c)
+  const metal = new Set([...pads, ...runsOf(c).filter((r) => r.side === side).flatMap((r) => r.points)])
+  const start = path[path.length - 1]
+  const cost = new Map<number, number>([[start * 4, 0], [start * 4 + 1, 0], [start * 4 + 2, 0], [start * 4 + 3, 0]])
+  const from = new Map<number, number>()
+  const open = new Set(cost.keys())
+  let found: number | null = null
+  while (open.size > 0) {
+    let state = -1
+    for (const s of open) if (state < 0 || cost.get(s)! < cost.get(state)!) state = s
+    open.delete(state)
+    const [point, heading] = [state >> 2, state & 3]
+    if (point === to) {
+      found = state
+      break
+    }
+    STEPS.forEach(([dx, dy], direction) => {
+      const next = neighbour(b, point, dx, dy)
+      if (next === null) return
+      const price = 1 + (direction === heading ? 0 : TURN) + (path.includes(next) ? AGAIN : 0) + (next !== to && metal.has(next) && !isFriend(next) ? avoid : 0)
+      const total = cost.get(state)! + price
+      const s = next * 4 + direction
+      if (total >= (cost.get(s) ?? Infinity)) return
+      cost.set(s, total)
+      from.set(s, state)
+      open.add(s)
+    })
+  }
+  const added: number[] = []
+  for (let s = found; s !== null && s >> 2 !== start; s = from.get(s) ?? null) added.unshift(s >> 2)
+  let result = path
+  for (const p of added) {
+    const crossing = result.indexOf(p)
+    result = crossing >= 0 ? result.slice(0, crossing + 1) : [...result, p]
+  }
+  return result
+}
+
+// Footprints
+
+interface Footprint {
+  /** Pads relative to the first one, in grid steps, for a part that has not been turned. */
+  pads: [number, number][]
+  /** Half the room a part takes up around its middle, in grid steps. Lamps and LEDs stand upright however they are turned. */
+  room: [number, number]
+}
+
+const inLine = (steps: number, across: number): Footprint => ({ pads: [[0, 0], [steps, 0]], room: [steps / 2 + 0.45, across] })
+
+const FOOTPRINTS: Record<PartType, Footprint> = {
+  battery: inLine(4, 0.45),
+  lamp: inLine(4, 1.05),
+  switch: inLine(4, 0.7),
+  resistor: inLine(4, 0.7),
+  led: inLine(3, 0.8),
+  capacitor: inLine(4, 0.7),
+  relay: { pads: [[0, 0], [4, 0], [0, -4], [4, -4], [4, -2]], room: [2.45, 2.45] },
+}
+
+const quarter = ([x, y]: [number, number], turns: number): [number, number] => {
+  let p: [number, number] = [x, y]
+  for (let i = 0; i < turns; i++) p = [-p[1] || 0, p[0]]
+  return p
+}
+
+/** The pads of a part whose first pad sits at a column and row, or null when one of them would miss the board. */
+export function padsAt(b: Pcb, type: PartType, col: number, row: number, turn: Rotation): number[] | null {
+  const spots = FOOTPRINTS[type].pads.map((p) => quarter(p, turn / 90)).map(([x, y]) => [col + x, row + y])
+  return spots.every(([x, y]) => inside(b, x, y)) ? spots.map(([x, y]) => pointAt(b, x, y)) : null
+}
+
+/** How a part is turned on the board. In the schematic it keeps its own `rot`. */
+export function turnOf(b: Pcb, pads: number[]): Rotation {
+  const dx = colOf(b, pads[1]) - colOf(b, pads[0])
+  const dy = rowOf(b, pads[1]) - rowOf(b, pads[0])
+  return dx > 0 ? 0 : dy > 0 ? 90 : dx < 0 ? 180 : 270
+}
+
+/** The middle of the pads. Those of a relay form a square with an extra one on its edge. */
+export function middleOf(b: Pcb, pads: number[]): Point {
+  const spots = pads.slice(0, 4).map((p) => positionOf(b, p))
+  return { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, y: spots.reduce((s, p) => s + p.y, 0) / spots.length }
+}
+
+function roomOf(b: Pcb, type: PartType, pads: number[]) {
+  const [along, across] = FOOTPRINTS[type].room
+  const upright = turnOf(b, pads) % 180 === 90
+  return { ...middleOf(b, pads), w: (upright ? across : along) * PITCH, h: (upright ? along : across) * PITCH }
+}
+
+function overlaps(b: Pcb, type: PartType, pads: number[], other: Part): boolean {
+  const [p, q] = [roomOf(b, type, pads), roomOf(b, other.type, other.pads!)]
+  return Math.abs(p.x - q.x) < p.w + q.w && Math.abs(p.y - q.y) < p.h + q.h
+}
+
+/** Whether saved pads really form this part. */
+export const validPads = (b: Pcb, part: Part): boolean => {
+  const { pads } = part
+  if (!Array.isArray(pads) || pads.length !== FOOTPRINTS[part.type].pads.length || !pads.every((p) => Number.isInteger(p) && p >= 0 && p < pointsOf(b))) return false
+  // Batteries and other parts with two ends can also be flipped, which swaps their pads.
+  return padsAt(b, part.type, colOf(b, pads[0]), rowOf(b, pads[0]), turnOf(b, pads))?.join() === pads.join()
+}
+
+/** The free place nearest to a point for the middle of a part. */
+function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self?: string): number[] | null {
+  const b = c.pcb!
+  const others = c.parts.filter((p) => p.id !== self && p.pads)
+  let best: number[] | null = null
+  let bestDistance = Infinity
+  // The cable of the battery ends at the upper edge of the board.
+  const rows = type === 'battery' ? 1 : b.rows
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < b.cols; col++) {
+      const pads = padsAt(b, type, col, row, turn)
+      if (!pads || others.some((p) => overlaps(b, type, pads, p))) continue
+      const middle = middleOf(b, pads)
+      const distance = Math.hypot(middle.x - at.x, middle.y - at.y)
+      if (distance < bestDistance) {
+        best = pads
+        bestDistance = distance
+      }
+    }
+  }
+  return best
+}
+
+/** Takes a part off its copper: the lines that ended at its pads go with it. */
+function loosen(c: Circuit, id: string): number[] {
+  const pads = c.parts.find((p) => p.id === id)?.pads ?? []
+  const gone = new Set(runsOf(c).filter((r) => [r.points[0], r.points[r.points.length - 1]].some((p) => pads.includes(p))).flatMap((r) => r.pieces))
+  return c.pcb!.copper.filter((piece) => !gone.has(piece))
+}
+
+const reseat = (c: Circuit, id: string, pads: number[]): Circuit =>
+  etch(updatePart(c, id, (p) => ({ ...p, pads })).parts, { ...c.pcb!, copper: loosen(c, id) })
+
+export const takeOff = (c: Circuit, id: string): Circuit => etch(c.parts.filter((p) => p.id !== id), { ...c.pcb!, copper: loosen(c, id) })
+
+export function moveOnPcb(c: Circuit, id: string, dx: number, dy: number): Circuit {
+  const part = c.parts.find((p) => p.id === id)
+  if (!part?.pads || part.type === 'battery') return c
+  const b = c.pcb!
+  const from = middleOf(b, part.pads)
+  const pads = nearestPads(c, part.type, turnOf(b, part.pads), { x: from.x + dx, y: from.y + dy }, id)
+  return pads && pads[0] !== part.pads[0] ? reseat(c, id, pads) : c
+}
+
+/** A quarter turn, at the nearest place with room for it. */
+export function turnOnPcb(c: Circuit, id: string): Circuit {
+  const part = c.parts.find((p) => p.id === id)
+  if (!part?.pads || part.type === 'battery') return c
+  const b = c.pcb!
+  for (let turns = 90; turns < 360; turns += 90) {
+    const pads = nearestPads(c, part.type, ((turnOf(b, part.pads) + turns) % 360) as Rotation, middleOf(b, part.pads), id)
+    if (pads) return reseat(c, id, pads)
+  }
+  return c
+}
+
+/** Adds a part near a point, or in the middle of the board. With a plan it is one of the parts that are still missing. */
+export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit): Circuit {
+  if (type === 'battery' && c.parts.some((p) => p.type === 'battery')) return c
+  const planned = plan?.parts.find((p) => p.type === type && !c.parts.some((q) => q.id === p.id))
+  const place = at ?? { x: 0, y: 0 }
+  const pads = nearestPads(c, type, 0, place) ?? (type === 'battery' ? null : nearestPads(c, type, 90, place))
+  if (!pads) return c
+  const part = planned ?? newPart(c, type)
+  return etch([...c.parts, { ...part, ...home(c, part, plan), pads }], c.pcb!)
+}
+
+// Comparing the board with its schematic
+
+/** Number of the connection that each pin belongs to in a schematic, by `key`. */
+export function netsOf(plan: Circuit): Map<string, number> {
+  const { find, join } = groups<string>()
+  for (const w of plan.wires) join(key(w.a), key(w.b))
+  const numbers = new Map<string, number>()
+  const nets = new Map<string, number>()
+  for (const t of plan.wires.flatMap((w) => [w.a, w.b])) {
+    const root = find(key(t))
+    if (!numbers.has(root)) numbers.set(root, numbers.size)
+    nets.set(key(t), numbers.get(root)!)
+  }
+  return nets
+}
+
+/** Gives the wires of a schematic the colours that their connections have on the board. */
+export function inNetColors(drawn: Circuit, plan: Circuit): Circuit {
+  const nets = netsOf(plan)
+  return { ...drawn, wires: drawn.wires.map((w) => ({ ...w, color: (nets.get(key(w.a)) ?? 0) % WIRE_COLORS })) }
+}
+
+export interface Rat {
+  net: number
+  from: number
+  to: number
+}
+
+export interface Check {
+  /** Connection of every pad, by grid point. Pads that the plan does not use have negative numbers. */
+  pads: Map<number, number>
+  /** Connection of every line. Lines that reach no pad are missing. */
+  runs: Map<string, number>
+  /** What is still to connect, not counting wrong lines: the shortest straight lines that would do it. */
+  rats: Rat[]
+  /** Lines that join two connections which have to stay apart. */
+  bridges: string[]
+  /** Parts of the plan that are not on the board. */
+  absent: string[]
+}
+
+export function checkPcb(c: Circuit, plan: Circuit): Check {
+  const b = c.pcb!
+  const nets = netsOf(plan)
+  const pads = new Map<number, number>()
+  for (const p of c.parts) p.pads?.forEach((point, pin) => pads.set(point, nets.get(`${p.id}.${pin}`) ?? -1 - point))
+
+  const metal = new Set(pads.keys())
+  const all = runsOf(c).map((r) => {
+    const [a, z] = [r.points[0], r.points[r.points.length - 1]].map((p) => nodeAt(b, metal, r.side, p))
+    return { id: r.id, a, z, length: r.pieces.length }
+  })
+
+  /** How many connections touch each other, and into how many pieces all of them fall. */
+  const judge = (runs: typeof all) => {
+    const { find, join } = groups<number>()
+    for (const r of runs) join(r.a, r.z)
+    const met = new Map<number, Set<number>>()
+    for (const [point, net] of pads) met.set(find(point), (met.get(find(point)) ?? new Set()).add(net))
+    const sizes = [...met.values()].map((nets) => nets.size)
+    return { touching: sizes.reduce((sum, n) => sum + n - 1, 0), pieces: sizes.reduce((sum, n) => sum + n, 0) }
+  }
+
+  // A wrong line is one that separates two connections when it is gone, and that nothing else needs.
+  const bridges: string[] = []
+  let runs = all
+  for (let now = judge(runs); now.touching > 0; ) {
+    const [best] = runs.map((r) => {
+      const rest = runs.filter((q) => q !== r)
+      return { r, rest, then: judge(rest) }
+    }).sort((p, q) => p.then.touching - q.then.touching || p.then.pieces - q.then.pieces)
+    if (best.then.touching >= now.touching) break
+    bridges.push(best.r.id)
+    runs = best.rest
+    now = best.then
+  }
+
+  // Every crossing belongs to the pad with the shortest way to it. When several lines are wrong together,
+  // they are the ones between crossings of different connections.
+  const owner = new Map([...pads].map(([point, net]) => [point, { net, far: 0 }]))
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const r of runs) {
+      for (const [p, q] of [[r.a, r.z], [r.z, r.a]]) {
+        const near = owner.get(p)
+        if (!near || near.far + r.length >= (owner.get(q)?.far ?? Infinity)) continue
+        owner.set(q, { net: near.net, far: near.far + r.length })
+        changed = true
+      }
+    }
+  }
+  const { find, join } = groups<number>()
+  const runNets = new Map<string, number>()
+  for (const r of runs) {
+    const [p, q] = [owner.get(r.a), owner.get(r.z)]
+    if (p) runNets.set(r.id, p.net)
+    if (p && q && p.net !== q.net) bridges.push(r.id)
+    else join(r.a, r.z)
+  }
+
+  const rats: Rat[] = []
+  const gridDistance = (p: number, q: number) => {
+    const [s, t] = [positionOf(b, p % pointsOf(b)), positionOf(b, q % pointsOf(b))]
+    return Math.hypot(s.x - t.x, s.y - t.y)
+  }
+  for (const net of new Set(nets.values())) {
+    const islands = new Map<number, number[]>()
+    for (const [node, o] of owner) if (o.net === net) islands.set(find(node), [...(islands.get(find(node)) ?? []), node])
+    const [first = [], ...rest] = islands.values()
+    const joined = [...first]
+    while (rest.length > 0) {
+      let pick = { from: 0, to: 0, index: 0, far: Infinity }
+      rest.forEach((island, index) => {
+        for (const from of joined) for (const to of island) {
+          const far = gridDistance(from, to)
+          if (far < pick.far) pick = { from, to, index, far }
+        }
+      })
+      joined.push(...rest.splice(pick.index, 1)[0])
+      rats.push({ net, from: pick.from % pointsOf(b), to: pick.to % pointsOf(b) })
+    }
+  }
+  return { pads, runs: runNets, rats, bridges, absent: plan.parts.filter((p) => !c.parts.some((q) => q.id === p.id)).map((p) => p.id) }
+}
+
+/** The connection a point belongs to, or undefined where there is only bare board. */
+export function netAt(c: Circuit, check: Check, side: Side, point: number): number | undefined {
+  const run = runThrough(c, side, point)
+  return check.pads.get(point) ?? (run && check.runs.get(run.id))
+}

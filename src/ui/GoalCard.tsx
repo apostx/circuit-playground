@@ -3,7 +3,7 @@ import { lightText, partText, ui } from '../texts'
 import type { Roles, Row, Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
-import { Mini, MiniStrip } from './Mini'
+import { Mini, MiniLines, MiniStrip } from './Mini'
 
 export function Mark({ verdict }: { verdict: Verdict | null }) {
   const label = verdict === 'pass' ? ui.passed : verdict === 'fail' ? ui.failed : ''
@@ -23,10 +23,12 @@ interface Props {
   active: number | null
   /** The "nothing smokes" line, or null to leave it out. */
   safe: { verdict: Verdict | null } | null
+  /** Circuit boards also compare their copper with the schematic. The marks follow those of the rows. */
+  layout?: boolean
 }
 
 /** The goal as pictures: this switch position gives this light. */
-export function GoalRows({ rows, roles, view, numbers, marks, active, safe }: Props) {
+export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layout }: Props) {
   return (
     <ul className="goal-rows">
       {rows.map((row, i) => {
@@ -61,6 +63,13 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe }: Pr
           </li>
         )
       })}
+      {layout && [ui.allConnected, ui.noneTouch].map((text, i) => (
+        <li key={text} className={`safe${active === rows.length + i ? ' active' : ''}`} aria-label={text} title={text}>
+          <span className="outputs"><MiniLines apart={i === 1} /></span>
+          <span className="safe-text">{text}</span>
+          <Mark verdict={marks[rows.length + i] ?? null} />
+        </li>
+      ))}
       {safe && (
         <li className="safe" aria-label={ui.noSmoke}>
           <span className="outputs"><Mini tight type="battery" view={view} over={safe.verdict === 'fail'} /></span>

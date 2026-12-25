@@ -3,12 +3,13 @@ import { schematicOf, schematicSim } from '../circuit/board'
 import { flipPart, removeWire, stepValue, toggleBulb, toggleSwitch, valueOf } from '../circuit/edit'
 import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
-import { board, wires } from '../levels/levels'
+import { board, pcb, wires } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
 import { BoardLayers } from './BoardView'
 import { CircuitLayers, pathData, useRoutes } from './CircuitView'
 import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
 import { Mini, MiniTopic } from './Mini'
+import { PcbLayers, regionOf } from './PcbView'
 import { useSim } from './useSim'
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, more: Partial<Part> = {}): Part => ({ id, type, x, y, rot, ...more })
@@ -47,6 +48,7 @@ const DEMO: Record<InfoTopic, Circuit> = {
     wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1', 'b1.0 k1.0', 'k1.1 s1.0', 's1.1 b1.1'),
   },
   board: board([battery, lamp], ['+1 -1', 'c5 c9'], '+5 a5', '-9 a9'),
+  pcb: pcb([13, 6], [battery, lamp], ['4 0', '4 4'], '4,0 4,1 1,1 1,4 4,4', '8,0 8,1 11,1 11,4 8,4'),
 }
 
 const TWO_BATTERIES: Circuit = {
@@ -54,13 +56,17 @@ const TWO_BATTERIES: Circuit = {
   wires: wires('b1.0 l1.0', 'l1.1 b2.1', 'b1.1 b2.0'),
 }
 
+const { x, y, width, height } = regionOf(DEMO.pcb.pcb!)
+const demoBox = `${x - 30} ${y - 8} ${width + 60} ${height + 16}`
+
 export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: View; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [circuit, setCircuit] = useState(DEMO[topic])
   const [look, setLook] = useState(view)
   const [xray, setXray] = useState(true)
   const { sim } = useSim(circuit)
-  const drawn = circuit.board ? schematicOf(circuit) : circuit
+  const mounted = !!circuit.board || !!circuit.pcb
+  const drawn = mounted ? schematicOf(circuit) : circuit
   const routes = useRoutes(drawn)
   const copy = partText[topic]
 
@@ -116,6 +122,9 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     board: (
       <button type="button" className="chunky" aria-label={ui.xray} aria-pressed={xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
     ),
+    pcb: (
+      <button type="button" className="chunky" aria-label={ui.hideParts} aria-pressed={!xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
+    ),
     led: (
       <button type="button" className="chunky" aria-label={ui.flip} onClick={() => setCircuit(flipPart(circuit, 'd1'))}><Flip /></button>
     ),
@@ -132,11 +141,13 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
         <p className="what">{copy.what}</p>
 
         <div className={`demo ${look}`}>
-          {circuit.board && look === 'picture' ? (
+          {circuit.pcb && look === 'picture' ? (
+            <svg viewBox={demoBox} role="img" aria-label={copy.name}><PcbLayers circuit={circuit} sim={sim} side={0} check={null} parts={xray ? 'solid' : 'hidden'} /></svg>
+          ) : circuit.board && look === 'picture' ? (
             <svg viewBox="-240 -172 480 336" role="img" aria-label={copy.name}><BoardLayers circuit={circuit} sim={sim} xray={xray} /></svg>
           ) : (
             <svg viewBox="-240 -178 480 336" role="img" aria-label={copy.name}>
-              <CircuitLayers circuit={drawn} sim={circuit.board ? schematicSim(drawn, sim) : sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
+              <CircuitLayers circuit={drawn} sim={mounted ? schematicSim(drawn, sim) : sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
               {topic === 'wire' && !cut && <path d={pathData(routes.paths.w2, 0)} fill="none" stroke="transparent" strokeWidth="40" style={{ cursor: 'pointer' }} onClick={() => setCircuit(removeWire(circuit, 'w2'))} />}
               {circuit.parts.map((p) => (
                 <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: p.id === operable ? 'pointer' : undefined }} />

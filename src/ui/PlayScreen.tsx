@@ -1,13 +1,14 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { BOARD_PARTS, MAX_BATTERIES } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
-import { EMPTY, EMPTY_BOARD, PART_TYPES, type Circuit, type Part, type PartType } from '../circuit/types'
+import { addToPcb, type Side } from '../circuit/pcb'
+import { EMPTY, EMPTY_BOARD, EMPTY_PCB, PART_TYPES, type Circuit, type Part, type PartType } from '../circuit/types'
 import { partText, ui } from '../texts'
-import { board as onBoard, wires } from '../levels/levels'
+import { board as onBoard, pcb as onPcb, wires } from '../levels/levels'
 import { loadCircuit, saveCircuit } from '../storage'
 import type { BenchHandle } from './Bench'
 import { HistoryButtons, StatusChip } from './Extras'
-import { Holes, Table } from './Icons'
+import { Copper, Holes, Table } from './Icons'
 import type { ScreenProps } from './LevelScreen'
 import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
@@ -28,17 +29,33 @@ const FIRST: Circuit = {
   wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1'),
 }
 
-const FIRST_ON_BOARD = onBoard(FIRST.parts, ['+1 -1', 'c4 c7', 'd7 d10'], '+4 a4', '-10 a10')
+/** The three free benches by their route: what they start with, and what is left after clearing them. */
+export const PLACES = {
+  play: { name: ui.bench, icon: <Table />, first: FIRST, empty: EMPTY },
+  'play-board': { name: partText.board.name, icon: <Holes />, first: onBoard(FIRST.parts, ['+1 -1', 'c4 c7', 'd7 d10'], '+4 a4', '-10 a10'), empty: EMPTY_BOARD },
+  'play-pcb': {
+    name: partText.pcb.name, icon: <Copper />, empty: EMPTY_PCB,
+    first: onPcb([13, 11, 2], FIRST.parts, ['4 0', '2 3 90', '6 7'], '4,0 4,1 2,1 2,3', '2,7 2,9 6,9 6,7', '8,0 10,0 10,7'),
+  },
+}
+export type Place = keyof typeof PLACES
+export const isPlace = (route: string): route is Place => route in PLACES
+export const placeFor = (c: Circuit): Place => (c.pcb ? 'play-pcb' : c.board ? 'play-board' : 'play')
 
-/** The free bench, a table or a breadboard. A circuit brought in from a level is an ordinary edit, so undo brings the old one back. */
-export function PlayScreen({ view, onView, xray, onXray, onInfo, board, incoming }: ScreenProps & { board: boolean; incoming: Circuit | null }) {
-  const place = board ? 'play-board' : 'play'
+/** There is always a second side to use in free play. */
+const free = (c: Circuit): Circuit => (c.pcb ? { ...c, pcb: { ...c.pcb, sides: 2 } } : c)
+
+/** The free bench: a table, a breadboard or a circuit board. A circuit brought in from a level is an ordinary edit, so undo brings the old one back. */
+export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming }: ScreenProps & { place: Place; incoming: Circuit | null }) {
+  const { first, empty } = PLACES[place]
+  const { board, pcb } = empty
   const [history, dispatch] = useReducer(historyReducer, null, () => {
-    const saved = startHistory(loadCircuit(place) ?? (board ? FIRST_ON_BOARD : FIRST))
-    return incoming ? historyReducer(saved, { type: 'edit', circuit: incoming }) : saved
+    const saved = startHistory(loadCircuit(place) ?? first)
+    return incoming ? historyReducer(saved, { type: 'edit', circuit: free(incoming) }) : saved
   })
   const circuit = history.present
   const [pace, setPace] = useState<Pace>('normal')
+  const [side, setSide] = useState<Side>(0)
   const { sim, rate, engine } = useSim(circuit, pace)
   const bench = useRef<BenchHandle>(null)
   useEffect(() => saveCircuit(place, circuit), [place, circuit])
@@ -47,26 +64,28 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, board, incoming
   useHistoryKeys(undo, redo)
   const full = circuit.parts.length >= (board ? MAX_ON_BOARD : MAX_PARTS)
   const batteries = circuit.parts.filter((p) => p.type === 'battery').length
-  const none = (type: PartType) => full || (board && type === 'battery' && batteries >= MAX_BATTERIES)
+  // A circuit board is full when there is no free place for a part.
+  const none = (type: PartType) => full || (pcb ? addToPcb(circuit, type) === circuit : board && type === 'battery' && batteries >= MAX_BATTERIES)
 
   return (
     <main className={`screen play ${view}`}>
-      <TopBar title={ui.play} view={view} onView={onView} play {...(board && { xray, onXray })}>
+      <TopBar title={ui.play} view={view} onView={onView} play {...(board && { xray, onXray })} {...(pcb && { side, onSide: setSide })}>
         <nav className="switcher">
-          <a href="#play" aria-current={!board} aria-label={ui.bench} title={ui.bench}><Table /></a>
-          <a href="#play-board" aria-current={board} aria-label={partText.board.name} title={partText.board.name}><Holes /></a>
+          {Object.entries(PLACES).map(([route, { name, icon }]) => (
+            <a key={route} href={`#${route}`} aria-current={route === place} aria-label={name} title={name}>{icon}</a>
+          ))}
         </nav>
       </TopBar>
       <section className="stage">
         <Workbench
-          ref={bench} circuit={circuit} sim={sim} view={view} xray={xray} onInfo={onInfo} timed={!!engine}
+          ref={bench} circuit={circuit} sim={sim} view={view} xray={xray} side={side} onInfo={onInfo} timed={!!engine}
           onEdit={(c) => dispatch({ type: 'edit', circuit: c })} onOperate={(c) => dispatch({ type: 'operate', circuit: c })}
         />
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo} empties
-          onReset={() => circuit.parts.length > 0 && dispatch({ type: 'edit', circuit: board ? EMPTY_BOARD : EMPTY })}
+          onReset={() => circuit.parts.length > 0 && dispatch({ type: 'edit', circuit: empty })}
         />
       </section>
       <Tray

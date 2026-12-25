@@ -25,9 +25,9 @@ function curve(points: Point[], d: string): Curve {
   return { d, points, length }
 }
 
-const straight = (...points: Point[]) => curve(points, `M${points.map(at).join('L')}`)
+export const straight = (...points: Point[]) => curve(points, `M${points.map(at).join('L')}`)
 
-function bezier(a: Point, c1: Point, c2: Point, b: Point): Curve {
+export function bezier(a: Point, c1: Point, c2: Point, b: Point): Curve {
   const points = Array.from({ length: 13 }, (_, i) => {
     const t = i / 12
     const [p, q, r, s] = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]
@@ -203,7 +203,7 @@ function Plus({ lead }: { lead: Point[] }) {
   return <path className="plus" d={`M${p.x} ${p.y - 4}v8M${p.x - 4} ${p.y}h8`} />
 }
 
-function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, Curve] }) {
+export function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, Curve] }) {
   const cable = part.type === 'battery'
   const colors = cable ? ['#ff6b4a', 'var(--cable-minus)'] : ['var(--metal)', 'var(--metal)']
   return (
@@ -219,7 +219,7 @@ function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, 
   )
 }
 
-function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at: Point; angle: number }) {
+export function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at: Point; angle: number }) {
   const upright = `rotate(${-angle})`
   const light = glow(own.light)
   let body: ReactNode

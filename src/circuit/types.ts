@@ -19,6 +19,8 @@ export interface Part {
   uf?: number
   /** On a breadboard: the hole each leg is plugged into. `x`, `y` and `rot` then only place the part in the schematic. */
   holes?: number[]
+  /** On a circuit board: the grid point of the pad under each pin. */
+  pads?: number[]
 }
 
 export interface Terminal {
@@ -33,11 +35,22 @@ export interface Wire {
   color: number
 }
 
+/** A printed circuit board: a grid of points with copper between some neighbours. See `pcb.ts`. */
+export interface Pcb {
+  cols: number
+  rows: number
+  /** With two sides, lines can cross each other. */
+  sides: 1 | 2
+  copper: number[]
+}
+
 export interface Circuit {
   parts: Part[]
   wires: Wire[]
   /** Built on a breadboard: parts have holes, and wires are jumpers from hole to hole. */
   board?: true
+  /** Built on a circuit board: parts have pads, and the wires follow from the copper. */
+  pcb?: Pcb
 }
 
 export interface Point {
@@ -56,6 +69,7 @@ export const RELAY = { coilA: 0, coilB: 1, lever: 2, resting: 3, pulled: 4 }
 
 export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }
+export const EMPTY_PCB: Circuit = { ...EMPTY, pcb: { cols: 13, rows: 11, sides: 2, copper: [] } }
 
 /** Pin 0 is the + side of batteries, LEDs and capacitors. */
 export const key = (t: Terminal) => `${t.part}.${t.pin}`

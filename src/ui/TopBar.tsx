@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { ui } from '../texts'
+import type { Side } from '../circuit/pcb'
 import type { View } from '../parts/art'
-import { Flask, Home, Picture, Schematic, Xray } from './Icons'
+import { BottomSide, Flask, Home, Picture, Schematic, TopSide, Xray } from './Icons'
 import { ThemePicker } from './ThemePicker'
 
 export interface ViewProps {
@@ -10,26 +11,31 @@ export interface ViewProps {
   /** Only breadboards can be looked through. */
   xray?: boolean
   onXray?: (on: boolean) => void
+  /** Only circuit boards with copper on both sides have two pictures. */
+  side?: Side
+  onSide?: (side: Side) => void
 }
 
-export function ViewToggle({ view, onView, xray, onXray }: ViewProps) {
-  const picture = (through: boolean) => () => {
+export function ViewToggle({ view, onView, xray, onXray, side, onSide }: ViewProps) {
+  const isPicture = view === 'picture'
+  const button = (name: string, icon: ReactNode, on: boolean, press: () => void) => (
+    <button key={name} type="button" aria-pressed={on} aria-label={name} title={name} onClick={press}>{icon}<span>{name}</span></button>
+  )
+  const picture = (name: string, icon: ReactNode, on: boolean, press?: () => void) => button(name, icon, isPicture && on, () => {
     onView('picture')
-    onXray?.(through)
-  }
+    press?.()
+  })
   return (
     <div className="switcher" role="group">
-      <button type="button" aria-pressed={view === 'picture' && !(onXray && xray)} aria-label={ui.picture} title={ui.picture} onClick={picture(false)}>
-        <Picture /><span>{ui.picture}</span>
-      </button>
-      {onXray && (
-        <button type="button" aria-pressed={view === 'picture' && !!xray} aria-label={ui.xray} title={ui.xray} onClick={picture(true)}>
-          <Xray /><span>{ui.xray}</span>
-        </button>
+      {onSide ? (
+        ui.sides.map((name, i) => picture(name, i === 0 ? <TopSide /> : <BottomSide />, side === i, () => onSide(i as Side)))
+      ) : (
+        <>
+          {picture(ui.picture, <Picture />, !(onXray && xray), () => onXray?.(false))}
+          {onXray && picture(ui.xray, <Xray />, !!xray, () => onXray(true))}
+        </>
       )}
-      <button type="button" aria-pressed={view === 'schematic'} aria-label={ui.schematic} title={ui.schematic} onClick={() => onView('schematic')}>
-        <Schematic /><span>{ui.schematic}</span>
-      </button>
+      {button(ui.schematic, <Schematic />, !isPicture, () => onView('schematic'))}
     </div>
   )
 }
