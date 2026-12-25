@@ -4,6 +4,7 @@ import {
   addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, toggleSwitch,
 } from '../circuit/edit'
 import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, type Box } from '../circuit/geometry'
+import { addToPcb, takeOff } from '../circuit/pcb'
 import { looseTerminals, type Sim } from '../circuit/simulate'
 import { sameTerminal, type Circuit, type PartType, type Point, type Terminal } from '../circuit/types'
 import { partText, relayPins, ui, type InfoTopic } from '../texts'
@@ -28,7 +29,7 @@ export interface BenchProps {
   circuit: Circuit
   sim: Sim
   view: View
-  /** The breadboard that `circuit` is the drawing of. All edits go there, and connections are only made on the board itself. */
+  /** The breadboard or circuit board that `circuit` is the drawing of. All edits go there, and connections are only made on the board itself. */
   board?: Circuit
   plan?: Circuit
   onEdit?: (c: Circuit) => void
@@ -100,7 +101,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   }))
 
   function place(type: PartType, at?: Point) {
-    let next = board ? addToBoard(board, type, undefined, plan) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds)
+    let next = board ? (board.pcb ? addToPcb : addToBoard)(board, type, undefined, plan) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds)
     if (next === source) return
     if (board && at) next = movePart(next, next.parts.at(-1)!.id, at.x, at.y, bounds)
     edit(next)
@@ -212,7 +213,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
 
   function remove(id: string) {
     setSelected(null)
-    edit(circuit.wires.some((w) => w.id === id) ? removeWire(circuit, id) : removePart(source, id))
+    edit(circuit.wires.some((w) => w.id === id) ? removeWire(circuit, id) : (source.pcb ? takeOff : removePart)(source, id))
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -259,7 +260,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   }
 
   return (
-    <div className={`bench ${view}`} ref={box} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className={`bench ${view}${board?.pcb && plan ? ' nets' : ''}`} ref={box} tabIndex={-1} onKeyDown={onKeyDown}>
       <svg
         ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={ui.workspace}
         className={gesture?.kind === 'part' && gesture.moved ? 'dragging' : ''}
@@ -345,7 +346,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
 }
 
 function HintHand({ hint, circuit, middle }: { hint: Hint; circuit: Circuit; middle: (id: string) => Point | null }) {
-  if (hint.kind === 'tray' || hint.kind === 'plug') return null
+  if (hint.kind !== 'wire' && hint.kind !== 'connect') return null
   if (hint.kind === 'wire') {
     const at = middle(hint.id)
     return at && <g className="hand tap" transform={`translate(${at.x} ${at.y})`}><g><Hand /></g></g>

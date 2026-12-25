@@ -14,6 +14,7 @@ interface Props {
   out?: boolean
   over?: boolean
   badge?: number
+  ohms?: number
   rot?: Part['rot']
   /** Cropped close and without the mounting plate, for small sizes. */
   tight?: boolean
@@ -30,8 +31,8 @@ const CROP: Record<PartType, string> = {
 }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, rot = 0, tight = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms: DEFAULT_OHMS }
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, rot = 0, tight = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms }
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
@@ -112,9 +113,43 @@ export function MiniBoard({ view }: { view: View }) {
   )
 }
 
+const NETS = ['var(--net-0)', 'var(--net-1)', 'var(--net-2)']
+
+/** A small circuit board: copper lines between round pads. */
+export function MiniPcb({ view }: { view: View }) {
+  const lines = ['M-34-24H-6L10-8V26H34', 'M34-24H22V4', 'M-34 26H-12V6']
+  const pads = [[-34, -24], [34, 26], [34, -24], [22, 4], [-34, 26], [-12, 6]]
+  const picture = view === 'picture'
+  return (
+    <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
+      {picture && <rect x="-54" y="-46" width="108" height="94" rx="10" fill="var(--mask)" />}
+      {lines.map((d, i) => <path key={d} d={d} fill="none" strokeLinecap="round" strokeLinejoin="round" stroke={picture ? NETS[i] : 'var(--ink)'} strokeWidth={picture ? 7 : 3} />)}
+      {pads.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={picture ? 7 : 5} fill={picture ? 'var(--mask)' : 'var(--paper)'} stroke={picture ? NETS[Math.floor(i / 2)] : 'var(--ink)'} strokeWidth={picture ? 5 : 3} />)}
+    </svg>
+  )
+}
+
+/** What a circuit board is checked for: every pair of pads has its line, and different lines stay apart. */
+export function MiniLines({ apart }: { apart: boolean }) {
+  const line = (y: number, color: string) => (
+    <g stroke={color} fill="var(--mask)" strokeWidth="6">
+      <path d={`M-32 ${y}H32`} />
+      <circle cx="-32" cy={y} r="7" />
+      <circle cx="32" cy={y} r="7" />
+    </g>
+  )
+  return (
+    <svg className="mini tight notranslate lines" viewBox="-54 -34 108 68" aria-hidden="true">
+      <rect x="-52" y="-32" width="104" height="64" rx="12" fill="var(--mask)" />
+      {apart ? <>{line(-14, 'var(--net-0)')}{line(14, 'var(--net-1)')}</> : line(0, 'var(--net-0)')}
+    </svg>
+  )
+}
+
 /** The picture for anything that has an explanation. */
 export function MiniTopic({ topic, view }: { topic: InfoTopic; view: View }) {
   if (topic === 'wire') return <MiniWire view={view} />
   if (topic === 'board') return <MiniBoard view={view} />
+  if (topic === 'pcb') return <MiniPcb view={view} />
   return <Mini type={topic} view={view} light={view === 'picture' ? 'bright' : 'dark'} />
 }

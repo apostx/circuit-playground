@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { selfShorted } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
+import { checkPcb, runsOf, type Side } from '../circuit/pcb'
 import { isTimed } from '../circuit/simulate'
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { reasonText, ui, type InfoTopic } from '../texts'
@@ -12,6 +13,7 @@ import type { BenchHandle } from './Bench'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
 import { Play } from './Icons'
+import { roomFor } from './PcbBench'
 import { PlanCard } from './PlanCard'
 import { TimeBar } from './TimeBar'
 import { TopBar, type ViewProps } from './TopBar'
@@ -21,7 +23,7 @@ import { useSim, type Pace } from './useSim'
 import { WinCard } from './WinCard'
 import { Workbench } from './Workbench'
 
-export interface ScreenProps extends Required<ViewProps> {
+export interface ScreenProps extends Required<Omit<ViewProps, 'side' | 'onSide'>> {
   onInfo: (topic: InfoTopic) => void
 }
 
@@ -58,7 +60,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
 
   const [history, dispatch] = useReducer(historyReducer, null, () => startHistory(loadCircuit(level.id) ?? level.start))
   const circuit = history.present
-  const report = useMemo(() => evaluate(circuit, rows), [circuit, rows])
+  const report = useMemo(() => evaluate(circuit, rows, level.plan), [circuit, level])
   const badges = useBadges(circuit, level.stock)
 
   const [phase, setPhase] = useState<Phase>('idle')
@@ -68,6 +70,8 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const [safe, setSafe] = useState<Verdict | null>(null)
   const [reason, setReason] = useState<Reason | null>(null)
   const [cardOpen, setCardOpen] = useState(false)
+  const [side, setSide] = useState<Side>(0)
+  const [net, setNet] = useState<number | null>(null)
   const run = useRef(0)
   const solved = useRef(false)
   const bench = useRef<BenchHandle>(null)
@@ -96,6 +100,8 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
     const id = ++run.current
     const alive = () => run.current === id
     setPhase('testing')
+    // The lamps are on the top side.
+    setSide(0)
     const states = hasStates(rows)
     const timed = isTimed(circuit)
     // The test starts with empty capacitors, exactly like the evaluation it illustrates.
@@ -108,6 +114,11 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       if (!alive()) return
       setMarks((m) => [...m, report.rows[i].verdict])
       await wait(states ? 300 : 200)
+      if (!alive()) return
+    }
+    if (report.layout) {
+      setMarks((m) => [...m, report.layout!.connected, report.layout!.apart])
+      await wait(300)
       if (!alive()) return
     }
     setSafe(report.safe)
@@ -125,7 +136,9 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       // Leave the circuit in the state that went wrong, so the reason stays visible.
       // The first goal went wrong with empty capacitors. By now they have filled up.
       if (timed && failure.row === 0) restart()
-      setStaged(applyRow(circuit, rows[failure.row], report.roles))
+      setStaged(applyRow(circuit, rows[Math.min(failure.row, rows.length - 1)], report.roles))
+      // Show the side with the wrong line on it.
+      if (failure.reason === 'touching') setSide(runsOf(circuit).find((r) => r.id === checkPcb(circuit, level.plan!).bridges[0])!.side)
     }
   }
 
@@ -150,32 +163,40 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   useHistoryKeys(undo, redo)
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
+  const planned = level.plan?.parts.find((p) => p.type === 'resistor' && !shown.parts.some((q) => q.id === p.id))
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)
+    : reason === 'touching' ? checkPcb(shown, level.plan!).bridges
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)
     : undefined
   // Safety joins the goals once the short-circuit level has shown what it means.
-  const showSafe = levels.indexOf(level) >= 3 || safe === 'fail'
+  // On circuit boards two checks of the copper take its place.
+  const layout = !!level.start.pcb
+  const showSafe = layout ? reason === 'overload' : levels.indexOf(level) >= 3 || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay)
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
-  const cells = rows.length + Number(showSafe) + 1
+  const cells = rows.length + (layout ? 2 : 0) + Number(showSafe) + 1
   const planCells = !level.plan ? 0 : cells <= 4 ? 2 : 1
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
+  // The tray of a circuit board goes away when everything is placed. That leaves more room for drawing.
+  const items = trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type), ohms: type === 'resistor' ? planned?.ohms : undefined }))
+  const drawing = layout && items.every((item) => item.left <= 0)
+
   return (
-    <main className={`screen ${view}`} style={chapterColor(chapterOf(level))}>
-      <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} />
+    <main className={`screen ${view}${layout ? ' copper' : ''}${drawing ? ' drawing' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(layout && roomFor(level.start.pcb!, timedLevel)) }}>
+      <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
-        {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} />}
-        <GoalRows rows={rows} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} />
+        {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
+        <GoalRows rows={rows} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
         <button type="button" className={`primary test${(cells + planCells) % 2 ? ' wide' : ''}${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
           <Play /><span>{ui.test}</span>
         </button>
       </aside>
       <section className="stage">
         <Workbench
-          ref={bench} circuit={shown} sim={sim} view={view} xray={xray} plan={level.plan} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
-          gaps={reason === 'gap'} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
+          ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
+          gaps={reason === 'gap' || reason === 'unconnected'} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
         />
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}
@@ -189,7 +210,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
         )}
       </section>
       <Tray
-        items={trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type) }))} view={view} onInfo={onInfo}
+        items={drawing ? [] : items} view={view} onInfo={onInfo}
         nudge={level.hint?.kind === 'tray' && !edited} onAdd={(t) => bench.current?.add(t)} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
       />
     </main>

@@ -1,10 +1,11 @@
 import { connect, newPart, updatePart } from './edit'
 import { nearestFree, pinPosition } from './geometry'
+import { groups } from './groups'
 import {
   COLS, colOf, end, endNode, holeAt, holePosition, HOLES, PITCH, pinNode, plugged, ROWS, rowOf, STRIPS, stripOf, type Lead,
 } from './holes'
 import { partSim, readWire, type Sim } from './simulate'
-import { key, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
+import { key, RELAY, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor']
@@ -104,7 +105,7 @@ const SPOTS: Point[] = [
 ]
 
 /** The place of a new part in the schematic: the free one of the same kind in the plan, or the next open spot. */
-function home(c: Circuit, part: Part, plan?: Circuit): { x: number; y: number; rot: Rotation } {
+export function home(c: Circuit, part: Part, plan?: Circuit): { x: number; y: number; rot: Rotation } {
   const planned = plan?.parts.find((p) => p.type === part.type && !c.parts.some((q) => q.x === p.x && q.y === p.y))
   if (planned) return planned
   const wanted = part.type === 'battery' ? { x: -200, y: 0 } : SPOTS.find((s) => !c.parts.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 120)) ?? { x: 0, y: 0 }
@@ -208,20 +209,16 @@ export function stripCurrents(c: Circuit, sim: Sim): Segment[] {
 
 /**
  * The same circuit as a schematic. Parts keep their own place in the drawing, and every group of joined
- * strips becomes the shortest set of lines between its pins. A misplaced leg shows up as a wrong line.
+ * strips or copper lines becomes the shortest set of lines between its pins. A misplaced leg shows up as a wrong line.
  */
 export function schematicOf(c: Circuit): Circuit {
-  const root = new Map<string, string>()
-  const find = (n: string): string => {
-    const up = root.get(n) ?? n
-    return up === n ? n : find(up)
-  }
-  for (const w of c.wires) root.set(find(endNode(w.a)), find(endNode(w.b)))
+  const { find, join } = groups<string>()
+  for (const w of c.wires) join(endNode(w.a), endNode(w.b))
 
-  const parts = c.parts.map(({ holes: _, ...p }): Part => p)
+  const parts = c.parts.map(({ holes: _, pads: __, ...p }): Part => p)
   const nets = new Map<string, { t: Terminal; at: Point }[]>()
   c.parts.forEach((p, i) => {
-    for (const pin of p.holes ? [0, 1] : []) {
+    for (const pin of (p.holes ?? p.pads ?? []).keys()) {
       const net = find(pinNode(p, pin))
       nets.set(net, [...(nets.get(net) ?? []), { t: { part: p.id, pin }, at: pinPosition(parts[i], pin) }])
     }
@@ -251,9 +248,12 @@ export function schematicOf(c: Circuit): Circuit {
 export function schematicSim(drawn: Circuit, sim: Sim): Sim {
   const inflow = new Map<string, number>()
   for (const p of drawn.parts) {
-    const { current } = partSim(sim, p.id)
+    const { current, contact, pulled } = partSim(sim, p.id)
     inflow.set(`${p.id}.0`, -current)
     inflow.set(`${p.id}.1`, current)
+    if (p.type !== 'relay') continue
+    inflow.set(`${p.id}.${RELAY.lever}`, -contact)
+    inflow.set(`${p.id}.${pulled ? RELAY.pulled : RELAY.resting}`, contact)
   }
   const wires: Sim['wires'] = {}
   const left = drawn.wires.map((w) => ({ id: w.id, a: key(w.a), b: key(w.b) }))

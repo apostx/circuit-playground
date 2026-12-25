@@ -18,6 +18,7 @@
   --font: 'Baloo 2 Variable';
   --chapter-0: #2f6bea; --chapter-1: #0f7f62; --chapter-2: #b65508; --chapter-3: #7a4be0;
   --chapter-4: #11789c; --chapter-5: #cc3a7c; --chapter-6: #2d7a3e; --chapter-7: #4b50d6;
+  --chapter-8: #9a3fb5; --chapter-9: #1f6fb5;
 
   --page: #fff; --canvas: #2f6bea; --dot: rgb(255 255 255 / .2); --paper: #fdfdf8; --rule: #cbdff0;
   --bar: #fff; --panel: #fff; --field: #f1f3fa; --button: #e9ecf6; --tool: #2a2350;
@@ -35,6 +36,9 @@
   --can: #2f8cf0; --can-stripe: #e4f1ff; --window: #14305f; --charge: #5ff0ae; --coil: #e07f2e; --coil-light: #ffc286;
   --cable-0: #25d0e8; --cable-1: #ff7fb8; --cable-2: #c3a1ff; --cable-3: #fff; --cable-4: #ffb020; --cable-minus: #3b3470; --dots: #2a2350;
   --plastic: #fff; --on-plastic: #2a2350; --trench: #dfe3f0; --hole: #4a4570; --strip: #e9ecf6; --strip-used: #ffdc85;
+  --mask: #0b6a4b; --trace: #ffc65c; --mask-dark: #07432f; --mask-grid: #2c8a69; --silk: #eafff5; --wrong: #ff4d2e;
+  --net-0: #45dcf2; --net-1: #ff9ccb; --net-2: #ffd84a; --net-3: #cdb2ff; --net-4: #ff9a52;
+  --net-ink-0: #0a8aa6; --net-ink-1: #d43d85; --net-ink-2: #a87400; --net-ink-3: #8350e0; --net-ink-4: #cc5a14;
 }
 
 /* Quiet and light */
@@ -57,6 +61,9 @@
   --can: #2747ff; --can-stripe: #dfe4ff; --window: #14206b; --charge: #6df0b8; --coil: #d9772b; --coil-light: #f4b075;
   --cable-0: #2747ff; --cable-1: #ff5a8a; --cable-2: #8b5cf6; --cable-3: #14a38b; --cable-4: #ff8a1f; --cable-minus: #2b2c36; --dots: #fff;
   --plastic: #fff; --on-plastic: #1d1d22; --trench: #e6e4df; --hole: #55555f; --strip: #eeedea; --strip-used: #ffe1a3;
+  --mask: #17644a; --trace: #eebd68; --mask-dark: #0c3f2d; --mask-grid: #3a8268; --silk: #eefaf4; --wrong: #ff4d2e;
+  --net-0: #7cc7ff; --net-1: #ff9db6; --net-2: #ffd257; --net-3: #c4aaff; --net-4: #7ee0bd;
+  --net-ink-0: #2f7fd1; --net-ink-1: #d94468; --net-ink-2: #a47600; --net-ink-3: #7c57dc; --net-ink-4: #16855f;
 }
 
 /* Dark, so the light of the lamps stands out */
@@ -79,6 +86,9 @@
   --can: #2f9fd0; --can-stripe: #d5f1ff; --window: #10283c; --charge: #7dffc9; --coil: #d9803a; --coil-light: #ffc188;
   --cable-0: #45b5f5; --cable-1: #f0709f; --cable-2: #a184f7; --cable-3: #3fcfa4; --cable-4: #f59a4c; --cable-minus: #8678b8; --dots: #fffbe8;
   --plastic: #d9d2ec; --on-plastic: #1d1730; --trench: #bcb2d8; --hole: #3a2f5c; --strip: #c4badf; --strip-used: #ffd37a;
+  --mask: #17503f; --trace: #e6a35c; --mask-dark: #0c2e24; --mask-grid: #33705c; --silk: #dcf5ea; --wrong: #ff5f3c;
+  --net-0: #62c5ff; --net-1: #ff8fb8; --net-2: #ffd15e; --net-3: #bda4ff; --net-4: #5fe0b4;
+  --net-ink-0: #62c5ff; --net-ink-1: #ff8fb8; --net-ink-2: #ffd15e; --net-ink-3: #bda4ff; --net-ink-4: #5fe0b4;
 }
 
 /* The few things a variable cannot say */

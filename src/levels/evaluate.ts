@@ -1,5 +1,6 @@
 import { selfShorted } from '../circuit/board'
 import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
+import { checkPcb } from '../circuit/pcb'
 import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import type { Circuit, PartType } from '../circuit/types'
 
@@ -27,7 +28,7 @@ export interface Row {
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
-  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unknown'
+  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -46,9 +47,11 @@ export interface Report {
   rows: RowResult[]
   /** No short circuit and no overloaded part in any tested state. */
   safe: Verdict
-  /** The first state worth looking at when the goal is not met. */
+  /** The first state worth looking at when the goal is not met. The checks of a circuit board count as further rows. */
   failure: { row: number; reason: Reason } | null
   roles: Roles
+  /** Circuit boards only: every pad is connected as planned, and no lines touch that must not. */
+  layout?: { connected: Verdict; apart: Verdict }
 }
 
 const DARK_BELOW = 0.02
@@ -236,8 +239,25 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
  * only the lights and the safety of the parts count. Positions, wire order and views are irrelevant.
+ * A circuit board must also have exactly the connections of its schematic.
  */
-export function evaluate(circuit: Circuit, rows: Row[]): Report {
+export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
+  const report = operate(circuit, rows)
+  if (!circuit.pcb || !plan) return report
+  const { rats, bridges, absent } = checkPcb(circuit, plan)
+  const connected = rats.length === 0 && absent.length === 0
+  const apart = bridges.length === 0
+  // What is wrong with the copper explains the lights, not the other way round.
+  const failure: Report['failure'] = !apart ? { row: rows.length + 1, reason: 'touching' }
+    : !connected ? { row: rows.length, reason: absent.length > 0 ? 'missing' : 'unconnected' }
+    : report.failure
+  return {
+    ...report, failure, passed: report.passed && connected && apart,
+    layout: { connected: connected ? 'pass' : 'fail', apart: apart ? 'pass' : 'fail' },
+  }
+}
+
+function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
   const needed = Math.max(0, ...rows.map((r) => r.switches?.length ?? 0))
   if (natural.switches.length < needed) {

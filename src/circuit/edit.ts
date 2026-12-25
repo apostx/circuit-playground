@@ -1,5 +1,6 @@
 import { nearestFree, shapeOf, type Box } from './geometry'
 import { HOLE, isHole, plugged } from './holes'
+import { etch, isPcb, validPads } from './pcb'
 import {
   CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
@@ -46,6 +47,8 @@ export const rotatePart = (c: Circuit, id: string, bounds?: Box): Circuit =>
  * Only for parts with two pins.
  */
 export function flipPart(c: Circuit, id: string): Circuit {
+  // On a circuit board the copper stays, and the drawing only changes its lines.
+  if (c.pcb) return updatePart(c, id, (p) => ({ ...p, pads: p.pads?.toReversed() }))
   const swap = (t: Terminal): Terminal => (t.part === id ? { part: id, pin: t.pin === 0 ? 1 : 0 } : t)
   const turned = updatePart(c, id, (p) => ({ ...p, rot: ((p.rot + 180) % 360) as Rotation, ...(p.holes && { holes: p.holes.toReversed() }) }))
   return { ...turned, wires: c.wires.map((w) => ({ ...w, a: swap(w.a), b: swap(w.b) })) }
@@ -97,8 +100,8 @@ export function connect(c: Circuit, a: Terminal, b: Terminal): Circuit {
 /** Rejects anything that is not a well-formed circuit, so damaged saved data can never break the page. */
 export function parseCircuit(value: unknown): Circuit | null {
   if (typeof value !== 'object' || value === null) return null
-  const { parts, wires, board } = value as Partial<Circuit>
-  if (!Array.isArray(parts) || !Array.isArray(wires)) return null
+  const { parts, wires, board, pcb } = value as Partial<Circuit>
+  if (!Array.isArray(parts) || !Array.isArray(wires) || (pcb && (board || !isPcb(pcb)))) return null
   const ids = new Map<string, PartType>()
   for (const p of parts) {
     if (!p || typeof p.id !== 'string' || ids.has(p.id) || !PART_TYPES.includes(p.type)) return null
@@ -106,7 +109,12 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (board ? p.type === 'relay' || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
+    if (pcb ? !validPads(pcb, p) : p.pads) return null
     ids.set(p.id, p.type)
+  }
+  if (pcb) {
+    const pads = parts.flatMap((p) => p.pads!)
+    return new Set(pads).size === pads.length ? etch(parts, pcb) : null
   }
   const pinOk = (t: Terminal | undefined) => {
     if (board) return t?.part === HOLE && isHole(t.pin)

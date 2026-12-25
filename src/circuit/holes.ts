@@ -9,6 +9,8 @@ const ROW_NAMES = '+-abcdefghij'
 
 /** Holes are numbered row by row. Wire ends on a board use this name in place of a part. */
 export const HOLE = '@'
+/** The same for the ends of copper lines on a circuit board. */
+export const COPPER = '#'
 export const HOLES = ROWS * COLS
 
 export const holeAt = (row: number, col: number) => row * COLS + col
@@ -37,7 +39,8 @@ export const STRIPS: ReadonlyMap<string, number[]> = (() => {
 })()
 
 /** Name of the electrical node a part's pin belongs to. */
-export const pinNode = (part: Part, pin: number) => (part.holes ? `${HOLE}${stripOf(part.holes[pin])}` : `${part.id}.${pin}`)
+export const pinNode = (part: Part, pin: number) =>
+  part.holes ? `${HOLE}${stripOf(part.holes[pin])}` : part.pads ? `${COPPER}.${part.pads[pin]}` : `${part.id}.${pin}`
 export const endNode = (t: Terminal) => (t.part === HOLE ? `${HOLE}${stripOf(t.pin)}` : `${t.part}.${t.pin}`)
 
 /** Whatever is plugged into a hole: the leg of a part or one end of a jumper wire. */

@@ -3,9 +3,10 @@ import { flipPart, removeWire, rotatePart, toggleSwitch, updatePart } from '../c
 import { plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
+import { checkPcb, cut, takeOff, turnOnPcb } from '../circuit/pcb'
 import type { Circuit, Part, PartType } from '../circuit/types'
 import { evaluate } from './evaluate'
-import { board, chapters, jumpers, levels, stockLeft, wires, type Level } from './levels'
+import { board, chapters, jumpers, levels, lines, pcb, stockLeft, wires, type Level } from './levels'
 
 const build = (id: string) => {
   const level = levels.find((l) => l.id === id)
@@ -22,7 +23,7 @@ const more = (c: Circuit, parts: Part[], ...list: string[]): Circuit => ({
   parts: [...c.parts, ...parts],
   wires: [...c.wires, ...wires(...list).map((w) => ({ ...w, id: `x${w.id}` }))],
 })
-const run = (level: Level, c: Circuit) => evaluate(c, level.rows)
+const run = (level: Level, c: Circuit) => evaluate(c, level.rows, level.plan)
 const s1 = extra('s1', 'switch', { closed: false })
 const s2 = extra('s2', 'switch', { closed: true })
 
@@ -125,7 +126,37 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
   'board-afterglow': (l) => [
     board(l.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'c9 c11', 'e5 -5'], '+2 a2', '-11 a11'),
   ],
+  'copper-line': (l) => [lines(l.start, '3,0 3,4'), lines(l.start, '3,0 1,0 1,6 3,6 3,4')],
+  'copper-detour': (l) => [
+    lines(l.start, '7,0 9,0 9,7 3,7 3,5'),
+    // Turning the lamp around also untangles the lines.
+    lines(turnOnPcb(turnOnPcb(l.start, 'l1'), 'l1'), '3,0 3,5', '7,0 7,5'),
+  ],
+  'copper-bridge': (l) => [cut(l.start, bridgeOf(l))],
+  'copper-turn': (l) => [lines(turnOnPcb(l.start, 'l1'), '0,0 0,6 2,6', '4,0 4,2 2,2')],
+  'pcb-switch': (l) => [
+    lines(l.start, '3,0 3,2 1,2 1,3', '5,3 5,6', '7,0 7,4 9,4 9,6'),
+    // Under the parts there is room for copper too.
+    lines(l.start, '3,0 3,1 1,1 1,3', '5,3 5,6', '7,0 7,6 9,6'),
+  ],
+  'pcb-place': (l) => [
+    pcb([11, 9], l.plan!.parts, ['3 0', '1 2 90', '3 8', '9 6 270'], '3,0 3,1 1,1 1,2', '1,6 1,8 3,8', '7,8 9,8 9,6', '9,3 9,0 7,0'),
+  ],
+  'pcb-sides': (l) => [
+    lines(l.start, '7,0 10,0 10,9', '10,9 10,10 0,10 0,9', '1,6 1,7 6,7 6,9', '_9,6 9,8 4,8 4,9'),
+    // The metal in the pads connects both sides, so all of these lines can be on the bottom.
+    lines(l.start, '_7,0 10,0 10,9', '_10,9 10,10 0,10 0,9', '_1,6 1,7 6,7 6,9', '9,6 9,8 4,8 4,9'),
+  ],
+  'pcb-blinker': (l) => [
+    pcb(
+      [13, 11, 2], l.plan!.parts, ['4 0', '4 7', '10 3 90', '12 5 90', '8 9 180'],
+      '4,0 4,3', '8,3 10,3', '8,7 10,7', '8,7 8,9', '4,7 4,9', '4,9 4,10 12,10 12,9', '8,0 11,0 11,10', '_8,5 12,5',
+    ),
+  ],
 }
+
+/** The line that crosses from one connection to the other. */
+const bridgeOf = (l: Level) => checkPcb(l.start, l.plan!).bridges[0]
 
 describe('levels', () => {
   it('are unique, tidy and within their stock', () => {
@@ -155,7 +186,7 @@ describe('levels', () => {
 
   it('from a drawing: the drawing works too, and the schematic of a board behaves like the board', () => {
     for (const level of levels) {
-      if (!level.start.board) continue
+      if (!level.start.board && !level.start.pcb) continue
       if (level.plan) expect(run(level, level.plan).passed, level.id).toBe(true)
       for (const design of solutions[level.id](level)) expect(run(level, schematicOf(design)).passed, level.id).toBe(true)
     }
@@ -216,6 +247,18 @@ describe('evaluator feedback', () => {
     const last = build('board-afterglow')
     const across = updatePart(board(last.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'c9 c11', 'e2 e5'], '+2 a2', '-11 a11'), 'c1', (p) => ({ ...p, uf: 10000 }))
     expect(run(last, across).failure).toEqual(failure)
+  })
+
+  it('tells missing parts, missing lines and wrong lines of a circuit board apart', () => {
+    const level = build('pcb-switch')
+    const good = solutions['pcb-switch'](level)[0]
+    expect(run(level, level.start)).toMatchObject({ passed: false, failure: { row: 2, reason: 'unconnected' }, layout: { connected: 'fail', apart: 'pass' } })
+    expect(run(level, takeOff(good, 'l1')).failure).toEqual({ row: 2, reason: 'missing' })
+    // The switch still works, but the lamp has a line that is not in the schematic.
+    const extraLine = lines(good, '5,4 9,4')
+    expect(run(level, extraLine)).toMatchObject({ passed: false, failure: { row: 3, reason: 'touching' }, layout: { connected: 'pass', apart: 'fail' } })
+    const bridge = build('copper-bridge')
+    expect(run(bridge, bridge.start)).toMatchObject({ safe: 'fail', failure: { reason: 'touching' }, layout: { connected: 'pass' } })
   })
 
   it('sees two legs in one strip, and a loop broken by the trench', () => {

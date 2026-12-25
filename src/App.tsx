@@ -7,10 +7,7 @@ import { loadDone, loadView, loadXray, saveDone, saveView, saveXray } from './st
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
-import { PlayScreen } from './ui/PlayScreen'
-
-/** Free play on the table and on the breadboard. */
-const PLAY = ['play', 'play-board']
+import { isPlace, placeFor, PlayScreen } from './ui/PlayScreen'
 
 export function App() {
   // Hash routes work on GitHub Pages without any server rules.
@@ -42,15 +39,15 @@ export function App() {
 
   const index = levels.findIndex((l) => hash === `level-${l.id}`)
   let screen
-  if (PLAY.includes(hash)) {
-    screen = <PlayScreen key={hash} {...shared} board={hash === PLAY[1]} incoming={incoming.current} />
+  if (isPlace(hash)) {
+    screen = <PlayScreen key={hash} {...shared} place={hash} incoming={incoming.current} />
   } else if (index >= 0) {
     screen = (
       <LevelScreen
         key={levels[index].id} level={levels[index]} next={levels[index + 1]?.id ?? null} allDone={levels.every((l) => done.includes(l.id))} {...shared} onDone={onDone}
         onPlay={(c) => {
           incoming.current = c
-          location.hash = PLAY[c.board ? 1 : 0]
+          location.hash = placeFor(c)
         }}
       />
     )
@@ -58,7 +55,7 @@ export function App() {
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
-    if (PLAY.includes(hash)) incoming.current = null
+    if (isPlace(hash)) incoming.current = null
   }, [hash])
 
   return (

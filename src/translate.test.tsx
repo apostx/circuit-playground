@@ -55,8 +55,7 @@ describe('browser translation', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
     const screens: ReactNode[] = [
       <Home done={['first-light']} onInfo={nothing} />,
-      <PlayScreen {...looks} board={false} incoming={null} />,
-      <PlayScreen {...looks} board incoming={null} />,
+      ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} />),
       <WinCard heading={ui.allDone} learned="It works." next="switch" onPlay={nothing} onClose={nothing} />,
       <HistoryButtons canUndo canRedo onUndo={nothing} onRedo={nothing} onReset={nothing} />,
       <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,
@@ -65,7 +64,7 @@ describe('browser translation', () => {
       ...levels.map((level) => <LevelScreen {...looks} level={level} next={null} allDone onDone={nothing} onPlay={nothing} />),
       ...levels.map((l) => (
         <GoalRows
-          rows={l.rows} roles={naturalRoles(l.start)} view="schematic" numbers={{}} active={0} safe={{ verdict: 'fail' }}
+          rows={l.rows} roles={naturalRoles(l.start)} view="schematic" numbers={{}} active={0} safe={{ verdict: 'fail' }} layout={!!l.start.pcb}
           marks={evaluate(l.start, l.rows).rows.map((r) => r.verdict)}
         />
       )),

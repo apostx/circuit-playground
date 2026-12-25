@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react'
 import { pinPosition, pinsOf, shapeOf } from '../circuit/geometry'
 import { route, type Routes } from '../circuit/router'
-import { isTimed, partSim, type Sim } from '../circuit/simulate'
+import { isTimed, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { key, type Circuit, type Part, type Point } from '../circuit/types'
 import { glow, PartArt, type View } from '../parts/art'
 import { Flow } from './Flow'
@@ -58,9 +58,11 @@ interface Props {
   badges?: Record<string, number>
   /** Wires or parts to point at. */
   marked?: string[]
+  /** Wires that belong to what the learner is pointing at. */
+  lit?: string[]
 }
 
-export function CircuitLayers({ circuit, sim, routes, view, selected, badges, marked = [] }: Props) {
+export function CircuitLayers({ circuit, sim, routes, view, selected, badges, marked = [], lit = [] }: Props) {
   const picture = view === 'picture'
   const radius = picture ? 14 : 0
   const plugs = new Map<string, { p: Point; color: string }>()
@@ -80,7 +82,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
         const d = pathData(path, radius)
         const { current = 0, hot = false } = sim.wires[w.id] ?? {}
         return (
-          <g key={w.id} style={{ '--cable': CABLES[w.color] } as React.CSSProperties} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
+          <g key={w.id} style={{ '--cable': CABLES[w.color] } as React.CSSProperties} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}${lit.includes(w.id) ? ' picked-out' : ''}`}>
             <path className="wire-edge" d={d} />
             <path className="wire-core" d={d} />
             {picture && <path className="wire-shine" d={d} />}
@@ -116,6 +118,13 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
   )
 }
 
+export const relayFlow = (own: PartSim, picture: boolean) => (
+  <>
+    <Flow d={picture ? 'M-80 40H-40M40 40H80' : 'M-80 40H-26M26 40H80'} length={picture ? 80 : 108} current={own.current} />
+    {!own.rattling && <Flow d={own.pulled ? 'M-80-40H-50L50 0H80' : 'M-80-40H80'} length={own.pulled ? 168 : 160} current={own.contact} />}
+  </>
+)
+
 function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; sim: Sim; view: View; selected: boolean; marked: boolean; badge?: number }) {
   const own = partSim(sim, part.id)
   const flowing = part.type !== 'battery' && !(part.type === 'lamp' && part.out)
@@ -125,12 +134,7 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
   const [w, h] = relay ? [140, 124] : [100, part.type === 'battery' ? 52 : 68]
   let flow = undefined
   if (relay) {
-    flow = (
-      <>
-        <Flow d={picture ? 'M-80 40H-40M40 40H80' : 'M-80 40H-26M26 40H80'} length={picture ? 80 : 108} current={own.current} />
-        {!own.rattling && <Flow d={own.pulled ? 'M-80-40H-50L50 0H80' : 'M-80-40H80'} length={own.pulled ? 168 : 160} current={own.contact} />}
-      </>
-    )
+    flow = relayFlow(own, picture)
   } else if (flowing) {
     // Charge gathers on the plates of a capacitor. Nothing crosses the gap.
     const [d, length] = part.type === 'led' && picture ? ['M-60 0H-42V29H-9V12M9 12V19H27V0H60', 180]

@@ -43,12 +43,12 @@ const BOTTOM = 72
 const SHORT_BENCH = 400
 
 /** Fits a region into the clear part of the bench. `area` is that clear part in circuit units. */
-export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM) {
+export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, maxScale = MAX_SCALE) {
   const w = size.w - size.inset
   const squeeze = Math.min(1, size.h / SHORT_BENCH)
   const top = (TOP + (timed ? TIME_BAR : 0)) * squeeze
   const h = Math.max(80, size.h - top - bottom * squeeze)
-  const scale = Math.min(w / region.width, h / region.height, MAX_SCALE)
+  const scale = Math.min(w / region.width, h / region.height, maxScale)
   const area: Box = {
     x: region.x + region.width / 2 - w / scale / 2,
     y: region.y + region.height / 2 - h / scale / 2,
