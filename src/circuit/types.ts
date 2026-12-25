@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'resistor' | 'led' | 'capacitor' | 'relay'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'resistor' | 'led' | 'capacitor' | 'relay' | 'meter'
 export type Rotation = 0 | 90 | 180 | 270
 /** Index into the part's pins. Most parts have two. */
 export type Pin = number
@@ -17,6 +17,10 @@ export interface Part {
   ohms?: number
   /** Capacitors only, in microfarads. */
   uf?: number
+  /** Multimeters only: whether the knob is set to voltage or to current. */
+  mode?: 'V' | 'A'
+  /** Faults that cannot be seen, only measured: an empty battery and a bulb with a broken wire inside. */
+  fault?: boolean
   /** On a breadboard: the hole each leg is plugged into. `x`, `y` and `rot` then only place the part in the schematic. */
   holes?: number[]
   /** On a circuit board: the grid point of the pad under each pin. */
@@ -58,7 +62,10 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'meter']
+/** Relays do not fit the holes of a breadboard, and multimeters only measure on the table. */
+export const BOARD_PARTS: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor']
+export const PCB_PARTS: PartType[] = [...BOARD_PARTS, 'relay']
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
 export const DEFAULT_OHMS = 220
 export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]
@@ -71,6 +78,6 @@ export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }
 export const EMPTY_PCB: Circuit = { ...EMPTY, pcb: { cols: 13, rows: 11, sides: 2, copper: [] } }
 
-/** Pin 0 is the + side of batteries, LEDs and capacitors. */
+/** Pin 0 is the + side of batteries, LEDs, capacitors and multimeters. */
 export const key = (t: Terminal) => `${t.part}.${t.pin}`
 export const sameTerminal = (a: Terminal, b: Terminal) => a.part === b.part && a.pin === b.pin

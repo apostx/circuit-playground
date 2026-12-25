@@ -78,6 +78,11 @@ a { color: inherit; text-decoration: none; }
 .output:has(.led) .mini-strip path { fill: #ff7a6e; }
 .solo .mini-strip { width: 92px; }
 .seconds { padding: 1px 7px; border-radius: 9px; background: var(--tool); color: #fff; font-size: 15px; white-space: nowrap; }
+.readout { padding: 1px 8px; border-radius: 9px; background: var(--screen); color: var(--screen-ink); font-size: 17px; white-space: nowrap; }
+.solo .readout { font-size: 22px; }
+.goal-rows .mini.meter { width: 62px; }
+.goal-rows .solo .mini.meter { width: 84px; }
+.output:has(.meter) { gap: 3px; }
 .mini.blink .lit, .mini.blink .ray { animation: mini-blink 1.4s linear infinite; }
 .mini.flash .lit, .mini.flash .ray { animation: mini-flash 2.4s linear infinite; }
 .mini.fading .lit, .mini.fading .ray { animation: mini-fade 2.8s linear infinite; }
@@ -127,6 +132,7 @@ a { color: inherit; text-decoration: none; }
 .toolbar button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; }
 .toolbar button:hover:not(:disabled), .toolbar button[aria-pressed='true'] { background: rgb(255 255 255 / .18); }
 .toolbar button:disabled { opacity: .35; }
+.letter { font-size: 20px; font-weight: 700; line-height: 1; }
 .toolbar output { min-width: 62px; text-align: center; font-weight: 700; }
 
 .tray { grid-area: tray; display: flex; justify-content: center; gap: 12px; padding: 10px 14px 12px; min-height: 40px; background: var(--bar); }
@@ -181,6 +187,14 @@ a { color: inherit; text-decoration: none; }
 .art { stroke-linejoin: round; fill: none; }
 .value { fill: var(--ink); font-size: 15px; font-weight: 700; text-anchor: middle; }
 .value.small { font-size: 13.5px; }
+/* A resistor that stands upright carries its number in the path of the moving dots. */
+.art.picture .value { stroke: var(--tile); stroke-width: 4; paint-order: stroke; }
+.value.reading { font-size: 20px; }
+.value.letter { font-size: 28px; }
+.tight .value.reading { display: none; }
+.digits { fill: var(--screen-ink); font-weight: 700; text-anchor: end; font-variant-numeric: tabular-nums; }
+.knob-letters { fill: var(--meter-label); font-size: 22px; font-weight: 600; text-anchor: middle; opacity: 1; }
+.knob-letters text:not(.on) { opacity: .45; }
 .lever, .bulb { transition: transform .18s ease-out; }
 .lever.quick { transition-duration: .05s; }
 .rattle { animation: rattle .07s linear infinite alternate; transform-origin: -50px -40px; }
@@ -333,7 +347,7 @@ a { color: inherit; text-decoration: none; }
 .node-title { font-size: 16px; font-weight: 600; line-height: 1.1; }
 .catalog { background: var(--bar); padding: 22px 16px 34px; }
 .catalog h2 { max-width: 1060px; margin: 0 auto 12px; font-size: 28px; line-height: 1.05; font-weight: 800; }
-.catalog-row { max-width: 1060px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.catalog-row { max-width: 1060px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .catalog-row button { display: grid; justify-items: center; gap: 2px; padding: 10px 6px 12px; border-radius: 20px; border: 0; background: var(--field); color: var(--ink); font-weight: 600; box-shadow: var(--key); }
 .catalog-row button:hover { filter: brightness(1.03); }
 .pair { display: grid; width: 100%; max-width: 104px; }
@@ -387,6 +401,10 @@ a { color: inherit; text-decoration: none; }
   .solo .outputs { padding-left: 24px; }
   .goal-rows .solo .mini, .goal:has(.plan) .solo .mini { width: 46px; }
   .goal-rows .mini-strip { width: 34px; }
+  .goal-rows .mini.meter, .goal-rows .solo .mini.meter { width: 44px; }
+  .output:has(.meter) { grid-auto-flow: column; align-items: center; }
+  .readout, .solo .readout { padding: 1px 6px; font-size: 16px; }
+  .safe .outputs { flex: none; }
   .plan { padding: 2px; }
   .plan > svg:first-child { height: 46px; }
   .plan.tall { grid-row: span 2; }
@@ -433,8 +451,13 @@ a { color: inherit; text-decoration: none; }
   .play .switcher button, .play .switcher a { padding: 0 4px; }
   .goal-rows .mini { width: 26px; }
   .goal-rows .mini.switch { width: 32px; }
+  .goal-rows .mini.meter { width: 32px; }
+  .readout { padding: 1px 4px; font-size: 14px; }
+  .solo:has(.meter) .outputs { padding-left: 0; }
+  .goal-rows .mini.battery { width: 38px; }
   .mark { width: 22px; height: 22px; }
   .goal .arrow .icon { width: 11px; height: 11px; }
+  .status { left: 8px; padding-right: 11px; font-size: 15px; }
 }
 /* Phones on their side: the tray moves to the right edge. */
 @media (max-height: 520px) and (min-width: 600px) {
@@ -453,6 +476,8 @@ a { color: inherit; text-decoration: none; }
   .goal-rows .solo .mini, .goal:has(.plan) .solo .mini { width: 62px; }
   .goal:has(.plan) .goal-rows li { min-height: 38px; }
   .goal-rows .mini-strip { width: 34px; }
+  .goal-rows .mini.meter, .goal-rows .solo .mini.meter { width: 44px; }
+  .output:has(.meter) { grid-auto-flow: column; align-items: center; }
   .goal .outputs, .goal .inputs { gap: 1px; }
   .goal .arrow .icon { width: 13px; height: 13px; }
   .mark { width: 24px; height: 24px; }
@@ -480,6 +505,7 @@ a { color: inherit; text-decoration: none; }
   .node { transform: translate(-50%, -33px); }
   .node-title { font-size: 13px; }
   .catalog-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .catalog-row button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

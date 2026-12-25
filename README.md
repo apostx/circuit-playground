@@ -10,16 +10,19 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![Two lamps on a breadboard, with the metal strips under the holes visible and the schematic next to it](docs/board.png)
 
+![A multimeter in the shared path of two resistors, showing 90 mA](docs/meter.png)
+
 ![A finished circuit board that makes a lamp blink, with every connection in the color it has in the schematic](docs/pcb.png)
 
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
 
-- **40 levels in 10 chapters**: first circuits, switches, two lamps, resistors and LEDs, capacitors, relays, the breadboard, building on it from a schematic, circuit boards, and designing them. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
-- **A free bench** with batteries, lamps, switches, resistors, LEDs, capacitors and relays. Any level can be copied there, and undo brings the previous bench back.
+- **48 levels in 12 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, capacitors, relays, the breadboard, building on it from a schematic, circuit boards, and designing them. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **A free bench** with batteries, lamps, switches, resistors, LEDs, capacitors, relays and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
+- **A multimeter that behaves like a real one.** On V it goes across a part, on A into the path. Swapped wires give a minus sign, V in the path stops the current, and A across the battery is a short circuit. It finds what cannot be seen, such as an empty battery or a broken bulb.
 - **A card for every part**: what it is and how it works in a few plain sentences, a live circuit with one thing to try, the picture next to its symbol, and more details on request. A new part introduces itself the first time it appears.
 - **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole, and the board draws its own schematic while it is being built. Free play has a breadboard too.
 - **Circuit boards to design.** Place the parts, then draw copper lines from pad to pad with a finger, the mouse or the arrow keys. Pads that belong together have one color on the board and in the schematic, and a second side lets lines cross. The board works while it is being drawn.
@@ -29,7 +32,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Three themes**: Toy box, Daylight and Night, behind the palette button at the top. The browser remembers the choice.
 - **Any language the browser can translate.** The page is written in plain English, and every text is built so that the translator of the browser can replace it while the circuit keeps running.
 
-Copper lines follow a grid that keeps them far enough apart, so there is no spacing check. Boards have no vias: lines change sides only at the pads. Relays do not fit the breadboard, but they fit a circuit board. The [original lamp demo](docs/lamp.html) is still in the repository.
+Copper lines follow a grid that keeps them far enough apart, so there is no spacing check. Boards have no vias: lines change sides only at the pads. Relays do not fit the breadboard, but they fit a circuit board. The multimeter only measures circuits on the table so far. Its display rounds: volts to one decimal, milliamperes to two digits. The [original lamp demo](docs/lamp.html) is still in the repository.
 
 ## Run it
 
@@ -54,6 +57,7 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 | `src/circuit/engine.ts` | Runs circuits with capacitors and relays in 4 ms steps, and measures how fast lights blink. |
 | `src/circuit/board.ts` | Everything one can do on the breadboard, and the schematic of a finished board. `holes.ts` next to it says which holes are joined. |
 | `src/circuit/pcb.ts` | Circuit boards: copper on a grid, footprints, finding a way for a line, and the comparison with the schematic. |
+| `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |

@@ -41,7 +41,7 @@ describe.each(THEMES)('theme %s', (theme) => {
   })
 
   it('keeps text readable', () => {
-    const pairs = [['ink', 'panel'], ['ink', 'bar'], ['ink', 'field'], ['ink', 'button'], ['ink', 'page'], ['ink', 'tile'], ['ink', 'paper'], ['soft', 'bar'], ['soft', 'panel'], ['soft', 'button'], ['action-ink', 'action'], ['link', 'panel'], ['on-light', 'light'], ['on-plastic', 'plastic']]
+    const pairs = [['ink', 'panel'], ['ink', 'bar'], ['ink', 'field'], ['ink', 'button'], ['ink', 'page'], ['ink', 'tile'], ['ink', 'paper'], ['soft', 'bar'], ['soft', 'panel'], ['soft', 'button'], ['action-ink', 'action'], ['link', 'panel'], ['on-light', 'light'], ['on-plastic', 'plastic'], ['meter-label', 'meter'], ['screen-ink', 'screen']]
     for (const [text, ground] of pairs) expect(contrast(has.get(text)!, has.get(ground)!), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5)
   })
 

@@ -8,6 +8,8 @@ export type Hint =
   | { kind: 'connect'; from: [string, Pin]; to: [string, Pin] }
   | { kind: 'tray' }
   | { kind: 'wire'; id: string }
+  /** A part to press. */
+  | { kind: 'part'; id: string }
   /** On a breadboard: from one hole to another, for a leg or a new wire. */
   | { kind: 'plug'; from: string; to: string }
   /** On a circuit board: from one grid point to another. */
@@ -339,6 +341,119 @@ export const chapters: Chapter[] = [
           { switches: [false], lamps: ['dim'] },
           { switches: [true], lamps: ['bright'] },
         ],
+      },
+    ],
+  },
+  {
+    title: 'Voltage',
+    levels: [
+      {
+        id: 'measure-battery',
+        title: 'Measure the battery',
+        task: 'Measure the voltage of the battery.',
+        learned: 'This battery has a voltage of 4.5 volts. That is how hard it pushes the current.',
+        start: { parts: [part('b1', 'battery', -140, 0, 90), part('m1', 'meter', 120, 0, 90, { mode: 'V' })], wires: wires('b1.0 m1.0') },
+        stock: { battery: 1, meter: 1 },
+        rows: [{ meters: ['4.5 V'] }],
+        introduces: 'meter',
+        hint: { kind: 'connect', from: ['m1', 1], to: ['b1', 1] },
+      },
+      {
+        id: 'nine-volts',
+        title: 'Nine volts',
+        task: 'One battery is empty. Make the multimeter show 9 V.',
+        learned: 'Batteries in a row add up their voltages. The empty battery adds almost nothing.',
+        start: {
+          parts: [
+            part('b1', 'battery', -220, 0, 90), part('b2', 'battery', -100, 0, 90, { fault: true }), part('b3', 'battery', 20, 0, 90),
+            part('m1', 'meter', 180, 0, 90, { mode: 'V' }),
+          ],
+          wires: [],
+        },
+        stock: { battery: 3, meter: 1 },
+        rows: [{ meters: ['9 V'] }],
+      },
+      {
+        id: 'broken-bulb',
+        title: 'Broken bulb',
+        task: 'Find the broken bulb and replace that lamp.',
+        learned: 'The broken bulb is a gap in the circuit. The multimeter shows 4.5 V there and 0 V at the other lamps.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 20, 90), part('l1', 'lamp', -120, -100), part('l2', 'lamp', 40, -100, 0, { fault: true }), part('l3', 'lamp', 200, -100),
+            part('m1', 'meter', 40, 80, 0, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 l1.0', 'l1.1 l2.0', 'l2.1 l3.0', 'l3.1 b1.1'),
+        },
+        stock: { battery: 1, lamp: 4, meter: 1 },
+        rows: [{ lamps: ['lit', 'lit', 'lit'] }],
+      },
+      {
+        id: 'share-voltage',
+        title: 'Shared voltage',
+        task: 'Make the multimeter show 1.5 V.',
+        learned: 'Resistors in a row share the voltage. Equal resistors get equal parts.',
+        start: {
+          parts: [
+            part('b1', 'battery', -220, 20, 90), part('r1', 'resistor', -60, -120, 0, { ohms: 220 }), part('r2', 'resistor', 140, -120, 0, { ohms: 220 }),
+            part('m1', 'meter', 140, 20, 0, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 r2.0', 'r2.1 b1.1', 'r2.0 m1.0', 'r2.1 m1.1'),
+        },
+        stock: { battery: 1, resistor: 3, meter: 1 },
+        rows: [{ meters: ['1.5 V'] }],
+      },
+    ],
+  },
+  {
+    title: 'Current',
+    levels: [
+      {
+        id: 'measure-current',
+        title: 'Part of the path',
+        task: 'Measure the current through the lamp.',
+        learned: 'The current must flow through the multimeter, so the multimeter becomes a part of the path.',
+        start: {
+          parts: [battery, part('m1', 'meter', 0, 0, 0, { mode: 'A' }), lampRight],
+          wires: wires('b1.0 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, lamp: 1, meter: 1 },
+        rows: [{ lamps: ['lit'], meters: ['300 mA'] }],
+        hint: { kind: 'wire', id: 'w1' },
+      },
+      {
+        id: 'wrong-setting',
+        title: 'Wrong setting',
+        task: 'Find out why the lamp stays dark.',
+        learned: 'On V, a multimeter lets almost no current through. On A, it is like a wire.',
+        start: {
+          parts: [part('b1', 'battery', -200, 20, 90), part('m1', 'meter', 0, -100, 0, { mode: 'V' }), part('l1', 'lamp', 200, 20, 90)],
+          wires: wires('b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, lamp: 1, meter: 1 },
+        rows: [{ lamps: ['lit'], meters: ['300 mA'] }],
+        hint: { kind: 'part', id: 'm1' },
+      },
+      {
+        id: 'set-current',
+        title: 'The right resistor',
+        task: 'Choose a resistor so the multimeter shows 45 mA.',
+        learned: 'Half the resistance lets twice as much current through.',
+        start: { parts: [battery, part('m1', 'meter', 160, 0, 90, { mode: 'A' })], wires: wires('m1.1 b1.1') },
+        stock: { battery: 1, resistor: 1, meter: 1 },
+        rows: [{ meters: ['45 mA'] }],
+      },
+      {
+        id: 'double-current',
+        title: 'Twice the current',
+        task: 'Make the multimeter show 90 mA.',
+        learned: 'Each path carries 45 mA. The multimeter is in the shared path, so it shows the sum.',
+        start: {
+          parts: [part('b1', 'battery', -200, 20, 90), part('m1', 'meter', 0, -100, 0, { mode: 'A' }), part('r1', 'resistor', 200, 20, 90, { ohms: 100 })],
+          wires: wires('b1.0 m1.0', 'm1.1 r1.0', 'r1.1 b1.1'),
+        },
+        stock: { battery: 1, resistor: 2, meter: 1 },
+        rows: [{ meters: ['90 mA'] }],
       },
     ],
   },

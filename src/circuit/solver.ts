@@ -9,6 +9,12 @@ export const COIL_OHMS = 70
 /** Wires keep a tiny resistance so the current in every single wire is defined. */
 export const WIRE_OHMS = 0.001
 const CONTACT_OHMS = 0.001
+// An empty battery still shows a little voltage, but it cannot push any current worth mentioning.
+const EMPTY_VOLTS = 0.5
+const EMPTY_OHMS = 50
+// Measuring must not disturb the circuit: across a part almost nothing flows through the meter, in a path it is like a wire.
+const VOLTMETER_OHMS = 1e7
+const AMMETER_OHMS = 0.01
 
 // Red LED: about 1.9 V at 10 mA, plus the resistance of the chip and its legs.
 const LED_NVT = 0.05
@@ -54,6 +60,10 @@ interface Conductor {
   /** Norton source pushing current from b to a, inside the element. */
   source: number
 }
+
+const batteryOf = (p: Part) => (p.fault ? { volts: EMPTY_VOLTS, ohms: EMPTY_OHMS } : { volts: BATTERY_VOLTS, ohms: BATTERY_OHMS })
+const meterOhms = (p: Part) => (p.mode === 'A' ? AMMETER_OHMS : VOLTMETER_OHMS)
+const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
 
 /** Gaussian elimination in place. Circuit matrices are mostly zeros, so skipping them saves most of the work. */
 function solveLinear(m: Float64Array, rhs: Float64Array, n: number): boolean {
@@ -116,8 +126,9 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
   for (const p of circuit.parts) {
     const a = pin(p, 0)
     const b = pin(p, 1)
-    if (p.type === 'battery') add(a, b, 1 / BATTERY_OHMS, BATTERY_VOLTS / BATTERY_OHMS)
-    else if (p.type === 'lamp' && !p.out) add(a, b, 1 / LAMP_OHMS)
+    if (p.type === 'battery') add(a, b, 1 / batteryOf(p).ohms, batteryOf(p).volts / batteryOf(p).ohms)
+    else if (glows(p)) add(a, b, 1 / LAMP_OHMS)
+    else if (p.type === 'meter') add(a, b, 1 / meterOhms(p))
     else if (p.type === 'resistor') add(a, b, 1 / (p.ohms ?? DEFAULT_OHMS))
     else if (p.type === 'switch' && p.closed) add(a, b, 1 / CONTACT_OHMS)
     else if (p.type === 'capacitor' && memory) add(a, b, capacitance(p), capacitance(p) * (memory.charge[p.id] ?? 0))
@@ -183,8 +194,9 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
   for (const p of circuit.parts) {
     const v = volts[pin(p, 0)] - volts[pin(p, 1)]
     const reading: PartReading = { current: 0, volts: v }
-    if (p.type === 'battery') reading.current = (v - BATTERY_VOLTS) / BATTERY_OHMS
-    else if (p.type === 'lamp' && !p.out) reading.current = v / LAMP_OHMS
+    if (p.type === 'battery') reading.current = (v - batteryOf(p).volts) / batteryOf(p).ohms
+    else if (glows(p)) reading.current = v / LAMP_OHMS
+    else if (p.type === 'meter') reading.current = v / meterOhms(p)
     else if (p.type === 'resistor') reading.current = v / (p.ohms ?? DEFAULT_OHMS)
     else if (p.type === 'switch' && p.closed) reading.current = v / CONTACT_OHMS
     else if (p.type === 'capacitor' && memory) reading.current = capacitance(p) * (v - (memory.charge[p.id] ?? 0))

@@ -47,6 +47,9 @@ function useBadges(circuit: Circuit, counts: { switch?: number; lamp?: number })
   }, [circuit, counts.switch, counts.lamp])
 }
 
+/** Reasons that point at the multimeter. */
+const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh']
+
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
 export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
@@ -165,6 +168,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
   const planned = level.plan?.parts.find((p) => p.type === 'resistor' && !shown.parts.some((q) => q.id === p.id))
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
+    : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)
     : reason === 'touching' ? checkPcb(shown, level.plan!).bridges
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)

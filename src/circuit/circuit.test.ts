@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { board, wires } from '../levels/levels'
 import {
-  addToBoard, BOARD_PARTS, jump, looseHoles, moveOnBoard, plug, schematicOf, schematicSim, stripCurrents, turnOnBoard,
+  addToBoard, jump, looseHoles, moveOnBoard, plug, schematicOf, schematicSim, stripCurrents, turnOnBoard,
 } from './board'
-import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, removePart, rotatePart, startHistory, stepValue, toggleSwitch } from './edit'
+import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, removePart, rotatePart, setMode, startHistory, stepValue, toggleSwitch } from './edit'
 import { Engine } from './engine'
 import { tooClose, pinPosition, pinsOf } from './geometry'
 import { hole, holeName, HOLES, plugged, stripOf } from './holes'
+import { readingOf } from './meter'
 import { route } from './router'
-import { simulate } from './simulate'
+import { IDLE, simulate } from './simulate'
 import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
-import { EMPTY, PART_TYPES, type Circuit, type Part, type PartType, type Rotation } from './types'
+import { BOARD_PARTS, EMPTY, PART_TYPES, type Circuit, type Part, type PartType, type Rotation } from './types'
 
 const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
 const circuit = (parts: Part[], ...list: string[]): Circuit => ({ parts, wires: wires(...list) })
@@ -90,12 +91,12 @@ describe('solver', () => {
   it('converges and conserves current on random circuits', () => {
     let seed = 7
     const random = (n: number) => ((seed = (seed * 48271) % 2147483647), seed % n)
-    const types: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led']
+    const types: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'meter']
     for (let run = 0; run < 400; run++) {
       const count = 3 + random(8)
       let c: Circuit = { parts: [], wires: [] }
       for (let i = 0; i < count; i++) {
-        c.parts.push(part(`p${i}`, i === 0 ? 'battery' : types[random(5)], { closed: random(2) === 0, ohms: [10, 100, 1000][random(3)] }))
+        c.parts.push(part(`p${i}`, i === 0 ? 'battery' : types[random(6)], { closed: random(2) === 0, ohms: [10, 100, 1000][random(3)], mode: random(2) ? 'V' : 'A', fault: random(6) === 0 }))
       }
       for (let i = 0; i < count * 2; i++) {
         c = connect(c, { part: `p${random(count)}`, pin: random(2) as 0 | 1 }, { part: `p${random(count)}`, pin: random(2) as 0 | 1 })
@@ -113,6 +114,76 @@ describe('solver', () => {
         }
       }
     }
+  })
+})
+
+describe('multimeter', () => {
+  const m = (mode: 'V' | 'A') => part('m1', 'meter', { mode })
+  const shows = (c: Circuit) => readingOf(c.parts.find((p) => p.id === 'm1')!, simulate(c).parts.m1)
+  const loop = ['b1.0 l1.0', 'l1.1 b1.1']
+
+  it('measures voltage across a part without disturbing it', () => {
+    const c = circuit([b, l1, m('V')], ...loop, 'l1.0 m1.0', 'l1.1 m1.1')
+    expect(shows(c)).toBe('4.5 V')
+    expect(simulate(c).parts.l1.light).toBeCloseTo(simulate(circuit([b, l1], ...loop)).parts.l1.light, 5)
+    expect(shows(flipPart(c, 'm1'))).toBe('-4.5 V')
+    expect(shows(circuit([b, l1, m('V')], ...loop, 'l1.0 m1.0'))).toBe('0 V')
+    expect(shows(circuit([b, l1, m('V')], ...loop, 'l1.0 m1.0', 'b1.0 m1.1'))).toBe('0 V')
+  })
+
+  it('measures current in the path, and is a short circuit across the battery', () => {
+    const c = circuit([b, l1, m('A')], 'b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1')
+    expect(shows(c)).toBe('300 mA')
+    expect(shows(flipPart(c, 'm1'))).toBe('-300 mA')
+    expect(simulate(c).parts.l1.light).toBeGreaterThan(0.95)
+    const across = circuit([b, m('A')], 'b1.0 m1.0', 'm1.1 b1.1')
+    expect(shows(across)).toBe('MAX mA')
+    expect(simulate(across).status).toBe('short')
+  })
+
+  it('stops the current in the path when it is set to volts', () => {
+    const sim = simulate(circuit([b, l1, m('V')], 'b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'))
+    expect(sim.parts.l1.light).toBeLessThan(1e-9)
+    expect(sim.status).toBe('measuring')
+  })
+
+  it('shows as many digits as are worth comparing', () => {
+    const text = (mode: 'V' | 'A', value: number) => readingOf(m(mode), { ...IDLE, volts: value, current: value })
+    expect([4.4995, 9, 13.46, 0.04, -0.04, -2.25].map((v) => text('V', v))).toEqual(['4.5 V', '9 V', '13.5 V', '0 V', '0 V', '-2.2 V'])
+    expect([0.298, 0.0449, 0.00963, 0.0995, 1.234, 0.0000004, -0.0204].map((v) => text('A', v)))
+      .toEqual(['300 mA', '45 mA', '9.6 mA', '100 mA', '1230 mA', '0 mA', '-20 mA'])
+  })
+
+  it('finds an empty battery and a broken bulb', () => {
+    const empty = part('b1', 'battery', { fault: true })
+    expect(shows(circuit([empty, m('V')], 'b1.0 m1.0', 'm1.1 b1.1'))).toBe('0.5 V')
+    expect(simulate(circuit([empty, l1], ...loop)).parts.l1.light).toBeLessThan(0.01)
+    const broken = part('l2', 'lamp', { fault: true })
+    const chain = ['b1.0 l1.0', 'l1.1 l2.0', 'l2.1 b1.1']
+    expect(shows(circuit([b, l1, broken, m('V')], ...chain, 'l2.0 m1.0', 'l2.1 m1.1'))).toBe('4.5 V')
+    expect(shows(circuit([b, l1, broken, m('V')], ...chain, 'l1.0 m1.0', 'l1.1 m1.1'))).toBe('0 V')
+  })
+
+  it('follows a capacitor while it fills', () => {
+    const c = part('c1', 'capacitor', { uf: 10000 })
+    const engine = new Engine(circuit([b, part('r1', 'resistor', { ohms: 100 }), c, m('V')], 'b1.0 r1.0', 'r1.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'))
+    const volts = () => parseFloat(readingOf(m('V'), engine.sim.parts.m1))
+    engine.run(0.5)
+    const early = volts()
+    expect(early).toBeGreaterThan(1)
+    engine.run(8)
+    expect(early).toBeLessThan(3)
+    expect(volts()).toBe(4.5)
+  })
+
+  it('stays on the table, and keeps its setting when saved', () => {
+    const c = circuit([b, m('A')], 'b1.0 m1.0')
+    expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
+    expect(parseCircuit({ ...c, parts: [b, part('m1', 'meter')] })).toBeNull()
+    expect(parseCircuit({ parts: [{ ...m('V'), holes: [30, 40] }], wires: [], board: true })).toBeNull()
+    expect(parseCircuit({ parts: [{ ...m('V'), pads: [0, 4] }], wires: [], pcb: { cols: 9, rows: 7, sides: 1, copper: [] } })).toBeNull()
+    expect(setMode(c, 'm1', 'A')).toBe(c)
+    expect(setMode(c, 'm1', 'V').parts[1].mode).toBe('V')
   })
 })
 

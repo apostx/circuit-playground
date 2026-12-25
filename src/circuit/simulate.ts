@@ -7,9 +7,10 @@ import { key, type Circuit, type Part, type Terminal } from './types'
  * `stored`: the battery is cut off and a charged capacitor keeps things going.
  * `rattling`: a relay keeps switching itself off, too fast to follow by eye.
  * `polarity`: a capacitor is charged the wrong way round.
+ * `measuring`: no current flows, but a multimeter shows a voltage.
  */
 export type Status =
-  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'blinking' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
+  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'blinking' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
 
 export interface PartSim {
   current: number
@@ -40,7 +41,7 @@ export interface Sim {
 }
 
 export const FLOW_MIN = 0.0002
-const SHORT_AMPS = 5
+export const SHORT_AMPS = 5
 const LED_FULL_AMPS = 0.02
 const LED_MAX_AMPS = 0.04
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
@@ -88,6 +89,7 @@ export function statusOf(circuit: Circuit, parts: Sim['parts']): Status {
   if (circuit.parts.some((p) => parts[p.id].over)) return 'overload'
   if (batteries.some((b) => Math.abs(parts[b.id].current) > FLOW_MIN)) return 'closed'
   if (circuit.parts.some((p) => p.type === 'capacitor' && Math.abs(parts[p.id].current) > FLOW_MIN)) return 'stored'
+  if (circuit.parts.some((p) => p.type === 'meter' && p.mode === 'V' && Math.abs(parts[p.id].volts) >= 0.05)) return 'measuring'
   if (batteries.length === 0) return 'empty'
   // A full capacitor stops the current just like an LED that faces the wrong way.
   const stops = (p: Part) => parts[p.id].reversed || (p.type === 'capacitor' && parts[p.id].volts > 0.5)

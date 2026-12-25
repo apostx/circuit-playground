@@ -4,8 +4,9 @@ import {
   addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, toggleSwitch,
 } from '../circuit/edit'
 import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, type Box } from '../circuit/geometry'
+import { readingOf } from '../circuit/meter'
 import { addToPcb, takeOff } from '../circuit/pcb'
-import { looseTerminals, type Sim } from '../circuit/simulate'
+import { looseTerminals, partSim, type Sim } from '../circuit/simulate'
 import { sameTerminal, type Circuit, type PartType, type Point, type Terminal } from '../circuit/types'
 import { partText, relayPins, ui, type InfoTopic } from '../texts'
 import type { Hint } from '../levels/levels'
@@ -236,7 +237,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
 
   const pinName = (t: Terminal) => {
     const part = circuit.parts.find((p) => p.id === t.part)!
-    const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor'
+    const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor' || part.type === 'meter'
     const sign = part.type === 'relay' ? relayPins[t.pin] : polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
     return `${partText[part.type].name} ${badges?.[part.id] ?? ''} ${sign} ${ui.pin}`
   }
@@ -294,7 +295,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
         <g className="keys">
           {circuit.parts.map((p) => {
             const h = halfExtents(p)
-            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : formatValue(p)
+            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={p.x - h.x} y={p.y - h.y} width={2 * h.x} height={2 * h.y} rx="16" tabIndex={0} role="button"
@@ -346,9 +347,9 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
 }
 
 function HintHand({ hint, circuit, middle }: { hint: Hint; circuit: Circuit; middle: (id: string) => Point | null }) {
-  if (hint.kind !== 'wire' && hint.kind !== 'connect') return null
-  if (hint.kind === 'wire') {
-    const at = middle(hint.id)
+  if (hint.kind !== 'wire' && hint.kind !== 'part' && hint.kind !== 'connect') return null
+  if (hint.kind !== 'connect') {
+    const at = hint.kind === 'wire' ? middle(hint.id) : circuit.parts.find((p) => p.id === hint.id)
     return at && <g className="hand tap" transform={`translate(${at.x} ${at.y})`}><g><Hand /></g></g>
   }
   const a = terminalPosition(circuit, { part: hint.from[0], pin: hint.from[1] })

@@ -7,9 +7,6 @@ import {
 import { partSim, readWire, type Sim } from './simulate'
 import { key, RELAY, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
-/** Relays do not fit the holes of a breadboard. */
-export const BOARD_PARTS: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor']
-
 /** Batteries stand beside the board, where there is room for two. */
 export const MAX_BATTERIES = 2
 
