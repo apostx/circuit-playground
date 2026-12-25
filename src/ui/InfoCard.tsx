@@ -66,6 +66,12 @@ const IN_PATH: Circuit = {
   wires: wires('b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'),
 }
 
+/** To measure resistance, nothing but the multimeter may push a current. */
+const ALONE: Circuit = {
+  parts: [part('l1', 'lamp', -80, 0, 90), part('m1', 'meter', 100, 0, 90, { mode: 'Ω' })],
+  wires: wires('l1.0 m1.0', 'l1.1 m1.1'),
+}
+
 const { x, y, width, height } = regionOf(DEMO.pcb.pcb!)
 const demoBox = `${x - 30} ${y - 8} ${width + 60} ${height + 16}`
 
@@ -131,9 +137,9 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     relay: flick,
     meter: (
       <>
-        {[DEMO.meter, IN_PATH].map((c, i) => (
-          <button key={i} type="button" className="chunky" aria-pressed={circuit === c} aria-label={i === 0 ? ui.measure.V : ui.measure.A} onClick={() => setCircuit(c)}>
-            <b className="letter" translate="no">{i === 0 ? 'V' : 'A'}</b>
+        {([['V', DEMO.meter], ['A', IN_PATH], ['Ω', ALONE]] as const).map(([mode, c]) => (
+          <button key={mode} type="button" className="chunky" aria-pressed={circuit === c} aria-label={ui.measure[mode]} onClick={() => setCircuit(c)}>
+            <b className="letter" translate="no">{mode}</b>
           </button>
         ))}
       </>

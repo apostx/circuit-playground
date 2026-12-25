@@ -7,7 +7,7 @@ import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalP
 import { readingOf } from '../circuit/meter'
 import { addToPcb, takeOff } from '../circuit/pcb'
 import { looseTerminals, partSim, type Sim } from '../circuit/simulate'
-import { sameTerminal, type Circuit, type PartType, type Point, type Terminal } from '../circuit/types'
+import { sameTerminal, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
 import { partText, relayPins, ui, type InfoTopic } from '../texts'
 import type { Hint } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
@@ -33,12 +33,13 @@ export interface BenchProps {
   /** The breadboard or circuit board that `circuit` is the drawing of. All edits go there, and connections are only made on the board itself. */
   board?: Circuit
   plan?: Circuit
+  /** Parts that come back from the tray as they were. */
+  kept?: Part[]
   onEdit?: (c: Circuit) => void
   onOperate?: (c: Circuit) => void
   onInfo: (topic: InfoTopic) => void
   badges?: Record<string, number>
   marked?: string[]
-  /** Points at the contacts that touch nothing. */
   /** Parts whose loose ends are pointed out. */
   gaps?: string[]
   hint?: Hint
@@ -51,7 +52,7 @@ type Gesture =
   | { kind: 'wire'; from: Terminal; start: Point; at: Point; target: Terminal | null; moved: boolean }
   | { kind: 'part'; id: string; grab: Point; start: Point; at: Point; moved: boolean }
 
-export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, board, plan, ref }: BenchProps) {
+export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, board, plan, kept, ref }: BenchProps) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
@@ -103,7 +104,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   }))
 
   function place(type: PartType, at?: Point) {
-    let next = board ? (board.pcb ? addToPcb : addToBoard)(board, type, undefined, plan) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds)
+    let next = board ? (board.pcb ? addToPcb : addToBoard)(board, type, undefined, plan) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds, kept)
     if (next === source) return
     if (board && at) next = movePart(next, next.parts.at(-1)!.id, at.x, at.y, bounds)
     edit(next)

@@ -7,10 +7,11 @@ import { key, type Circuit, type Part, type Terminal } from './types'
  * `stored`: the battery is cut off and a charged capacitor keeps things going.
  * `rattling`: a relay keeps switching itself off, too fast to follow by eye.
  * `polarity`: a capacitor is charged the wrong way round.
- * `measuring`: no current flows, but a multimeter shows a voltage.
+ * `measuring`: no battery pushes a current, but a multimeter shows something.
+ * `live`: a battery disturbs a multimeter that is set to resistance.
  */
 export type Status =
-  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'blinking' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
+  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
 
 export interface PartSim {
   current: number
@@ -27,6 +28,8 @@ export interface PartSim {
   contact: number
   pulled: boolean
   rattling: boolean
+  /** Multimeters on Ω: infinite without a path, not a number when something else pushes current. */
+  ohms: number
 }
 
 export interface WireSim {
@@ -47,7 +50,7 @@ const LED_MAX_AMPS = 0.04
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
 const LAMP_MAX_LIGHT = 6
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, ohms: Infinity }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
@@ -56,9 +59,9 @@ export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
 /** Parts that behave differently from one moment to the next. Everything else settles at once. */
 export const isTimed = (c: Circuit) => c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay')
 
-export function readPart(part: Part, { current, volts, contact = 0 }: PartReading): PartSim {
+export function readPart(part: Part, { current, volts, contact = 0, ohms = Infinity }: PartReading): PartSim {
   const amps = Math.abs(current)
-  const base = { ...IDLE, current, volts, contact }
+  const base = { ...IDLE, current, volts, contact, ohms }
   switch (part.type) {
     case 'lamp': {
       const light = (amps * amps * LAMP_OHMS) / LAMP_FULL_WATTS
@@ -87,10 +90,13 @@ export function statusOf(circuit: Circuit, parts: Sim['parts']): Status {
   if (batteries.some((b) => parts[b.id].over)) return 'short'
   if (circuit.parts.some((p) => p.type === 'capacitor' && parts[p.id].over)) return 'polarity'
   if (circuit.parts.some((p) => parts[p.id].over)) return 'overload'
+  const probes = circuit.parts.filter((p) => p.type === 'meter' && p.mode === 'Ω').map((p) => parts[p.id])
+  if (probes.some((p) => Number.isNaN(p.ohms) && Math.abs(p.current) < FLOW_MIN)) return 'live'
   if (batteries.some((b) => Math.abs(parts[b.id].current) > FLOW_MIN)) return 'closed'
+  if (probes.some((p) => Number.isFinite(p.ohms))) return 'measuring'
   if (circuit.parts.some((p) => p.type === 'capacitor' && Math.abs(parts[p.id].current) > FLOW_MIN)) return 'stored'
   if (circuit.parts.some((p) => p.type === 'meter' && p.mode === 'V' && Math.abs(parts[p.id].volts) >= 0.05)) return 'measuring'
-  if (batteries.length === 0) return 'empty'
+  if (batteries.length === 0) return probes.length > 0 ? 'open' : 'empty'
   // A full capacitor stops the current just like an LED that faces the wrong way.
   const stops = (p: Part) => parts[p.id].reversed || (p.type === 'capacitor' && parts[p.id].volts > 0.5)
   return circuit.parts.some(stops) ? 'blocked' : 'open'

@@ -2,19 +2,29 @@ import { SHORT_AMPS, type PartSim } from './simulate'
 import type { Part } from './types'
 
 /** What a multimeter shows, exactly as on its display. Goals are written the same way. */
-export type Reading = `${number} V` | `${number} mA`
+export type Reading = `${number} ${'V' | 'mA' | 'Ω' | 'kΩ'}`
 
-/** Two or three digits are enough for real parts, and they are easy to compare. */
-function digits(part: Part, { volts, current }: PartSim): string {
-  if (part.mode !== 'A') return String(Math.round(volts * 10) / 10 || 0)
-  if (Math.abs(current) > SHORT_AMPS) return 'MAX'
+/** The knob position in which a multimeter can show this. */
+export const modeFor = (reading: Reading): Part['mode'] => (reading.endsWith('V') ? 'V' : reading.endsWith('A') ? 'A' : 'Ω')
+
+/** The number behind a reading, in volts, milliamperes or ohms. */
+export const amountOf = (reading: string): number => parseFloat(reading) * (reading.endsWith('kΩ') ? 1000 : 1)
+
+const round = (value: number, step: number) => Math.round(Math.round(value / step) * step * 100) / 100 || 0
+
+/** What the display says. Two or three digits are enough for real parts, and they are easy to compare. */
+export function display(part: Part, { volts, current, ohms }: PartSim): { digits: string; unit: string } {
+  if (part.mode === 'Ω') {
+    // Real multimeters show OL ("open line") too.
+    if (!Number.isFinite(ohms)) return { digits: Number.isNaN(ohms) ? 'Err' : 'OL', unit: 'Ω' }
+    return ohms >= 999.5 ? { digits: String(round(ohms / 1000, 0.01)), unit: 'kΩ' } : { digits: String(round(ohms, ohms >= 9.95 ? 1 : 0.1)), unit: 'Ω' }
+  }
+  if (part.mode !== 'A') return { digits: String(round(volts, 0.1)), unit: 'V' }
+  if (Math.abs(current) > SHORT_AMPS) return { digits: 'MAX', unit: 'mA' }
   const milliamps = current * 1000
   const size = Math.abs(milliamps)
-  const step = size >= 99.5 ? 10 : size >= 9.95 ? 1 : 0.1
-  return String(Math.round(Math.round(milliamps / step) * step * 10) / 10 || 0)
+  return { digits: String(round(milliamps, size >= 99.5 ? 10 : size >= 9.95 ? 1 : 0.1)), unit: 'mA' }
 }
-
-export const display = (part: Part, sim: PartSim) => ({ digits: digits(part, sim), unit: part.mode === 'A' ? 'mA' : 'V' })
 
 export function readingOf(part: Part, sim: PartSim): string {
   const { digits, unit } = display(part, sim)

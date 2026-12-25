@@ -461,6 +461,66 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Resistance',
+    levels: [
+      {
+        id: 'measure-ohms',
+        title: 'Unknown resistors',
+        task: 'Find the resistor with 220 Ω.',
+        learned: 'On Ω, the multimeter shows the resistance. It sends its own small current, so no battery is needed.',
+        start: {
+          parts: [
+            part('m1', 'meter', 0, 80, 0, { mode: 'Ω' }),
+            ...[1000, 47, 220].map((ohms, i) => part(`r${i + 1}`, 'resistor', -180 + 180 * i, -100, 0, { ohms, unmarked: true })),
+          ],
+          wires: [],
+        },
+        stock: { resistor: 3, meter: 1 },
+        rows: [{ meters: ['220 Ω'] }],
+        hint: { kind: 'connect', from: ['m1', 0], to: ['r1', 0] },
+      },
+      {
+        id: 'free-end',
+        title: 'Only the resistor',
+        task: 'Measure the resistor alone.',
+        learned: 'The multimeter must be the only thing that pushes current. Free one end of the part, and nothing else can disturb it.',
+        start: {
+          parts: [
+            part('b1', 'battery', -220, 0, 90), part('l1', 'lamp', -80, 0, 90), part('r1', 'resistor', 60, 0, 90, { ohms: 47, unmarked: true }),
+            part('m1', 'meter', 210, 0, 90, { mode: 'Ω' }),
+          ],
+          wires: wires('b1.0 l1.0', 'l1.1 b1.1', 'l1.0 r1.0', 'r1.1 l1.1', 'r1.0 m1.0', 'r1.1 m1.1'),
+        },
+        stock: { battery: 1, lamp: 1, resistor: 1, meter: 1 },
+        rows: [{ meters: ['47 Ω'] }],
+      },
+      {
+        id: 'add-ohms',
+        title: 'Add them up',
+        task: 'Make the multimeter show 570 Ω.',
+        learned: 'The current must pass through one resistor after the other, so their resistances add up.',
+        start: {
+          parts: [part('r1', 'resistor', -140, -80, 0, { ohms: 100 }), part('m1', 'meter', 0, 80, 0, { mode: 'Ω' })],
+          wires: wires('m1.0 r1.0'),
+        },
+        stock: { resistor: 2, meter: 1 },
+        rows: [{ meters: ['570 Ω'] }],
+      },
+      {
+        id: 'half-ohms',
+        title: 'Less resistance',
+        task: 'Make the multimeter show 50 Ω.',
+        learned: 'Two equal paths let twice as much current through. That is half the resistance.',
+        start: {
+          parts: [part('r1', 'resistor', 0, -120, 0, { ohms: 100 }), part('m1', 'meter', 0, 80, 0, { mode: 'Ω' })],
+          wires: wires('m1.0 r1.0', 'm1.1 r1.1'),
+        },
+        stock: { resistor: 2, meter: 1 },
+        rows: [{ meters: ['50 Ω'] }],
+      },
+    ],
+  },
+  {
     title: 'Capacitors',
     levels: [
       {

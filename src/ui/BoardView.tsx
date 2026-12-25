@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { partSim, type PartSim, type Sim } from '../circuit/simulate'
-import { DEFAULT_OHMS, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
+import type { Circuit, Part, PartType, Point } from '../circuit/types'
 import { BatteryBody, Bulb, CapacitorBody, formatValue, glow, LedBody, MeterBeside, ResistorBody, Smoke, SwitchBody } from '../parts/art'
 import { CABLES, Halos } from './CircuitView'
 import { Flow } from './Flow'
@@ -277,7 +277,7 @@ export function Body({ part, own, at: p, angle, meters = 'right' }: { part: Part
       body = <LedBody light={light} over={own.over} />
       break
     case 'resistor':
-      body = <ResistorBody ohms={part.ohms ?? DEFAULT_OHMS} />
+      body = <ResistorBody part={part} />
       break
     case 'capacitor':
       body = <CapacitorBody sim={own} />

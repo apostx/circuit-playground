@@ -29,7 +29,7 @@ export const ui = {
   less: 'Less',
   more: 'More',
   flip: 'Turn around',
-  measure: { V: 'Measure voltage', A: 'Measure current' },
+  measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
   noSmoke: 'Nothing overheats',
   allConnected: 'All pads are connected',
@@ -62,6 +62,7 @@ export const statusText = {
   closed: 'Closed circuit',
   stored: 'Running on stored charge',
   measuring: 'Measuring',
+  live: 'Disconnect the battery',
   blinking: 'Blinking',
   rattling: 'Switching too fast',
   short: 'Short circuit!',
@@ -93,6 +94,7 @@ export const reasonText = {
   readsLow: 'The multimeter shows too little.',
   readsHigh: 'The multimeter shows too much.',
   around: 'The current flows through the multimeter and around the light.',
+  live: 'The battery disturbs this measurement.',
   hidden: 'Something is broken inside. The multimeter can find it.',
   unknown: 'This circuit cannot be calculated.',
 }
@@ -163,9 +165,9 @@ export const partText = {
   ),
   meter: explain(
     'Multimeter',
-    'A multimeter measures what you cannot see and shows it as a number. Its knob has two positions: V measures voltage, A measures current.',
-    'Press V, then A. For voltage, connect it to both ends of a part. For current, make it a part of the path.',
-    'Voltage is the push of the battery, measured in volts (V). Current is measured in amperes (A). One ampere is 1000 milliamperes (mA). A minus sign means that the two wires are swapped. On A, the multimeter is like a plain wire, so connecting it directly from + to − is a short circuit.',
+    'A multimeter measures what you cannot see and shows it as a number. Its knob has three positions: V measures voltage, A measures current, Ω measures resistance.',
+    'Press V, A and Ω. For voltage, connect it to both ends of a part. For current, make it a part of the path. For resistance, disconnect the battery.',
+    'Voltage is the push of the battery, measured in volts (V). Current is measured in amperes (A). One ampere is 1000 milliamperes (mA). A minus sign means that the two wires are swapped. On A, the multimeter is like a plain wire, so connecting it directly from + to − is a short circuit. On Ω, it sends its own small current through the part. OL means that this current finds no path. Err means that a battery disturbs the measurement.',
   ),
   wire: explain(
     'Wire',

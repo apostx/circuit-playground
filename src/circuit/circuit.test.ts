@@ -11,7 +11,7 @@ import { readingOf } from './meter'
 import { route } from './router'
 import { IDLE, simulate } from './simulate'
 import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
-import { BOARD_PARTS, EMPTY, PART_TYPES, type Circuit, type Part, type PartType, type Rotation } from './types'
+import { BOARD_PARTS, EMPTY, PART_TYPES, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from './types'
 
 const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
 const circuit = (parts: Part[], ...list: string[]): Circuit => ({ parts, wires: wires(...list) })
@@ -118,7 +118,7 @@ describe('solver', () => {
 })
 
 describe('multimeter', () => {
-  const m = (mode: 'V' | 'A') => part('m1', 'meter', { mode })
+  const m = (mode: Part['mode']) => part('m1', 'meter', { mode })
   const shows = (c: Circuit) => readingOf(c.parts.find((p) => p.id === 'm1')!, simulate(c).parts.m1)
   const loop = ['b1.0 l1.0', 'l1.1 b1.1']
 
@@ -174,6 +174,73 @@ describe('multimeter', () => {
     engine.run(8)
     expect(early).toBeLessThan(3)
     expect(volts()).toBe(4.5)
+  })
+
+  describe('on ohms', () => {
+    const r = (id: string, ohms: number) => part(id, 'resistor', { ohms })
+    const [r1, r2] = [r('r1', 100), r('r2', 220)]
+
+    it('measures parts without a battery, alone, in a row and side by side', () => {
+      expect(shows(circuit([m('Ω')]))).toBe('OL Ω')
+      expect(shows(circuit([m('Ω')], 'm1.0 m1.1'))).toBe('0 Ω')
+      for (const ohms of RESISTOR_VALUES) {
+        const c = circuit([r('r1', ohms), m('Ω')], 'm1.0 r1.0', 'm1.1 r1.1')
+        expect(shows(c)).toBe(ohms === 1000 ? '1 kΩ' : `${ohms} Ω`)
+        expect(shows(flipPart(c, 'm1'))).toBe(shows(c))
+        expect(simulate(c).status).toBe('measuring')
+      }
+      expect(shows(circuit([l1, m('Ω')], 'm1.0 l1.0', 'm1.1 l1.1'))).toBe('15 Ω')
+      expect(shows(circuit([r1, r2, m('Ω')], 'm1.0 r1.0', 'r1.1 r2.0', 'r2.1 m1.1'))).toBe('320 Ω')
+      expect(shows(circuit([r2, r('r3', 1000), m('Ω')], 'm1.0 r2.0', 'r2.1 r3.0', 'r3.1 m1.1'))).toBe('1.22 kΩ')
+      expect(shows(circuit([r1, r2, m('Ω')], 'm1.0 r1.0', 'm1.1 r1.1', 'r1.0 r2.0', 'r2.1 r1.1'))).toBe('69 Ω')
+    })
+
+    it('finds gaps: a broken bulb, an open switch and an LED, which it is too weak for', () => {
+      const across = (p: Part) => simulate(circuit([p, m('Ω')], `m1.0 ${p.id}.0`, `m1.1 ${p.id}.1`))
+      for (const p of [part('l1', 'lamp', { fault: true }), part('s1', 'switch', { closed: false }), part('d1', 'led')]) {
+        expect(across(p).parts.m1.ohms).toBe(Infinity)
+        expect(across(p).status).toBe('open')
+      }
+      expect(across(part('s1', 'switch', { closed: true })).parts.m1.ohms).toBeCloseTo(0, 1)
+      // It never lights a lamp either.
+      expect(across(l1).parts.l1.light).toBeLessThan(0.004)
+    })
+
+    it('needs a circuit without a battery, and does not disturb one that has it', () => {
+      const lit = circuit([b, l1, m('Ω')], ...loop, 'l1.0 m1.0', 'l1.1 m1.1')
+      expect(shows(lit)).toBe('Err Ω')
+      expect(simulate(lit)).toMatchObject({ status: 'live' })
+      expect(simulate(lit).parts.l1.light).toBeCloseTo(simulate(circuit([b, l1], ...loop)).parts.l1.light, 5)
+      expect(shows(circuit([b, m('Ω')], 'b1.0 m1.0', 'b1.1 m1.1'))).toBe('Err Ω')
+      // One cut is enough, because the battery then has no way back.
+      expect(shows(removeWire(lit, 'w2'))).toBe('15 Ω')
+      // A battery that reaches the part with one end only is no problem.
+      expect(shows(circuit([b, l1, r1, m('Ω')], ...loop, 'r1.0 l1.0', 'r1.0 m1.0', 'r1.1 m1.1'))).toBe('100 Ω')
+    })
+
+    it('sees a capacitor fill up until nothing flows', () => {
+      const c = part('c1', 'capacitor', { uf: 1000 })
+      const engine = new Engine(circuit([c, m('Ω')], 'm1.0 c1.0', 'm1.1 c1.1'))
+      engine.run(0.02)
+      expect(engine.sim.parts.m1.ohms).toBeLessThan(100)
+      engine.run(0.1)
+      expect(engine.sim.parts.m1.ohms).toBeGreaterThan(100)
+      engine.run(2)
+      expect(readingOf(m('Ω'), engine.sim.parts.m1)).toBe('OL Ω')
+      // Charged by a battery, it pushes back at first.
+      const charged = new Engine(circuit([b, c, m('V')], 'b1.0 c1.0', 'b1.1 c1.1'))
+      charged.run(1)
+      charged.load(circuit([b, c, m('Ω')], 'm1.0 c1.0', 'm1.1 c1.1'))
+      charged.run(0.02)
+      expect(charged.sim).toMatchObject({ status: 'stored', parts: { m1: { ohms: NaN } } })
+      charged.run(3)
+      expect(readingOf(m('Ω'), charged.sim.parts.m1)).toBe('OL Ω')
+    })
+
+    it('works on a breadboard too', () => {
+      const c = board([{ ...l1 }, m('Ω')], ['c3 c6', 'e3 e6'])
+      expect(shows(c)).toBe('15 Ω')
+    })
   })
 
   it('fits on no circuit board, and keeps its setting when saved', () => {

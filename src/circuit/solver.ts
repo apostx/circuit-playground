@@ -15,6 +15,13 @@ const EMPTY_OHMS = 50
 // Measuring must not disturb the circuit: across a part almost nothing flows through the meter, in a path it is like a wire.
 const VOLTMETER_OHMS = 1e7
 const AMMETER_OHMS = 0.01
+// To measure resistance, the multimeter sends its own current. It is too weak to light a lamp or to open an LED.
+const PROBE_VOLTS = 0.4
+const PROBE_OHMS = 50
+/** From here on the display shows that there is no path at all. */
+const OPEN_OHMS = 1e5
+/** More than this between the two contacts comes from a battery and spoils the measurement. */
+const DISTURBING_VOLTS = 0.001
 
 // Red LED: about 1.9 V at 10 mA, plus the resistance of the chip and its legs.
 const LED_NVT = 0.05
@@ -42,6 +49,8 @@ export interface PartReading {
   volts: number
   /** Relays only: current from the lever into the contact it touches. */
   contact?: number
+  /** Multimeters on Ω only: infinite without a path, not a number when something else pushes current. */
+  ohms?: number
 }
 
 export interface Solution {
@@ -105,10 +114,27 @@ function limitJunction(next: number, previous: number): number {
 }
 
 /**
- * Nodal analysis with Newton iteration for LEDs. With a memory it computes the next moment (backward
- * Euler for capacitors), without one the state in which nothing changes any more.
+ * With a memory this computes the next moment, without one the state in which nothing changes any more.
+ * A multimeter on Ω first looks for a voltage from a battery, and only sends its own current when there is none.
  */
 export function solve(circuit: Circuit, memory?: Memory): Solution {
+  const probes = circuit.parts.filter((p) => p.type === 'meter' && p.mode === 'Ω').map((p) => p.id)
+  if (probes.length === 0) return analyse(circuit, memory)
+  const quiet = analyse(circuit, memory && { ...memory, dt: Infinity })
+  const sending = new Set(probes.filter((id) => Math.abs(quiet.parts[id].volts) < DISTURBING_VOLTS))
+  const solution = analyse(circuit, memory, sending)
+  for (const id of probes) solution.parts[id].ohms = sending.has(id) ? resistance(solution.parts[id]) : NaN
+  return solution
+}
+
+function resistance({ volts, current }: PartReading): number {
+  // A charged capacitor pushes back.
+  if (volts < -1e-6 || current > 1e-6) return NaN
+  return volts >= -current * OPEN_OHMS ? Infinity : Math.max(0, volts / -current)
+}
+
+/** Nodal analysis with Newton iteration for LEDs and backward Euler for capacitors. */
+function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solution {
   const node = new Map<string, number>()
   const name = (id: string) => void (node.has(id) || node.set(id, node.size))
   for (const p of circuit.parts) for (const t of pinsOf(p)) name(pinNode(p, t.pin))
@@ -120,6 +146,8 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
   const leds: { part: Part; a: number; mid: number; b: number; v: number }[] = []
   let n = node.size
 
+  // After an endless step every capacitor is full and blocks.
+  const charging = (p: Part) => p.type === 'capacitor' && !!memory && memory.dt < Infinity
   const capacitance = (p: Part) => ((p.uf ?? DEFAULT_UF) * 1e-6) / memory!.dt
   const contactPin = (p: Part) => (memory?.pulled[p.id] ? RELAY.pulled : RELAY.resting)
 
@@ -128,10 +156,11 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
     const b = pin(p, 1)
     if (p.type === 'battery') add(a, b, 1 / batteryOf(p).ohms, batteryOf(p).volts / batteryOf(p).ohms)
     else if (glows(p)) add(a, b, 1 / LAMP_OHMS)
+    else if (sending?.has(p.id)) add(a, b, 1 / PROBE_OHMS, PROBE_VOLTS / PROBE_OHMS)
     else if (p.type === 'meter') add(a, b, 1 / meterOhms(p))
     else if (p.type === 'resistor') add(a, b, 1 / (p.ohms ?? DEFAULT_OHMS))
     else if (p.type === 'switch' && p.closed) add(a, b, 1 / CONTACT_OHMS)
-    else if (p.type === 'capacitor' && memory) add(a, b, capacitance(p), capacitance(p) * (memory.charge[p.id] ?? 0))
+    else if (charging(p)) add(a, b, capacitance(p), capacitance(p) * (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
       add(a, b, 1 / COIL_OHMS)
       add(pin(p, RELAY.lever), pin(p, contactPin(p)), 1 / CONTACT_OHMS)
@@ -197,10 +226,11 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
     const reading: PartReading = { current: 0, volts: v }
     if (p.type === 'battery') reading.current = (v - batteryOf(p).volts) / batteryOf(p).ohms
     else if (glows(p)) reading.current = v / LAMP_OHMS
+    else if (sending?.has(p.id)) reading.current = (v - PROBE_VOLTS) / PROBE_OHMS
     else if (p.type === 'meter') reading.current = v / meterOhms(p)
     else if (p.type === 'resistor') reading.current = v / (p.ohms ?? DEFAULT_OHMS)
     else if (p.type === 'switch' && p.closed) reading.current = v / CONTACT_OHMS
-    else if (p.type === 'capacitor' && memory) reading.current = capacitance(p) * (v - (memory.charge[p.id] ?? 0))
+    else if (charging(p)) reading.current = capacitance(p) * (v - (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
       reading.current = v / COIL_OHMS
       reading.contact = (volts[pin(p, RELAY.lever)] - volts[pin(p, contactPin(p))]) / CONTACT_OHMS

@@ -3,7 +3,7 @@ import { statusText, ui } from '../texts'
 import { Blink, Bolt, BrokenRing, Drop, Gauge, Question, Redo, Restart, Ring, Trash, Undo } from './Icons'
 
 const STATUS_ICON = {
-  empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, measuring: Gauge, blinking: Blink, rattling: Blink,
+  empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, measuring: Gauge, live: Bolt, blinking: Blink, rattling: Blink,
   short: Bolt, overload: Bolt, polarity: Bolt, unknown: Question,
 }
 

@@ -1,4 +1,4 @@
-import type { Reading } from '../circuit/meter'
+import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
 import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
 import type { Light } from '../levels/evaluate'
@@ -16,6 +16,7 @@ interface Props {
   over?: boolean
   badge?: number
   ohms?: number
+  unmarked?: boolean
   rot?: Part['rot']
   /** What a multimeter shows. */
   reading?: Reading
@@ -38,10 +39,9 @@ const CROP: Record<PartType, string> = {
 const LARGE: PartType[] = ['relay', 'meter']
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, rot = 0, reading = '0 V', tight = false }: Props) {
-  const mode = reading.endsWith('V') ? 'V' : 'A'
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, mode }
-  const [volts, current] = [parseFloat(reading), parseFloat(reading) / 1000]
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, unmarked, rot = 0, reading = '0 V', tight = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, unmarked, mode: modeFor(reading) }
+  const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
@@ -51,7 +51,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
       })}
-      <PartArt part={part} sim={{ ...IDLE, light: amount, over, ...(type === 'meter' && { volts, current }) }} view={view} />
+      <PartArt part={part} sim={{ ...IDLE, light: amount, over, ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
       {badge !== undefined && (
         <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' ? 'translate(-34 -24)' : 'translate(29 -42)'}>
           <circle r="16" />
