@@ -141,8 +141,9 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
       leds.push({ part: p, a, mid, b, v: memory?.junction[p.id] ?? 0 })
     }
   }
-  const wireEnds = circuit.wires.map((w) => ({ id: w.id, a: node.get(endNode(w.a)), b: node.get(endNode(w.b)) }))
-  for (const w of wireEnds) if (w.a !== undefined && w.b !== undefined && w.a !== w.b) add(w.a, w.b, 1 / WIRE_OHMS)
+  const wireEnds = circuit.wires.map((w) => ({ id: w.id, a: node.get(endNode(w.a))!, b: node.get(endNode(w.b))!, fault: w.fault }))
+  const conducts = (w: (typeof wireEnds)[number]) => !w.fault && w.a !== undefined && w.b !== undefined && w.a !== w.b
+  for (const w of wireEnds) if (conducts(w)) add(w.a, w.b, 1 / WIRE_OHMS)
 
   // One reference node per electrically separate island keeps the matrix regular.
   const root = Array.from({ length: n }, (_, i) => i)
@@ -214,7 +215,7 @@ export function solve(circuit: Circuit, memory?: Memory): Solution {
 
   const wires: Solution['wires'] = {}
   for (const w of wireEnds) {
-    wires[w.id] = w.a === undefined || w.b === undefined || w.a === w.b ? 0 : (volts[w.a] - volts[w.b]) / WIRE_OHMS
+    wires[w.id] = conducts(w) ? (volts[w.a] - volts[w.b]) / WIRE_OHMS : 0
   }
   return { ok: converged, parts, wires, junction }
 }

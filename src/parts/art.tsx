@@ -316,6 +316,23 @@ function MeterPicture({ part, sim, upright, flow }: Inner) {
   )
 }
 
+/** The same multimeter beside a breadboard, with both sockets on the side where the cables leave. */
+export function MeterBeside({ part, sim, sockets }: { part: Part; sim: PartSim; sockets: { x: number; y: number }[] }) {
+  const inwards = (n: number) => (Math.abs(n) === 64 ? n * (56 / 64) : n)
+  const [plus, minus] = sockets.map((s) => `translate(${inwards(s.x)} ${inwards(s.y)})`)
+  return (
+    <>
+      <rect className="part-shadow" x="-58" y="-54" width="128" height="128" rx="20" />
+      <rect x="-64" y="-64" width="128" height="128" rx="20" fill={v('meter')} />
+      <MeterFace part={part} sim={sim} />
+      <g stroke={v('meter-label')} strokeWidth="3.5" strokeLinecap="round">
+        <path d="M-5 0H5M0-5V5" transform={plus} />
+        <path d="M-5 0H5" transform={minus} />
+      </g>
+    </>
+  )
+}
+
 function MeterFace({ part, sim }: { part: Part; sim: PartSim }) {
   const { digits, unit } = display(part, sim)
   const amps = part.mode === 'A'

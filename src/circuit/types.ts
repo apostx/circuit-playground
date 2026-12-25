@@ -37,6 +37,8 @@ export interface Wire {
   a: Terminal
   b: Terminal
   color: number
+  /** The metal inside is broken. Like the faults of parts, this cannot be seen, only measured. */
+  fault?: boolean
 }
 
 /** A printed circuit board: a grid of points with copper between some neighbours. See `pcb.ts`. */
@@ -63,9 +65,9 @@ export interface Point {
 }
 
 export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'meter']
-/** Relays do not fit the holes of a breadboard, and multimeters only measure on the table. */
-export const BOARD_PARTS: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor']
-export const PCB_PARTS: PartType[] = [...BOARD_PARTS, 'relay']
+/** Relays do not fit the holes of a breadboard, and nobody solders a multimeter to a circuit board. */
+export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
+export const PCB_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'meter')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
 export const DEFAULT_OHMS = 220
 export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]

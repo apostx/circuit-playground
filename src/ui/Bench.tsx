@@ -39,7 +39,8 @@ export interface BenchProps {
   badges?: Record<string, number>
   marked?: string[]
   /** Points at the contacts that touch nothing. */
-  gaps?: boolean
+  /** Parts whose loose ends are pointed out. */
+  gaps?: string[]
   hint?: Hint
   /** The time bar needs room at the top. */
   timed?: boolean
@@ -284,7 +285,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
         {fromAt && loose && <path className={`draft${target ? ' on' : ''}`} d={`M${fromAt.x} ${fromAt.y}L${loose.x} ${loose.y}`} />}
         {fromAt && <circle className="picked" cx={fromAt.x} cy={fromAt.y} r="19" />}
 
-        {gaps && looseTerminals(circuit).map((t) => {
+        {gaps && looseTerminals(circuit).filter((t) => gaps.includes(t.part)).map((t) => {
           const at = terminalPosition(circuit, t)
           return at && <circle key={`${t.part}${t.pin}`} className="gap" cx={at.x} cy={at.y} r="18" />
         })}

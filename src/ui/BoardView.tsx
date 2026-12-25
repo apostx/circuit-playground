@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { partSim, type PartSim, type Sim } from '../circuit/simulate'
-import { DEFAULT_OHMS, type Circuit, type Part, type Point } from '../circuit/types'
-import { BatteryBody, Bulb, CapacitorBody, formatValue, glow, LedBody, ResistorBody, Smoke, SwitchBody } from '../parts/art'
+import { DEFAULT_OHMS, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
+import { BatteryBody, Bulb, CapacitorBody, formatValue, glow, LedBody, MeterBeside, ResistorBody, Smoke, SwitchBody } from '../parts/art'
 import { CABLES, Halos } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -57,13 +57,41 @@ export interface Placement {
 }
 
 export const BATTERY_X = -184
-const batteryY = (index: number) => (index === 0 ? -66 : 62)
+const besideY = (index: number) => (index === 0 ? -66 : 62)
+
+/** Multimeters stand where the screen has more room: to the right of the board or below it. */
+export type MeterSide = 'right' | 'below'
+export const METER_ROOM = 106
+const METER_SIZE = 0.7
+/** On the picture of the multimeter: the sockets for + and −. */
+const SOCKETS: Record<MeterSide, [Point, Point]> = {
+  right: [{ x: -64, y: -20 }, { x: -64, y: 20 }],
+  below: [{ x: -20, y: -64 }, { x: 20, y: -64 }],
+}
+
+/** The cables of a multimeter are long enough for every hole. They leave in an arc and reach the hole from the side of the multimeter. */
+function meterPlace(index: number, side: MeterSide, [a, b]: Point[]): Placement {
+  const half = 64 * METER_SIZE
+  const body = side === 'right' ? { x: BOARD.x + 12 + half, y: besideY(index) } : { x: index === 0 ? 62 : -62, y: BOARD.y + 12 + half }
+  const [plus, minus] = SOCKETS[side].map((s) => ({ x: body.x + s.x * METER_SIZE, y: body.y + s.y * METER_SIZE }))
+  const bend = (socket: Point, hole: Point): [Point, Point] => {
+    const far = 0.4 * Math.hypot(socket.x - hole.x, socket.y - hole.y)
+    return side === 'right'
+      ? [{ x: socket.x - far, y: socket.y }, { x: hole.x + 0.5 * far + 8, y: hole.y - 0.3 * far - 14 }]
+      : [{ x: socket.x, y: socket.y - far }, { x: hole.x + 0.3 * far + 8, y: hole.y + 0.5 * far + 14 }]
+  }
+  const [out, down] = bend(plus, a)
+  const [away, back] = bend(minus, b)
+  return { body, half: { x: half, y: half }, light: body, angle: 0, leads: [bezier(a, down, out, plus), bezier(minus, away, back, b)] }
+}
 
 /** Where the body of a part sits between its two holes, and how the legs reach them. */
-export function placementOf(part: Part, circuit: Circuit): Placement {
+export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'right'): Placement {
   const [a, b] = part.holes!.map(holePosition)
+  const index = circuit.parts.filter((p) => p.type === part.type).indexOf(part)
+  if (part.type === 'meter') return meterPlace(index, side, [a, b])
   if (part.type === 'battery') {
-    const y = batteryY(circuit.parts.filter((p) => p.type === 'battery').indexOf(part))
+    const y = besideY(index)
     const [top, bottom] = [{ x: BATTERY_X, y: y - 46 }, { x: BATTERY_X, y: y + 42 }]
     // The narrow gap between battery and board is where a cable climbs back up.
     const climb = (p: Point) => bezier(bottom, { x: BATTERY_X + 6, y: bottom.y + 56 }, { x: -138, y: bottom.y - 10 }, p)
@@ -123,15 +151,23 @@ interface Props {
   lit?: string[]
   badges?: Record<string, number>
   marked?: string[]
+  meters?: MeterSide
 }
 
-export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, marked = [] }: Props) {
-  const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOf(part, circuit) }))
+/** What stands beside the board is connected by coloured cables instead of legs. */
+const CABLE_COLORS: Partial<Record<PartType, [string, string]>> = {
+  battery: ['#ff6b4a', 'var(--cable-minus)'],
+  meter: ['var(--meter-plus)', 'var(--meter-minus)'],
+}
+
+export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, marked = [], meters }: Props) {
+  const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOf(part, circuit, meters) }))
   const used = new Set(circuit.parts.flatMap((p) => p.holes ?? []).concat(circuit.wires.flatMap((w) => [w.a.pin, w.b.pin])).map(stripOf))
   const tips = [
-    ...circuit.parts.flatMap((p) => p.holes!.map((h, pin) => ({ h, color: p.type === 'battery' ? (pin === 0 ? '#ff6b4a' : 'var(--cable-minus)') : 'var(--metal)' }))),
+    ...circuit.parts.flatMap((p) => p.holes!.map((h, pin) => ({ h, color: CABLE_COLORS[p.type]?.[pin] ?? 'var(--metal)' }))),
     ...circuit.wires.flatMap((w) => [w.a.pin, w.b.pin].map((h) => ({ h, color: CABLES[w.color] }))),
   ]
+  const leadsOf = (list: typeof placed) => list.map(({ part, own, leads }) => <Leads key={part.id} part={part} own={own} leads={leads} />)
   const rail = (y: number, color: string) => <path d={`M-140 ${y}H140`} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
 
   return (
@@ -157,7 +193,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
 
       <Halos parts={circuit.parts} sim={sim} strength={0.9} size={0.62} at={(p) => placed.find((q) => q.part === p)!.light} />
 
-      {placed.map(({ part, own, leads }) => <Leads key={part.id} part={part} own={own} leads={leads} />)}
+      {leadsOf(placed.filter(({ part }) => part.type !== 'meter'))}
       {circuit.wires.map((w) => {
         const line = jumperCurve(holePosition(w.a.pin), holePosition(w.b.pin))
         const { current = 0, hot = false } = sim.wires[w.id] ?? {}
@@ -169,6 +205,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
           </g>
         )
       })}
+      {leadsOf(placed.filter(({ part }) => part.type === 'meter'))}
       {tips.map(({ h, color }) => {
         const p = holePosition(h)
         return <circle key={h} className="tip" cx={p.x} cy={p.y} r="4.5" fill={color} />
@@ -179,7 +216,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
         return (
           <g key={part.id} className={`part ${part.type}${marked.includes(part.id) ? ' marked' : ''}`}>
             {ring && <rect className="part-ring" x={body.x - half.x - 5} y={body.y - half.y - 5} width={2 * half.x + 10} height={2 * half.y + 10} rx="12" />}
-            <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} />
+            <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} />
             {(part.type === 'led' || part.type === 'capacitor') && <Plus lead={leads[0].points} />}
             {label && <text className="value on-board" x={body.x + (half.x < half.y ? half.x + 5 : 0)} y={body.y + (half.x < half.y ? 4 : half.y + 11)} style={half.x < half.y ? { textAnchor: 'start' } : undefined}>{label}</text>}
             {badges?.[part.id] !== undefined && (
@@ -204,14 +241,16 @@ function Plus({ lead }: { lead: Point[] }) {
 }
 
 export function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, Curve] }) {
-  const cable = part.type === 'battery'
-  const colors = cable ? ['#ff6b4a', 'var(--cable-minus)'] : ['var(--metal)', 'var(--metal)']
+  const cable = CABLE_COLORS[part.type]
+  const colors = cable ?? ['var(--metal)', 'var(--metal)']
   return (
-    <g className={`leads${cable ? ' cable' : ''}`}>
+    <g className={`leads ${part.type}${cable ? ' cable' : ''}`}>
       {leads.map((lead, i) => (
         <g key={i}>
           <path className="lead-edge" d={lead.d} />
           <path className="lead-core" d={lead.d} stroke={colors[i]} />
+          {/* The handle of the probe, just above the hole. */}
+          {part.type === 'meter' && <path className="probe" d={lead.d} stroke={colors[i]} pathLength={lead.length} strokeDasharray={`20 ${lead.length}`} strokeDashoffset={i === 0 ? -10 : 30 - lead.length} />}
           {!(part.type === 'lamp' && part.out) && <Flow d={lead.d} length={lead.length} current={own.current} hot={own.over} />}
         </g>
       ))}
@@ -219,7 +258,7 @@ export function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [
   )
 }
 
-export function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at: Point; angle: number }) {
+export function Body({ part, own, at: p, angle, meters = 'right' }: { part: Part; own: PartSim; at: Point; angle: number; meters?: MeterSide }) {
   const upright = `rotate(${-angle})`
   const light = glow(own.light)
   let body: ReactNode
@@ -243,6 +282,9 @@ export function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at
     case 'capacitor':
       body = <CapacitorBody sim={own} />
       break
+    case 'meter':
+      body = <MeterBeside part={part} sim={own} sockets={SOCKETS[meters]} />
+      break
     case 'switch':
       body = (
         <>
@@ -251,7 +293,7 @@ export function Body({ part, own, at: p, angle }: { part: Part; own: PartSim; at
         </>
       )
   }
-  const scale = part.type === 'battery' ? 1 : part.type === 'led' ? 0.8 : SIZE
+  const scale = part.type === 'battery' ? 1 : part.type === 'led' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
   return (
     <g className="art picture" transform={`translate(${p.x} ${p.y}) rotate(${angle}) scale(${scale})`}>
       {body}

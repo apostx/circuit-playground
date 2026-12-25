@@ -68,6 +68,9 @@ export const board = (parts: Part[], holes: string[], ...list: string[]): Circui
   board: true,
 })
 
+/** Breaks a wire on the inside, where only a multimeter finds it. */
+const withFault = (id: string, c: Circuit): Circuit => ({ ...c, wires: c.wires.map((w) => (w.id === id ? { ...w, fault: true } : w)) })
+
 /** Copper lines written as "3,0 3,4 7,4", by column and row. With a leading "_" they are on the bottom side. */
 export const lines = (c: Circuit, ...list: string[]): Circuit =>
   list.reduce((sofar, text) => {
@@ -707,6 +710,61 @@ export const chapters: Chapter[] = [
           { switches: [true], leds: ['lit'], seconds: 1.6 },
           { switches: [false], leds: ['fading'] },
         ],
+      },
+    ],
+  },
+  {
+    title: 'Measuring a breadboard',
+    levels: [
+      {
+        id: 'probe-strips',
+        title: 'Two probes',
+        task: 'Make the multimeter show 4.5 V.',
+        learned: 'All holes of a strip have the same voltage, so any free hole will do.',
+        start: board([battery, part('m1', 'meter', 40, 0, 90, { mode: 'V' })], ['a4 j10', 'c7 c10']),
+        stock: { battery: 1, meter: 1 },
+        rows: [{ meters: ['4.5 V'] }],
+        hint: { kind: 'plug', from: 'c7', to: 'c4' },
+      },
+      {
+        id: 'broken-wire',
+        title: 'Broken wire',
+        task: 'Find the broken wire and replace it.',
+        learned: 'The broken wire is a gap in the circuit. The multimeter shows 4.5 V between its two ends.',
+        start: withFault('w3', board(
+          [battery, part('l1', 'lamp', 0, -140), part('l2', 'lamp', 200, 0, 90), part('m1', 'meter', 0, 40, 0, { mode: 'V' })],
+          ['+1 -1', 'c3 c6', 'h6 h10', 'i12 i14'], '+3 a3', 'd6 g6', 'f10 e10', 'a10 -10',
+        )),
+        stock: { battery: 1, lamp: 2, meter: 1 },
+        rows: [{ lamps: ['lit', 'lit'] }],
+      },
+      {
+        id: 'open-path',
+        title: 'Open the path',
+        task: 'Measure the current of the LED.',
+        learned: 'To measure current, open the path and put the multimeter into the gap.',
+        start: board(
+          [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90), part('m1', 'meter', 0, 40, 0, { mode: 'A' })],
+          ['+1 -1', 'c3 c7', 'd7 d9', 'h9 h12'], '+3 a3', '-9 a9',
+        ),
+        stock: { battery: 1, resistor: 1, led: 1, meter: 1 },
+        rows: [{ leds: ['lit'], meters: ['11 mA'] }],
+      },
+      {
+        id: 'board-divider',
+        title: 'Unequal shares',
+        task: 'Build the circuit from the schematic.',
+        learned: 'The larger resistor gets the larger share of the voltage.',
+        start: board([battery], ['+1 -1']),
+        plan: {
+          parts: [
+            battery, part('r1', 'resistor', -40, -140, 0, { ohms: 100 }), part('r2', 'resistor', 80, 0, 90, { ohms: 220 }),
+            part('m1', 'meter', 220, 0, 90, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 r2.0', 'r2.1 b1.1', 'r2.0 m1.0', 'r2.1 m1.1'),
+        },
+        stock: { battery: 1, resistor: 2, meter: 1 },
+        rows: [{ meters: ['3.1 V'] }],
       },
     ],
   },

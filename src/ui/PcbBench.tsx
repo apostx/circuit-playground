@@ -280,7 +280,7 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)} onPointerLeave={() => setHover(null)}
       >
         <Backdrop box={viewBox} view="picture" />
-        <PcbLayers circuit={shown} sim={visible} side={side} check={check} selected={selected} badges={badges} marked={marked} gaps={gaps} parts={side === 1 || line ? 'faint' : 'solid'} />
+        <PcbLayers circuit={shown} sim={visible} side={side} check={check} selected={selected} badges={badges} marked={marked} gaps={!!gaps} parts={side === 1 || line ? 'faint' : 'solid'} />
 
         {partners.map((point) => <circle key={point} className="partner" {...at(point)} r="13" />)}
         {line && line.length > 1 && <path className="drawn" d={copperPath(b, line)} />}

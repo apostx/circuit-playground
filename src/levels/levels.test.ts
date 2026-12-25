@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, updatePart } from '../circuit/edit'
-import { plug, schematicOf } from '../circuit/board'
+import { addToBoard, plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
+import { readingOf } from '../circuit/meter'
 import { checkPcb, cut, takeOff, turnOnPcb } from '../circuit/pcb'
+import { simulate } from '../circuit/simulate'
 import type { Circuit, Part, PartType } from '../circuit/types'
-import { evaluate } from './evaluate'
+import { evaluate, openParts } from './evaluate'
 import { board, chapters, jumpers, levels, lines, pcb, stockLeft, wires, type Level } from './levels'
 
 const build = (id: string) => {
@@ -159,6 +161,25 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
   'board-afterglow': (l) => [
     board(l.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'c9 c11', 'e5 -5'], '+2 a2', '-11 a11'),
   ],
+  'probe-strips': (l) => [
+    plug(plug(l.start, { part: 'm1', pin: 0 }, hole('c4')), { part: 'm1', pin: 1 }, hole('f10')),
+    { ...l.start, wires: jumpers('d4 d7', 'e10 f10') },
+  ],
+  'broken-wire': (l) => [
+    { ...l.start, wires: [...l.start.wires.filter((w) => !w.fault), { ...jumpers('g10 d10')[0], id: 'w3' }] },
+    // The broken wire may stay in the board.
+    { ...l.start, wires: [...l.start.wires, { ...jumpers('g10 d10')[0], id: 'w5' }] },
+  ],
+  'open-path': (l) => [
+    // Instead of a wire, or between two legs that shared a strip.
+    board(l.start.parts, ['+1 -1', 'c3 c7', 'd7 d9', '+5 b3'], '-9 a9'),
+    board(l.start.parts, ['+1 -1', 'c3 c6', 'd7 d9', 'b6 b7'], '+3 a3', '-9 a9'),
+  ],
+  'board-divider': (l) => [
+    board(l.plan!.parts, ['+1 -1', 'c3 c7', 'd7 d11', 'b7 b11'], '+3 a3', '-11 a11'),
+    // The multimeter may touch the rail as well.
+    board(l.plan!.parts, ['+1 -1', '+7 c7', 'd7 -7', 'b7 -14']),
+  ],
   'copper-line': (l) => [lines(l.start, '3,0 3,4'), lines(l.start, '3,0 1,0 1,6 3,6 3,4')],
   'copper-detour': (l) => [
     lines(l.start, '7,0 9,0 9,7 3,7 3,5'),
@@ -300,7 +321,8 @@ describe('evaluator feedback', () => {
     expect(at(battery, battery.start)).toBe('gap')
     const done = solutions['measure-battery'](battery)[0]
     expect(at(battery, flipPart(done, 'm1'))).toBe('swapped')
-    expect(at(battery, more(battery.start, [], 'b1.0 m1.1'))).toBe('readsLow')
+    expect(at(battery, more(battery.start, [], 'b1.0 m1.1'))).toBe('gap')
+    expect(at(battery, more(done, [], 'b1.0 m1.1'))).toBe('short')
     // Set to A, it is a wire across the battery.
     expect(run(battery, setMode(done, 'm1', 'A'))).toMatchObject({ safe: 'fail', failure: { reason: 'short' } })
     expect(at(battery, setMode(battery.start, 'm1', 'A'))).toBe('wrongMode')
@@ -320,6 +342,51 @@ describe('evaluator feedback', () => {
     const right = solutions['set-current'](set)[0]
     expect(at(set, stepValue(right, 'r1', 1))).toBe('readsLow')
     expect(at(set, stepValue(right, 'r1', -1))).toBe('readsHigh')
+  })
+
+  it('explains measuring on a breadboard', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason
+    const strips = build('probe-strips')
+    expect(at(strips, strips.start)).toBe('gap')
+    expect(at(strips, flipPart(solutions['probe-strips'](strips)[0], 'm1'))).toBe('swapped')
+    // On the same column, but on the other side of the trench.
+    expect(at(strips, plug(strips.start, { part: 'm1', pin: 0 }, hole('c4')))).toBe('gap')
+
+    const wire = build('broken-wire')
+    expect(run(wire, wire.start).failure).toEqual({ row: 0, reason: 'hidden' })
+    expect(openParts(wire.start, wire.rows)).toEqual([])
+    expect(at(wire, removeWire(wire.start, 'w4'))).toBe('gap')
+    // Moving an end does not repair it, and only the broken wire has a voltage between its ends.
+    expect(at(wire, plug(wire.start, { wire: 'w3', end: 'a' }, hole('g10')))).toBe('hidden')
+    const reads = (a: string, b: string) => {
+      const c = plug(plug(wire.start, { part: 'm1', pin: 0 }, hole(a)), { part: 'm1', pin: 1 }, hole(b))
+      return readingOf(c.parts.find((p) => p.id === 'm1')!, simulate(c).parts.m1)
+    }
+    expect([reads('+5', 'b3'), reads('b3', 'b6'), reads('b6', 'j6'), reads('j6', 'j10'), reads('j10', 'b10'), reads('b10', '-5')])
+      .toEqual(['0 V', '0 V', '0 V', '0 V', '4.5 V', '0 V'])
+
+    const path = build('open-path')
+    expect(at(path, path.start)).toBe('gap')
+    const across = plug(plug(path.start, { part: 'm1', pin: 0 }, hole('b7')), { part: 'm1', pin: 1 }, hole('b9'))
+    expect(run(path, across)).toMatchObject({ safe: 'pass', failure: { reason: 'around' } })
+    expect(at(path, setMode(across, 'm1', 'V'))).toBe('wrongMode')
+    const divider = build('board-divider')
+    // The tray hands out the parts of the schematic, one after the other.
+    const placed = addToBoard(addToBoard(divider.start, 'resistor', undefined, divider.plan), 'resistor', undefined, divider.plan)
+    expect(placed.parts.slice(1).map((p) => [p.id, p.ohms])).toEqual([['r1', 100], ['r2', 220]])
+    const cutOff = plug(solutions['board-divider'](divider)[0], { part: 'r1', pin: 0 }, hole('c2'))
+    expect(at(divider, cutOff)).toBe('gap')
+    expect(openParts(cutOff, divider.rows)).toEqual(['r1'])
+    expect(at(divider, stepValue(solutions['board-divider'](divider)[0], 'r1', 1))).toBe('readsLow')
+  })
+
+  it('finds hidden faults on the table too, and ignores a multimeter that lies around', () => {
+    const bulb = build('broken-bulb')
+    expect(run(bulb, bulb.start).failure).toEqual({ row: 0, reason: 'hidden' })
+    expect(openParts(bulb.start, bulb.rows)).toEqual([])
+    expect(run(bulb, removeWire(bulb.start, bulb.start.wires[0].id)).failure).toEqual({ row: 0, reason: 'gap' })
+    const nine = build('nine-volts')
+    expect(run(nine, nine.start).failure).toEqual({ row: 0, reason: 'gap' })
   })
 
   it('sees two legs in one strip, and a loop broken by the trench', () => {
