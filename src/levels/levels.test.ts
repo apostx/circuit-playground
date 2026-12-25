@@ -190,16 +190,32 @@ describe('evaluator feedback', () => {
   it('explains lights that change with time', () => {
     const glow = build('afterglow')
     const wired = solutions.afterglow(glow)[0]
-    expect(run(glow, glow.start).failure).toEqual({ row: 1, reason: 'tooShort' })
-    expect(run(glow, flipPart(wired, 'c1')).failure).toEqual({ row: 0, reason: 'polarity' })
-    expect(run(glow, more(wired, [], 's1.0 s1.1')).failure).toEqual({ row: 1, reason: 'staysOn' })
-    expect(run(build('longer'), build('longer').start).failure).toEqual({ row: 1, reason: 'tooShort' })
+    expect(run(glow, glow.start).failure).toEqual({ row: 2, reason: 'tooShort' })
+    expect(run(glow, flipPart(wired, 'c1')).failure).toEqual({ row: 1, reason: 'polarity' })
+    expect(run(glow, more(wired, [], 's1.0 s1.1')).failure).toEqual({ row: 0, reason: 'bypass' })
+    expect(run(build('longer'), build('longer').start).failure).toEqual({ row: 2, reason: 'tooShort' })
+    const flash = build('one-flash')
+    expect(run(flash, flash.start).failure).toEqual({ row: 1, reason: 'staysOn' })
 
     const blinker = build('blinker')
     expect(run(blinker, blinker.start).failure).toEqual({ row: 0, reason: 'tooFast' })
     const slow = solutions.blinker(blinker)[0]
     expect(run(blinker, updatePart(slow, 'c1', (p) => ({ ...p, uf: 470 }))).failure).toEqual({ row: 0, reason: 'tooFast' })
     expect(run(blinker, updatePart(slow, 'r1', (p) => ({ ...p, ohms: 220 }))).failure).toEqual({ row: 0, reason: 'noBlink' })
+  })
+
+  it('wants a glow from stored charge, not from the battery filling the capacitor', () => {
+    const failure = { row: 0, reason: 'bypass' }
+    const loop = build('afterglow').start
+    for (const id of ['afterglow', 'longer']) {
+      // Across the switch, and across the switch and the resistor.
+      for (const end of ['s1.1', 'd1.0']) {
+        expect(run(build(id), more(loop, [extra('c1', 'capacitor', { uf: 10000 })], 's1.0 c1.0', `c1.1 ${end}`)).failure, `${id} ${end}`).toEqual(failure)
+      }
+    }
+    const last = build('board-afterglow')
+    const across = updatePart(board(last.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'c9 c11', 'e2 e5'], '+2 a2', '-11 a11'), 'c1', (p) => ({ ...p, uf: 10000 }))
+    expect(run(last, across).failure).toEqual(failure)
   })
 
   it('sees two legs in one strip, and a loop broken by the trench', () => {

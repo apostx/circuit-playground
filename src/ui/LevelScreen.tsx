@@ -123,6 +123,8 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       setReason(failure.reason)
       setPhase('failed')
       // Leave the circuit in the state that went wrong, so the reason stays visible.
+      // The first goal went wrong with empty capacitors. By now they have filled up.
+      if (timed && failure.row === 0) restart()
       setStaged(applyRow(circuit, rows[failure.row], report.roles))
     }
   }
