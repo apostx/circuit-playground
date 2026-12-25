@@ -19,6 +19,7 @@
   --chapter-0: #2f6bea; --chapter-1: #0f7f62; --chapter-2: #b65508; --chapter-3: #7a4be0;
   --chapter-4: #11789c; --chapter-5: #cc3a7c; --chapter-6: #2d7a3e; --chapter-7: #4b50d6;
   --chapter-8: #9a3fb5; --chapter-9: #1f6fb5; --chapter-10: #0d7a74; --chapter-11: #b5472f;
+  --chapter-12: #6a55c9;
 
   --page: #fff; --canvas: #2f6bea; --dot: rgb(255 255 255 / .2); --paper: #fdfdf8; --rule: #cbdff0;
   --bar: #fff; --panel: #fff; --field: #f1f3fa; --button: #e9ecf6; --tool: #2a2350;
@@ -96,10 +97,14 @@
 
 /* The few things a variable cannot say */
 [data-theme='toy'] .screen { --canvas: var(--chapter, var(--chapter-0)); }
-[data-theme='toy'] .picture .wire-edge { stroke: color-mix(in srgb, var(--cable) 62%, #1b1450); }
-[data-theme='toy'] .picture .wire-core { stroke-width: 11; }
-[data-theme='toy'] .picture .wire-shine { display: inline; }
+/* The schematic to build from lies on a picture screen, but its lines stay thin. */
+[data-theme='toy'] .picture:where(:not(.screen)) .wire-edge { stroke: color-mix(in srgb, var(--cable) 62%, #1b1450); }
+[data-theme='toy'] .picture:where(:not(.screen)) .wire-core { stroke-width: 11; }
+[data-theme='toy'] .picture:where(:not(.screen)) .wire-shine { display: inline; }
+/* A white wire would vanish on white plastic. */
+[data-theme='toy'] .breadboard { --cable-3: #35c78f; }
 [data-theme='toy'] .breadboard .wire-edge { stroke: color-mix(in srgb, var(--cable) 62%, #1b1450); stroke-width: 9; }
+[data-theme='toy'] .breadboard .wire-core { stroke-width: 6; }
 [data-theme='toy'] .picture .wire.hot .wire-edge { stroke: #fff; }
 [data-theme='toy'] .part-shadow { stroke: none; }
 [data-theme='toy'] .ask { background: var(--chapter, var(--chapter-0)); color: #fff; }

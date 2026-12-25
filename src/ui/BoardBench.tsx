@@ -1,16 +1,17 @@
 import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
-  addToBoard, canPlug, jump, leadHole, looseHoles, moveOnBoard, nearestHole, plug, turnOnBoard,
+  addToBoard, canPlug, isBeside, jump, leadHole, looseHoles, moveOnBoard, nearestHole, plug, turnOnBoard,
 } from '../circuit/board'
 import { removePart, removeWire, toggleSwitch } from '../circuit/edit'
 import { distanceToPath, type Box } from '../circuit/geometry'
-import { COLS, colOf, hole, holeAt, holeName, holePosition, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
+import { readingOf } from '../circuit/meter'
+import { COLS, colOf, hole, holeAt, holeName, holePosition, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Point } from '../circuit/types'
 import { partText, ui } from '../texts'
 import { formatValue } from '../parts/art'
 import { PullHand } from './Bench'
-import { BOARD, BoardLayers, jumperCurve, placementOf } from './BoardView'
+import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
 import { Backdrop, fit, PartTools, Tool, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
@@ -39,11 +40,19 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
-  const { scale, viewBox } = useMemo(() => {
+  const measures = [circuit, plan].some((c) => c?.parts.some((p) => p.type === 'meter'))
+  const { scale, viewBox, meters } = useMemo(() => {
     // On small screens large holes matter more than keeping the last rows clear of the toolbar.
-    const roomy = fit(REGION, size, timed)
-    return roomy.scale >= 1 ? roomy : fit(REGION, size, timed, 14)
-  }, [size, timed])
+    const place = (region: Box, meters: MeterSide) => {
+      const roomy = fit(region, size, timed)
+      // A multimeter below the board must stay clear of it, because the toolbar turns its knob.
+      return { ...(roomy.scale >= 1 || meters === 'below' ? roomy : fit(region, size, timed, 14)), meters }
+    }
+    if (!measures) return place(REGION, 'right')
+    const right = place({ ...REGION, width: REGION.width + METER_ROOM }, 'right')
+    const below = place({ ...REGION, height: REGION.height + METER_ROOM }, 'below')
+    return below.scale > right.scale ? below : right
+  }, [size, timed, measures])
   const [gesture, now, setGesture] = useGesture<Gesture>()
   const [pending, setPending] = useState<Held | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -107,7 +116,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
 
   const bodyAt = (p: Point) =>
     circuit.parts.findLast((part) => {
-      const { body, half } = placementOf(part, circuit)
+      const { body, half } = placementOf(part, circuit, meters)
       return Math.abs(p.x - body.x) <= half.x + 3 && Math.abs(p.y - body.y) <= half.y + 3
     })
 
@@ -129,7 +138,8 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     const p = toLocal(e.clientX, e.clientY)
     svg.current!.setPointerCapture(e.pointerId)
     const body = bodyAt(p)
-    const tip = nearestHole(p, Math.max(9, 13 / scale), (h) => used.has(h))
+    // Generous for fingers, but never so far that a lead takes the touch meant for the next hole.
+    const tip = nearestHole(p, Math.min(0.95 * PITCH, Math.max(9, 13 / scale)), (h) => used.has(h))
     const lead = tip === null ? undefined : used.get(tip)
     if (lead && (!body || ownerOf(lead) === body.id)) return hold({ lead }, p, null)
     if (body) {
@@ -264,20 +274,20 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)} onPointerLeave={() => setHover(null)}
       >
         <Backdrop box={viewBox} view="picture" />
-        <BoardLayers circuit={shown} sim={visible} xray={xray} selected={selected} badges={badges} marked={marked} lit={[...new Set(lit)]} />
+        <BoardLayers circuit={shown} sim={visible} xray={xray} selected={selected} badges={badges} marked={marked} lit={[...new Set(lit)]} meters={meters} />
 
         {rubber && <path className="draft" d={`M${holePosition(from(rubber.held)).x} ${holePosition(from(rubber.held)).y}L${rubber.at.x} ${rubber.at.y}`} />}
         {start !== null && !(target !== null && holding && 'lead' in holding.held) && <circle className="picked" {...at(holePosition(start))} r="10" />}
         {target !== null && <circle className="picked" {...at(holePosition(target))} r="10" />}
 
-        {gaps && looseHoles(circuit).map((h) => <circle key={h} className="gap" {...at(holePosition(h))} r="13" />)}
+        {gaps && looseHoles(circuit).filter((h) => gaps.includes(ownerOf(used.get(h)!))).map((h) => <circle key={h} className="gap" {...at(holePosition(h))} r="13" />)}
         {!gesture && !pending && !selected && hint?.kind === 'plug' && <PullHand a={holePosition(hole(hint.from))} b={holePosition(hole(hint.to))} size={12} />}
 
         {/* Pointers are handled on the whole board. These targets serve the keyboard and screen readers. */}
         <g className="keys">
           {circuit.parts.map((p) => {
-            const { body, half } = placementOf(p, circuit)
-            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : formatValue(p)
+            const { body, half } = placementOf(p, circuit, meters)
+            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
@@ -307,7 +317,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       {!gesture && selectedPart && (
         <div className="toolbar" role="toolbar">
           <PartTools circuit={circuit} part={selectedPart} onEdit={edit} onOperate={onOperate} />
-          {selectedPart.type !== 'battery' && <Tool label={ui.rotate} onClick={() => edit(turnOnBoard(circuit, selectedPart.id))}><Rotate /></Tool>}
+          {!isBeside(selectedPart.type) && <Tool label={ui.rotate} onClick={() => edit(turnOnBoard(circuit, selectedPart.id))}><Rotate /></Tool>}
           <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
           <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
         </div>

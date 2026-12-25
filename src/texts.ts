@@ -92,6 +92,8 @@ export const reasonText = {
   swapped: 'The two wires of the multimeter are swapped.',
   readsLow: 'The multimeter shows too little.',
   readsHigh: 'The multimeter shows too much.',
+  around: 'The current flows through the multimeter and around the light.',
+  hidden: 'Something is broken inside. The multimeter can find it.',
   unknown: 'This circuit cannot be calculated.',
 }
 

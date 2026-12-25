@@ -3,10 +3,10 @@ import { board, wires } from '../levels/levels'
 import {
   addToBoard, jump, looseHoles, moveOnBoard, plug, schematicOf, schematicSim, stripCurrents, turnOnBoard,
 } from './board'
-import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, removePart, rotatePart, setMode, startHistory, stepValue, toggleSwitch } from './edit'
+import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, removePart, removeWire, rotatePart, setMode, startHistory, stepValue, toggleSwitch } from './edit'
 import { Engine } from './engine'
 import { tooClose, pinPosition, pinsOf } from './geometry'
-import { hole, holeName, HOLES, plugged, stripOf } from './holes'
+import { hole, holeName, holePosition, HOLES, plugged, stripOf } from './holes'
 import { readingOf } from './meter'
 import { route } from './router'
 import { IDLE, simulate } from './simulate'
@@ -176,11 +176,10 @@ describe('multimeter', () => {
     expect(volts()).toBe(4.5)
   })
 
-  it('stays on the table, and keeps its setting when saved', () => {
+  it('fits on no circuit board, and keeps its setting when saved', () => {
     const c = circuit([b, m('A')], 'b1.0 m1.0')
     expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
     expect(parseCircuit({ ...c, parts: [b, part('m1', 'meter')] })).toBeNull()
-    expect(parseCircuit({ parts: [{ ...m('V'), holes: [30, 40] }], wires: [], board: true })).toBeNull()
     expect(parseCircuit({ parts: [{ ...m('V'), pads: [0, 4] }], wires: [], pcb: { cols: 9, rows: 7, sides: 1, copper: [] } })).toBeNull()
     expect(setMode(c, 'm1', 'A')).toBe(c)
     expect(setMode(c, 'm1', 'V').parts[1].mode).toBe('V')
@@ -415,7 +414,7 @@ describe('breadboard', () => {
     for (let i = 0; i < 400; i++) {
       const id = c.parts[random(c.parts.length)].id
       const kind = random(7)
-      if (kind === 0 && c.parts.length < 14) c = addToBoard(c, BOARD_PARTS[1 + random(5)], random(2) ? undefined : { x: random(300) - 150, y: random(300) - 150 })
+      if (kind === 0 && c.parts.length < 14) c = addToBoard(c, BOARD_PARTS[1 + random(6)], random(2) ? undefined : { x: random(300) - 150, y: random(300) - 150 })
       else if (kind === 1) c = moveOnBoard(c, id, random(300) - 150, random(300) - 150)
       else if (kind === 2) c = turnOnBoard(c, id)
       else if (kind === 3) c = flipPart(c, id)
@@ -447,7 +446,40 @@ describe('breadboard', () => {
       expect(looseHoles(c)).toEqual(expect.arrayContaining(holes!))
       expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
     }
-    expect(c.parts).toHaveLength(8)
+    expect(c.parts).toHaveLength(9)
+  })
+
+  it('has room for two multimeters beside it, with cables for every hole', () => {
+    const one = addToBoard(working, 'meter')
+    expect(simulate(one).parts.d1.current).toBeCloseTo(simulate(working).parts.d1.current, 6)
+    expect(moveOnBoard(one, 'm1', 40, 40)).toBe(one)
+    expect(turnOnBoard(one, 'm1')).toBe(one)
+    // Its probes never start under a body, where they would be hard to grab.
+    const holes = one.parts.at(-1)!.holes!.map(holePosition)
+    const body = holePosition(hole('c5'))
+    for (const h of holes) expect(Math.hypot(h.x - body.x, h.y - body.y)).toBeGreaterThan(40)
+    const far = plug(plug(one, { part: 'm1', pin: 0 }, hole('+14')), { part: 'm1', pin: 1 }, hole('j1'))
+    expect(far.parts.at(-1)!.holes).toEqual([hole('+14'), hole('j1')])
+    const two = addToBoard(far, 'meter')
+    expect(two.parts).toHaveLength(5)
+    expect(addToBoard(two, 'meter')).toBe(two)
+    // Across the LED, and into the path of the current.
+    const v = plug(plug(one, { part: 'm1', pin: 0 }, hole('b7')), { part: 'm1', pin: 1 }, hole('b9'))
+    expect(readingOf(v.parts.at(-1)!, simulate(v).parts.m1)).toBe('2 V')
+    const cutOpen = { ...one, wires: one.wires.slice(1) }
+    const a = setMode(plug(plug(cutOpen, { part: 'm1', pin: 0 }, hole('+3')), { part: 'm1', pin: 1 }, hole('a3')), 'm1', 'A')
+    expect(readingOf(a.parts.at(-1)!, simulate(a).parts.m1)).toBe('11 mA')
+    expect(simulate(a).parts.d1.current).toBeCloseTo(simulate(working).parts.d1.current, 4)
+  })
+
+  it('keeps a wire broken wherever it goes, until it is replaced', () => {
+    const broken: Circuit = { ...working, wires: working.wires.map((w) => (w.id === 'w1' ? { ...w, fault: true } : w)) }
+    expect(simulate(broken)).toMatchObject({ status: 'open', wires: { w1: { current: 0 } } })
+    expect(parseCircuit(JSON.parse(JSON.stringify(broken)))).toEqual(broken)
+    expect(simulate(plug(broken, { wire: 'w1', end: 'b' }, hole('b3'))).status).toBe('open')
+    expect(simulate(jump(removeWire(broken, 'w1'), hole('+3'), hole('a3'))).status).toBe('closed')
+    // The schematic draws it like a good wire.
+    expect(schematicOf(broken).wires).toEqual(schematicOf(working).wires)
   })
 
   it('finds legs that touch nothing', () => {

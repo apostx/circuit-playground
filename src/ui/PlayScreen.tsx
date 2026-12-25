@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { MAX_BATTERIES } from '../circuit/board'
+import { noRoom } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
 import { addToPcb, type Side } from '../circuit/pcb'
 import { BOARD_PARTS, EMPTY, EMPTY_BOARD, EMPTY_PCB, PART_TYPES, PCB_PARTS, type Circuit, type Part, type PartType } from '../circuit/types'
@@ -63,9 +63,8 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
   const redo = () => dispatch({ type: 'redo' })
   useHistoryKeys(undo, redo)
   const full = circuit.parts.length >= (board ? MAX_ON_BOARD : MAX_PARTS)
-  const batteries = circuit.parts.filter((p) => p.type === 'battery').length
   // A circuit board is full when there is no free place for a part.
-  const none = (type: PartType) => full || (pcb ? addToPcb(circuit, type) === circuit : board && type === 'battery' && batteries >= MAX_BATTERIES)
+  const none = (type: PartType) => full || (pcb ? addToPcb(circuit, type) === circuit : board && noRoom(circuit, type))
 
   return (
     <main className={`screen play ${view}`}>

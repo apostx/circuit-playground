@@ -4,19 +4,22 @@ import { groups } from './groups'
 import {
   COLS, colOf, end, endNode, holeAt, holePosition, HOLES, PITCH, pinNode, plugged, ROWS, rowOf, STRIPS, stripOf, type Lead,
 } from './holes'
-import { partSim, readWire, type Sim } from './simulate'
+import { looseTerminals, partSim, readWire, type Sim } from './simulate'
 import { key, RELAY, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
-/** Batteries stand beside the board, where there is room for two. */
-export const MAX_BATTERIES = 2
+/** Batteries and multimeters stand beside the board, where there is room for two of each. */
+const MAX_BESIDE = 2
+export const isBeside = (type: PartType) => type === 'battery' || type === 'meter'
+export const noRoom = (c: Circuit, type: PartType) => isBeside(type) && c.parts.filter((p) => p.type === type).length >= MAX_BESIDE
 
-/** How far apart the legs start, and how far they can be bent, in holes. The battery has long cables. */
+/** How far apart the legs start, and how far they can be bent, in holes. Batteries and multimeters have long cables. */
 const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   lamp: { span: 3, reach: 7 },
   switch: { span: 3, reach: 6 },
   resistor: { span: 4, reach: 7 },
   led: { span: 2, reach: 6 },
   capacitor: { span: 3, reach: 6 },
+  meter: { span: 3, reach: Infinity },
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -109,23 +112,25 @@ export function home(c: Circuit, part: Part, plan?: Circuit): { x: number; y: nu
   return nearestFree({ ...part, ...wanted }, c.parts)
 }
 
-/** Adds a part near a point, or without one at a place where it does not touch anything yet. */
+/** Adds a part near a point, or without one at a place where it does not touch anything yet. With a plan, it is the next part of the plan. */
 export function addToBoard(c: Circuit, type: PartType, at?: Point, plan?: Circuit): Circuit {
-  const part = newPart(c, type)
+  if (noRoom(c, type)) return c
+  const part = plan?.parts.find((p) => p.type === type && !c.parts.some((q) => q.id === p.id)) ?? newPart(c, type)
   const used = plugged(c)
   let holes: number[] | null
   if (type === 'battery') {
-    if (c.parts.filter((p) => p.type === 'battery').length >= MAX_BATTERIES) return c
     const free = (row: number) => Array.from({ length: COLS }, (_, col) => holeAt(row, col)).find((h) => !used.has(h))
     const pair = [free(0), free(1)]
     holes = pair.every((h) => h !== undefined) ? (pair as number[]) : null
   } else {
     const busy = new Set([...used.keys()].map(stripOf))
     const target = at ?? { x: 0, y: -30 }
-    const bodies = c.parts.filter((p) => p.type !== 'battery').map((p) => middle(p.holes!))
+    const bodies = c.parts.filter((p) => !isBeside(p.type)).map((p) => middle(p.holes!))
     holes = best(seats(c, type, 0, LEGS[type]!.span), (option) => {
       const crowded = at ? 0 : option.filter((h) => busy.has(stripOf(h)) || rowOf(h) < 2).length
-      const covered = !at && bodies.some((p) => distance(p, middle(option)) < 75) ? 2 : 0
+      // A body must not hide other bodies, and a probe must not end up under one, where nobody can grab it.
+      const covered = type === 'meter' ? (option.some((h) => bodies.some((p) => distance(p, holePosition(h)) < 45)) ? 0.5 : 0)
+        : !at && bodies.some((p) => distance(p, middle(option)) < 75) ? 2 : 0
       return (crowded + covered) * 1000 + distance(middle(option), target)
     })
   }
@@ -134,10 +139,10 @@ export function addToBoard(c: Circuit, type: PartType, at?: Point, plan?: Circui
   return { ...c, parts: [...c.parts, { ...part, x, y, rot, holes }] }
 }
 
-/** Moves a part with both legs, keeping their distance. */
+/** Moves a part with both legs, keeping their distance. What stands beside the board stays there. */
 export function moveOnBoard(c: Circuit, id: string, dx: number, dy: number): Circuit {
   const part = c.parts.find((p) => p.id === id)
-  if (!part?.holes || part.type === 'battery') return c
+  if (!part?.holes || isBeside(part.type)) return c
   const [a, b] = part.holes
   const from = holePosition(a)
   const holes = best(seats(without(c, id), part.type, rowOf(b) - rowOf(a), colOf(b) - colOf(a)), ([h]) =>
@@ -148,7 +153,7 @@ export function moveOnBoard(c: Circuit, id: string, dx: number, dy: number): Cir
 /** A quarter turn, to the nearest place with room for it. */
 export function turnOnBoard(c: Circuit, id: string): Circuit {
   const part = c.parts.find((p) => p.id === id)
-  if (!part?.holes || part.type === 'battery') return c
+  if (!part?.holes || isBeside(part.type)) return c
   const centre = middle(part.holes)
   const [a, b] = part.holes
   let [rows, cols] = [rowOf(b) - rowOf(a), colOf(b) - colOf(a)]
@@ -169,6 +174,13 @@ export function looseHoles(c: Circuit): number[] {
   const count = new Map<string, number>()
   for (const h of plugged(c).keys()) count.set(stripOf(h), (count.get(stripOf(h)) ?? 0) + 1)
   return c.parts.flatMap((p) => p.holes ?? []).filter((h) => count.get(stripOf(h)) === 1)
+}
+
+/** Parts with an end that touches nothing else, on the table or on a board. */
+export function looseParts(c: Circuit): string[] {
+  if (!c.board) return [...new Set(looseTerminals(c).map((t) => t.part))]
+  const loose = new Set(looseHoles(c))
+  return c.parts.filter((p) => p.holes!.some((h) => loose.has(h))).map((p) => p.id)
 }
 
 export interface Segment {
@@ -207,6 +219,7 @@ export function stripCurrents(c: Circuit, sim: Sim): Segment[] {
 /**
  * The same circuit as a schematic. Parts keep their own place in the drawing, and every group of joined
  * strips or copper lines becomes the shortest set of lines between its pins. A misplaced leg shows up as a wrong line.
+ * A broken wire is drawn like a good one, just as it looks on the board.
  */
 export function schematicOf(c: Circuit): Circuit {
   const { find, join } = groups<string>()

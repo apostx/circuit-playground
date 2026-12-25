@@ -5,7 +5,7 @@ import { checkPcb, runsOf, type Side } from '../circuit/pcb'
 import { isTimed } from '../circuit/simulate'
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { reasonText, ui, type InfoTopic } from '../texts'
-import { applyRow, evaluate, holdOf, naturalRoles, type Reason, type Verdict } from '../levels/evaluate'
+import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type Verdict } from '../levels/evaluate'
 import { chapterOf, hasStates, levels, stockLeft, type Level } from '../levels/levels'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { chapterColor } from '../theme'
@@ -48,7 +48,7 @@ function useBadges(circuit: Circuit, counts: { switch?: number; lamp?: number })
 }
 
 /** Reasons that point at the multimeter. */
-const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh']
+const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'around']
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
@@ -184,11 +184,13 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
   // The tray of a circuit board goes away when everything is placed. That leaves more room for drawing.
+  // Breadboards only need that on very small screens.
   const items = trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type), ohms: type === 'resistor' ? planned?.ohms : undefined }))
-  const drawing = layout && items.every((item) => item.left <= 0)
+  const placed = !!level.plan && items.every((item) => item.left <= 0)
+  const drawing = layout && placed
 
   return (
-    <main className={`screen ${view}${layout ? ' copper' : ''}${drawing ? ' drawing' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(layout && roomFor(level.start.pcb!, timedLevel)) }}>
+    <main className={`screen ${view}${layout ? ' copper' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(layout && roomFor(level.start.pcb!, timedLevel)) }}>
       <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
@@ -200,7 +202,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       <section className="stage">
         <Workbench
           ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
-          gaps={reason === 'gap' || reason === 'unconnected'} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
+          gaps={reason === 'gap' || reason === 'unconnected' ? openParts(shown, rows) : undefined} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
         />
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}

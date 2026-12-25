@@ -1,13 +1,18 @@
 import { useMemo, useRef } from 'react'
 import { inNetColors, netsOf } from '../circuit/pcb'
-import type { Sim } from '../circuit/simulate'
+import { simulate, type Sim } from '../circuit/simulate'
 import { key, type Circuit } from '../circuit/types'
 import { ui } from '../texts'
 import { CircuitLayers, useRoutes } from './CircuitView'
 import { Close, Zoom } from './Icons'
-import { circuitBox } from './stage'
+import { circuitBox, union } from './stage'
 
-const STILL: Sim = { status: 'open', parts: {}, wires: {} }
+/** Nothing moves or lights up on paper. Only the multimeters show what they will read. */
+function still(plan: Circuit): Sim {
+  const meters = plan.parts.filter((p) => p.type === 'meter')
+  const { parts } = meters.length > 0 ? simulate(plan) : { parts: {} as Sim['parts'] }
+  return { status: 'open', parts: Object.fromEntries(meters.map((p) => [p.id, { ...parts[p.id], current: p.mode === 'A' ? parts[p.id].current : 0 }])), wires: {} }
+}
 
 interface Props {
   plan: Circuit
@@ -23,11 +28,16 @@ function Sheet({ plan: given, colored, net }: Props) {
     const nets = netsOf(given)
     return given.wires.filter((w) => nets.get(key(w.a)) === net).map((w) => w.id)
   }, [given, net])
+  const sim = useMemo(() => still(given), [given])
   const routes = useRoutes(plan)
-  const box = useMemo(() => circuitBox(plan.parts, routes, 12)!, [plan, routes])
+  const box = useMemo(() => {
+    // The number of an upright multimeter stands next to it.
+    const numbers = plan.parts.filter((p) => p.type === 'meter' && p.rot % 180 !== 0).map((p) => ({ x: p.x, y: p.y - 12, width: 116, height: 24 }))
+    return [circuitBox(plan.parts, routes, 12)!, ...numbers].reduce(union)
+  }, [plan, routes])
   return (
     <svg className={colored ? 'nets' : undefined} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} aria-hidden="true">
-      <CircuitLayers circuit={plan} sim={STILL} routes={routes} view="schematic" lit={lit} />
+      <CircuitLayers circuit={plan} sim={sim} routes={routes} view="schematic" lit={lit} />
     </svg>
   )
 }

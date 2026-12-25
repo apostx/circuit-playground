@@ -1,8 +1,8 @@
-import { selfShorted } from '../circuit/board'
+import { looseParts, selfShorted } from '../circuit/board'
 import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
 import { readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
-import { FLOW_MIN, isTimed, looseTerminals, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
+import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import type { Circuit, PartType } from '../circuit/types'
 
 /**
@@ -32,7 +32,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'readsLow' | 'readsHigh' | 'unknown'
+  | 'readsLow' | 'readsHigh' | 'around' | 'hidden' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -224,9 +224,13 @@ function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Readin
   if (shown === expected) return null
   if (shown === `-${expected}`) return 'swapped'
   const value = Math.abs(parseFloat(shown))
-  if (value === 0 && looseTerminals(circuit).some((t) => t.part === id)) return 'gap'
+  if (value === 0 && looseParts(circuit).length > 0) return 'gap'
   return value < parseFloat(expected) ? 'readsLow' : 'readsHigh'
 }
+
+/** On A, a multimeter is like a wire: placed across a light, it takes the current away. */
+const isAround = (trace: Trace, circuit: Circuit) =>
+  circuit.parts.some((p) => p.type === 'meter' && p.mode === 'A' && Math.abs(partSim(trace.end, p.id).current) > FLOW_MIN)
 
 function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowResult {
   if (trace.end.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
@@ -241,7 +245,7 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowRe
   for (const [id, expected] of targets) {
     if (!id) return { verdict: 'fail', reason: 'missing' }
     const reason = expected && judge(trace, id, expected, row.glow)
-    if (reason) return { verdict: 'fail', reason }
+    if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
   for (const { id, expected } of meters) {
     const reason = id ? judgeMeter(trace, circuit, id, expected) : 'missing'
@@ -279,6 +283,12 @@ export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit): Report 
     ...report, failure, passed: report.passed && connected && apart,
     layout: { connected: connected ? 'pass' : 'fail', apart: apart ? 'pass' : 'fail' },
   }
+}
+
+/** Parts with loose ends that matter. A multimeter may lie around unless a goal asks what it shows. */
+export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
+  const idle = rows.some((r) => r.meters) ? [] : idsOf(circuit, 'meter')
+  return looseParts(circuit).filter((id) => !idle.includes(id))
 }
 
 function operate(circuit: Circuit, rows: Row[]): Report {
@@ -319,6 +329,8 @@ function operate(circuit: Circuit, rows: Row[]): Report {
       }
     }
   }
+  // Nothing hangs loose, so the gap must be inside a part or a wire.
+  if (best!.failure?.reason === 'gap' && openParts(circuit, rows).length === 0 && [...circuit.parts, ...circuit.wires].some((x) => x.fault)) best!.failure.reason = 'hidden'
   // Two legs in one strip explain a failure better than anything the lights do.
   if (best!.failure && best!.failure.reason !== 'unknown' && selfShorted(circuit).length > 0) best!.failure.reason = 'sameStrip'
   return best!
