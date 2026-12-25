@@ -207,7 +207,7 @@ interface Footprint {
 
 const inLine = (steps: number, across: number): Footprint => ({ pads: [[0, 0], [steps, 0]], room: [steps / 2 + 0.45, across] })
 
-const FOOTPRINTS: Record<PartType, Footprint> = {
+const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   battery: inLine(4, 0.45),
   lamp: inLine(4, 1.05),
   switch: inLine(4, 0.7),
@@ -225,7 +225,7 @@ const quarter = ([x, y]: [number, number], turns: number): [number, number] => {
 
 /** The pads of a part whose first pad sits at a column and row, or null when one of them would miss the board. */
 export function padsAt(b: Pcb, type: PartType, col: number, row: number, turn: Rotation): number[] | null {
-  const spots = FOOTPRINTS[type].pads.map((p) => quarter(p, turn / 90)).map(([x, y]) => [col + x, row + y])
+  const spots = FOOTPRINTS[type]!.pads.map((p) => quarter(p, turn / 90)).map(([x, y]) => [col + x, row + y])
   return spots.every(([x, y]) => inside(b, x, y)) ? spots.map(([x, y]) => pointAt(b, x, y)) : null
 }
 
@@ -243,7 +243,7 @@ export function middleOf(b: Pcb, pads: number[]): Point {
 }
 
 function roomOf(b: Pcb, type: PartType, pads: number[]) {
-  const [along, across] = FOOTPRINTS[type].room
+  const [along, across] = FOOTPRINTS[type]!.room
   const upright = turnOf(b, pads) % 180 === 90
   return { ...middleOf(b, pads), w: (upright ? across : along) * PITCH, h: (upright ? along : across) * PITCH }
 }
@@ -256,7 +256,7 @@ function overlaps(b: Pcb, type: PartType, pads: number[], other: Part): boolean 
 /** Whether saved pads really form this part. */
 export const validPads = (b: Pcb, part: Part): boolean => {
   const { pads } = part
-  if (!Array.isArray(pads) || pads.length !== FOOTPRINTS[part.type].pads.length || !pads.every((p) => Number.isInteger(p) && p >= 0 && p < pointsOf(b))) return false
+  if (!Array.isArray(pads) || pads.length !== FOOTPRINTS[part.type]?.pads.length || !pads.every((p) => Number.isInteger(p) && p >= 0 && p < pointsOf(b))) return false
   // Batteries and other parts with two ends can also be flipped, which swaps their pads.
   return padsAt(b, part.type, colOf(b, pads[0]), rowOf(b, pads[0]), turnOf(b, pads))?.join() === pads.join()
 }

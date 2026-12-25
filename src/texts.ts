@@ -29,6 +29,7 @@ export const ui = {
   less: 'Less',
   more: 'More',
   flip: 'Turn around',
+  measure: { V: 'Measure voltage', A: 'Measure current' },
   goal: 'Goal',
   noSmoke: 'Nothing overheats',
   allConnected: 'All pads are connected',
@@ -60,6 +61,7 @@ export const statusText = {
   blocked: 'No electric current',
   closed: 'Closed circuit',
   stored: 'Running on stored charge',
+  measuring: 'Measuring',
   blinking: 'Blinking',
   rattling: 'Switching too fast',
   short: 'Short circuit!',
@@ -70,7 +72,7 @@ export const statusText = {
 
 export const reasonText = {
   missing: 'There are still parts in the tray.',
-  short: 'Short circuit: the current flows through a wire instead of the lamp.',
+  short: 'Short circuit: nothing limits the current.',
   polarity: 'The capacitor is connected backwards.',
   overload: 'Too much current. A resistor can limit it.',
   reversed: 'The LED is connected backwards.',
@@ -86,6 +88,10 @@ export const reasonText = {
   sameStrip: 'Both legs are in one metal strip, so they touch.',
   unconnected: 'Some pads are not connected yet.',
   touching: 'These copper lines must not touch.',
+  wrongMode: 'The multimeter is set to the wrong letter.',
+  swapped: 'The two wires of the multimeter are swapped.',
+  readsLow: 'The multimeter shows too little.',
+  readsHigh: 'The multimeter shows too much.',
   unknown: 'This circuit cannot be calculated.',
 }
 
@@ -152,6 +158,12 @@ export const partText = {
     'A relay is a switch that is moved by a magnet instead of a finger. Current in the coil makes the coil magnetic, and the magnet pulls the lever down.',
     'Press the switch. Current flows through the coil, the lever moves, and the lamp lights up.',
     'The lever always touches one of two contacts. While there is current in the coil, it touches the lower contact. Without current, a spring moves it back to the upper contact.',
+  ),
+  meter: explain(
+    'Multimeter',
+    'A multimeter measures what you cannot see and shows it as a number. Its knob has two positions: V measures voltage, A measures current.',
+    'Press V, then A. For voltage, connect it to both ends of a part. For current, make it a part of the path.',
+    'Voltage is the push of the battery, measured in volts (V). Current is measured in amperes (A). One ampere is 1000 milliamperes (mA). A minus sign means that the two wires are swapped. On A, the multimeter is like a plain wire, so connecting it directly from + to − is a short circuit.',
   ),
   wire: explain(
     'Wire',

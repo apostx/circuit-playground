@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { isVertical } from '../circuit/geometry'
+import { display } from '../circuit/meter'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { DEFAULT_OHMS, DEFAULT_UF, type Part } from '../circuit/types'
@@ -295,6 +296,47 @@ function RelayPicture({ sim, flow }: Inner) {
   )
 }
 
+/** The number as printed on a display, with a real minus sign. */
+const pretty = (digits: string) => digits.replace('-', '−')
+
+/** The display and the knob always stand upright. Only the two contacts turn with the part. */
+function MeterPicture({ part, sim, upright, flow }: Inner) {
+  return (
+    <>
+      <path d="M-80 0H-60" stroke={v('meter-plus')} strokeWidth="9" />
+      <path d="M60 0H80" stroke={v('meter-minus')} strokeWidth="9" />
+      <rect x="-64" y="-64" width="128" height="128" rx="20" fill={v('meter')} />
+      {flow}
+      <g transform={upright}><MeterFace part={part} sim={sim} /></g>
+      <g stroke={v('meter-label')} strokeWidth="3.5" strokeLinecap="round">
+        <path d="M-61 0H-51M-56-5V5" />
+        <path d="M-5 0H5" transform={`translate(56 0) ${upright}`} />
+      </g>
+    </>
+  )
+}
+
+function MeterFace({ part, sim }: { part: Part; sim: PartSim }) {
+  const { digits, unit } = display(part, sim)
+  const amps = part.mode === 'A'
+  return (
+    <>
+      <rect x="-64" y="-64" width="128" height="128" rx="20" fill={SHADE} />
+      <rect x="-48" y="-49" width="96" height="46" rx="10" fill={v('screen')} />
+      <text className="digits" x="42" y="-16" style={{ fontSize: digits.length > 4 ? 22 : 29 }}>
+        {pretty(digits)}<tspan dx="4" style={{ fontSize: 16 }}>{unit}</tspan>
+      </text>
+      <g className="knob-letters">
+        <text className={amps ? undefined : 'on'} x="-37" y="37">V</text>
+        <text className={amps ? 'on' : undefined} x="37" y="37">A</text>
+      </g>
+      <circle cy="27" r="19" fill={v('meter-knob')} />
+      <circle cy="27" r="19" fill={SHADE} />
+      <path className="lever" d="M0 27V13" stroke={v('knob')} strokeWidth="6" strokeLinecap="round" style={{ transform: `rotate(${amps ? 80 : -80}deg)`, transformOrigin: '0 27px' }} />
+    </>
+  )
+}
+
 const line = { stroke: INK, strokeWidth: 3, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 function BatterySymbol({ sim, upright, part }: Inner) {
@@ -410,13 +452,31 @@ function RelaySymbol({ sim, flow }: Inner) {
   )
 }
 
+function MeterSymbol({ part, sim, upright, flow }: Inner) {
+  const { digits, unit } = display(part, sim)
+  return (
+    <>
+      <g {...line}>
+        <path d="M-80 0H-30M30 0H80" />
+        <circle r="30" fill={PAPER} />
+        <path d="M-52-19V-7M-58-13H-46" strokeWidth="2.5" />
+      </g>
+      {flow}
+      <g transform={upright}>
+        <text className="value letter" y="10">{part.mode ?? 'V'}</text>
+        <text className="value reading" x={isVertical(part) ? 68 : 0} y={isVertical(part) ? 7 : 55}>{`${pretty(digits)} ${unit}`}</text>
+      </g>
+    </>
+  )
+}
+
 const PICTURE = {
   battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, resistor: ResistorPicture, led: LedPicture,
-  capacitor: CapacitorPicture, relay: RelayPicture,
+  capacitor: CapacitorPicture, relay: RelayPicture, meter: MeterPicture,
 }
 const SYMBOL = {
   battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, resistor: ResistorSymbol, led: LedSymbol,
-  capacitor: CapacitorSymbol, relay: RelaySymbol,
+  capacitor: CapacitorSymbol, relay: RelaySymbol, meter: MeterSymbol,
 }
 
 /** Shared gradients. Every theme sets their strength with its own variables. */

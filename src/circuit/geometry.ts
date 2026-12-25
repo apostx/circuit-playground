@@ -43,6 +43,12 @@ const SHAPES: Record<PartType, Shape> = {
     body: { x: 72, y: 60 },
     reach: { x: 80, y: 60 },
   },
+  // Square, because its display always stands upright.
+  meter: {
+    pins: [{ x: -80, y: 0, out: LEFT }, { x: 80, y: 0, out: RIGHT }],
+    body: { x: 64, y: 64 },
+    reach: { x: 80, y: 64 },
+  },
 }
 
 export const shapeOf = (type: PartType): Shape => SHAPES[type]

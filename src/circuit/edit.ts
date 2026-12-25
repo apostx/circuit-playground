@@ -2,13 +2,13 @@ import { nearestFree, shapeOf, type Box } from './geometry'
 import { HOLE, isHole, plugged } from './holes'
 import { etch, isPcb, validPads } from './pcb'
 import {
-  CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
+  BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
 } from './types'
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', resistor: 'r', led: 'd', capacitor: 'c', relay: 'k' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', resistor: 'r', led: 'd', capacitor: 'c', relay: 'k', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -25,6 +25,7 @@ export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   if (type === 'switch') part.closed = false
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
   if (type === 'capacitor') part.uf = DEFAULT_UF
+  if (type === 'meter') part.mode = 'V'
   return part
 }
 
@@ -65,6 +66,10 @@ export const removeWire = (c: Circuit, id: string): Circuit => ({ ...c, wires: c
 export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, closed: !p.closed }))
 
 export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, out: !p.out }))
+
+/** Turns the knob of a multimeter to voltage or to current. */
+export const setMode = (c: Circuit, id: string, mode: Part['mode']): Circuit =>
+  c.parts.find((p) => p.id === id)?.mode === mode ? c : updatePart(c, id, (p) => ({ ...p, mode }))
 
 const step = (values: number[], value: number, by: 1 | -1) =>
   values[Math.max(0, Math.min(values.length - 1, values.indexOf(value) + by))]
@@ -108,7 +113,8 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
-    if (board ? p.type === 'relay' || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
+    if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A') return null
+    if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
     if (pcb ? !validPads(pcb, p) : p.pads) return null
     ids.set(p.id, p.type)
   }

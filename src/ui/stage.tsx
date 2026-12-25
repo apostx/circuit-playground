@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
-import { flipPart, stepValue, toggleBulb, valueOf } from '../circuit/edit'
+import { flipPart, setMode, stepValue, toggleBulb, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
 import type { Routes } from '../circuit/router'
 import type { Circuit, Part } from '../circuit/types'
@@ -108,7 +108,10 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
           <Tool label={ui.more} disabled={value.value === value.values.at(-1)} onClick={() => onEdit(stepValue(circuit, part.id, 1))}><Plus /></Tool>
         </>
       )}
-      {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor') && (
+      {part.type === 'meter' && (['V', 'A'] as const).map((mode) => (
+        <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
+      ))}
+      {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor' || part.type === 'meter') && (
         <Tool label={ui.flip} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
       )}
       {part.type === 'lamp' && (

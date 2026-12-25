@@ -42,12 +42,14 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
         const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
         const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, n: numbers[roles.leds[l]] ?? l + 1, many: row.leds!.length > 1 }))
         const outputs = [...lights, ...leds].filter((o) => o.light !== null).sort((a, b) => a.n - b.n)
+        const meters = row.meters ?? []
         const spoken = [
           ...(row.switches ?? []).map((closed, s) => `${partText.switch.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...outputs.map((o) => `${partText[o.type].name} ${o.many ? o.n : ''}: ${lightText[o.light!]}`),
+          ...meters.map((reading) => `${partText.meter.name}: ${reading}`),
         ].join(', ')
         return (
-          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
+          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
             {inputs.length > 0 && <span className="inputs">{inputs}</span>}
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
@@ -55,6 +57,12 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
                 <span key={`${o.type}${o.n}`} className="output">
                   <Mini tight type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} />
                   <MiniStrip light={o.light!} />
+                </span>
+              ))}
+              {meters.map((reading, m) => (
+                <span key={`m${m}`} className="output">
+                  <Mini tight type="meter" view={view} reading={reading} />
+                  <b className="readout" translate="no">{reading}</b>
                 </span>
               ))}
               {row.glow && <b className="seconds" translate="no">{`${row.glow} s`}</b>}

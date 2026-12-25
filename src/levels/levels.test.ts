@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flipPart, removeWire, rotatePart, toggleSwitch, updatePart } from '../circuit/edit'
+import { flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, updatePart } from '../circuit/edit'
 import { plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
@@ -67,6 +67,39 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
   'save-led': (l) => [100, 220, 470].map((ohms) => make(l, [extra('r1', 'resistor', { ohms })], 'b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1')),
   'night-light': (l) => [
     make(l, [s1, extra('r1', 'resistor', { ohms: 22 })], 'b1.0 r1.0', 'r1.1 l1.0', 's1.0 r1.0', 's1.1 r1.1', 'l1.1 b1.1'),
+  ],
+  'measure-battery': (l) => [
+    make(l, [], 'b1.0 m1.0', 'm1.1 b1.1'),
+    // A wire in between changes nothing, and neither does a loose end.
+    make(l, [], 'b1.0 m1.0', 'b1.1 m1.1', 'b1.0 m1.0'),
+  ],
+  'nine-volts': (l) => [
+    make(l, [], 'b1.1 b3.0', 'b1.0 m1.0', 'b3.1 m1.1'),
+    make(l, [], 'b3.1 b1.0', 'b3.0 m1.0', 'b1.1 m1.1'),
+    // A full battery from the tray instead of the empty one.
+    more({ ...l.start, parts: l.start.parts.filter((p) => p.id !== 'b2') }, [extra('b4', 'battery')], 'b1.1 b4.0', 'b1.0 m1.0', 'b4.1 m1.1'),
+  ],
+  'broken-bulb': (l) => [
+    more(removePart(l.start, 'l2'), [extra('l4', 'lamp')], 'l1.1 l4.0', 'l4.1 l3.0'),
+    // The broken lamp may stay on the table, and the multimeter may stay connected.
+    more(l.start, [extra('l4', 'lamp')], 'l2.0 l4.0', 'l4.1 l2.1', 'l2.0 m1.0', 'l2.1 m1.1'),
+  ],
+  'share-voltage': (l) => [
+    make(l, [extra('r3', 'resistor', { ohms: 220 })], 'b1.0 r1.0', 'r1.1 r2.0', 'r2.1 r3.0', 'r3.1 b1.1', 'r2.0 m1.0', 'r2.1 m1.1'),
+    make(l, [extra('r3', 'resistor', { ohms: 220 })], 'b1.0 r1.0', 'r1.1 r2.0', 'r2.1 r3.0', 'r3.1 b1.1', 'b1.0 m1.0', 'r1.1 m1.1'),
+  ],
+  'measure-current': (l) => [
+    make(l, [], 'b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'),
+    make(l, [], 'b1.0 l1.0', 'l1.1 m1.0', 'm1.1 b1.1'),
+  ],
+  'wrong-setting': (l) => [setMode(l.start, 'm1', 'A')],
+  'set-current': (l) => [
+    make(l, [extra('r1', 'resistor', { ohms: 100 })], 'b1.0 r1.0', 'r1.1 m1.0', 'm1.1 b1.1'),
+    make(l, [extra('r1', 'resistor', { ohms: 100 })], 'b1.0 m1.0', 'm1.1 r1.0', 'r1.1 b1.1'),
+  ],
+  'double-current': (l) => [
+    more(l.start, [extra('r2', 'resistor', { ohms: 100 })], 'r1.0 r2.0', 'r2.1 r1.1'),
+    make(l, [extra('r2', 'resistor', { ohms: 100 })], 'b1.0 r1.0', 'b1.0 r2.1', 'r1.1 m1.0', 'r2.0 m1.0', 'm1.1 b1.1'),
   ],
   afterglow: (l) => [
     ...[4700, 10000].map((uf) => more(l.start, [extra('c1', 'capacitor', { uf })], 's1.1 c1.0', 'c1.1 b1.1')),
@@ -259,6 +292,34 @@ describe('evaluator feedback', () => {
     expect(run(level, extraLine)).toMatchObject({ passed: false, failure: { row: 3, reason: 'touching' }, layout: { connected: 'pass', apart: 'fail' } })
     const bridge = build('copper-bridge')
     expect(run(bridge, bridge.start)).toMatchObject({ safe: 'fail', failure: { reason: 'touching' }, layout: { connected: 'pass' } })
+  })
+
+  it('explains what a multimeter shows', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason
+    const battery = build('measure-battery')
+    expect(at(battery, battery.start)).toBe('gap')
+    const done = solutions['measure-battery'](battery)[0]
+    expect(at(battery, flipPart(done, 'm1'))).toBe('swapped')
+    expect(at(battery, more(battery.start, [], 'b1.0 m1.1'))).toBe('readsLow')
+    // Set to A, it is a wire across the battery.
+    expect(run(battery, setMode(done, 'm1', 'A'))).toMatchObject({ safe: 'fail', failure: { reason: 'short' } })
+    expect(at(battery, setMode(battery.start, 'm1', 'A'))).toBe('wrongMode')
+    expect(at(battery, removePart(done, 'm1'))).toBe('missing')
+
+    const nine = build('nine-volts')
+    expect(at(nine, make(nine, [], 'b1.1 b2.0', 'b1.0 m1.0', 'b2.1 m1.1'))).toBe('readsLow')
+    expect(at(nine, make(nine, [], 'b1.1 b2.0', 'b2.1 b3.0', 'b1.0 m1.0', 'b3.1 m1.1'))).toBe('readsHigh')
+
+    const wrong = build('wrong-setting')
+    expect(at(wrong, wrong.start)).toBe('wrongMode')
+    const current = build('measure-current')
+    expect(at(current, more(current.start, [], 'l1.0 m1.0', 'l1.1 m1.1'))).toBe('short')
+    expect(at(current, removeWire(make(current, [], 'b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'), 'w3'))).toBe('gap')
+
+    const set = build('set-current')
+    const right = solutions['set-current'](set)[0]
+    expect(at(set, stepValue(right, 'r1', 1))).toBe('readsLow')
+    expect(at(set, stepValue(right, 'r1', -1))).toBe('readsHigh')
   })
 
   it('sees two legs in one strip, and a loop broken by the trench', () => {

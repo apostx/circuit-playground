@@ -166,7 +166,7 @@ export class Engine {
       this.circuit.parts.map((p) => [p.id, burn({ ...this.shown[p.id], rattling: rattling && !this.slow && p.type === 'relay' })]),
     )
     let status: Status = statusOf(this.circuit, parts)
-    const calm = status === 'closed' || status === 'open' || status === 'stored'
+    const calm = status === 'closed' || status === 'open' || status === 'stored' || status === 'measuring'
     if (calm && this.rate !== null) status = 'blinking'
     else if (calm && rattling) status = 'rattling'
     const short = status === 'short'

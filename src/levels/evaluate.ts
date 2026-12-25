@@ -1,7 +1,8 @@
 import { selfShorted } from '../circuit/board'
 import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
+import { readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
-import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
+import { FLOW_MIN, isTimed, looseTerminals, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import type { Circuit, PartType } from '../circuit/types'
 
 /**
@@ -17,6 +18,8 @@ export interface Row {
   out?: number[]
   lamps?: (Light | null)[]
   leds?: (Light | null)[]
+  /** What the multimeters must show, digit for digit. */
+  meters?: Reading[]
   /** Seconds a fading light must stay visible. */
   glow?: number
   /** Seconds to hold this state, when a capacitor needs longer than usual. */
@@ -28,7 +31,8 @@ export interface Row {
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
-  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'unknown'
+  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
+  | 'readsLow' | 'readsHigh' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -40,6 +44,7 @@ export interface Roles {
   switches: string[]
   lamps: string[]
   leds: string[]
+  meters: string[]
 }
 
 export interface Report {
@@ -95,6 +100,7 @@ export const naturalRoles = (c: Circuit): Roles => ({
   switches: idsOf(c, 'switch'),
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
+  meters: idsOf(c, 'meter'),
 })
 
 export function applyRow(c: Circuit, row: Row, roles: Roles): Circuit {
@@ -212,8 +218,22 @@ function overlap(trace: Trace, ids: string[]): boolean {
   return both > 0.08 * trace.samples.length
 }
 
-function checkRow(trace: Trace, row: Row, roles: Roles): RowResult {
+function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Reading): Reason | null {
+  if (trace.danger) return dangerReason(trace.danger)
+  const shown = readingOf(circuit.parts.find((p) => p.id === id)!, partSim(trace.end, id))
+  if (shown === expected) return null
+  if (shown === `-${expected}`) return 'swapped'
+  const value = Math.abs(parseFloat(shown))
+  if (value === 0 && looseTerminals(circuit).some((t) => t.part === id)) return 'gap'
+  return value < parseFloat(expected) ? 'readsLow' : 'readsHigh'
+}
+
+function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowResult {
   if (trace.end.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
+  const meters = (row.meters ?? []).map((expected, i) => ({ id: roles.meters[i], expected }))
+  // A multimeter with the wrong setting also explains why a lamp in its path stays dark.
+  const wrong = ({ id, expected }: (typeof meters)[number]) => circuit.parts.some((p) => p.id === id && p.mode !== (expected.endsWith('V') ? 'V' : 'A'))
+  if (!trace.danger && meters.some(wrong)) return { verdict: 'fail', reason: 'wrongMode' }
   const targets: [string | undefined, Light | null][] = [
     ...(row.lamps ?? []).map((l, i): [string | undefined, Light | null] => [roles.lamps[i], l]),
     ...(row.leds ?? []).map((l, i): [string | undefined, Light | null] => [roles.leds[i], l]),
@@ -221,6 +241,10 @@ function checkRow(trace: Trace, row: Row, roles: Roles): RowResult {
   for (const [id, expected] of targets) {
     if (!id) return { verdict: 'fail', reason: 'missing' }
     const reason = expected && judge(trace, id, expected, row.glow)
+    if (reason) return { verdict: 'fail', reason }
+  }
+  for (const { id, expected } of meters) {
+    const reason = id ? judgeMeter(trace, circuit, id, expected) : 'missing'
     if (reason) return { verdict: 'fail', reason }
   }
   if (row.alternate && overlap(trace, targets.map(([id]) => id!))) return { verdict: 'fail', reason: 'together' }
@@ -238,7 +262,7 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
- * only the lights and the safety of the parts count. Positions, wire order and views are irrelevant.
+ * only the lights, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
  * A circuit board must also have exactly the connections of its schematic.
  */
 export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
@@ -277,9 +301,9 @@ function operate(circuit: Circuit, rows: Row[]): Report {
   for (const switches of permutations(natural.switches)) {
     let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
-      const roles = { switches, lamps, leds: natural.leds }
+      const roles = { ...natural, switches, lamps }
       if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })))
-      const results = traces.map((trace, i) => checkRow(trace, rows[i], roles))
+      const results = traces.map((trace, i) => checkRow(trace, circuit, rows[i], roles))
       const safe: Verdict = traces.some((t) => t.danger)
         ? 'fail'
         : traces.some((t) => t.end.status === 'unknown') ? 'unknown' : 'pass'

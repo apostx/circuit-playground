@@ -47,6 +47,10 @@ const DEMO: Record<InfoTopic, Circuit> = {
     ],
     wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1', 'b1.0 k1.0', 'k1.1 s1.0', 's1.1 b1.1'),
   },
+  meter: {
+    parts: [part('b1', 'battery', -160, 0, 90), part('l1', 'lamp', 0, 0, 90), part('m1', 'meter', 160, 0, 90, { mode: 'V' })],
+    wires: wires('b1.0 l1.0', 'l1.1 b1.1', 'l1.0 m1.0', 'l1.1 m1.1'),
+  },
   board: board([battery, lamp], ['+1 -1', 'c5 c9'], '+5 a5', '-9 a9'),
   pcb: pcb([13, 6], [battery, lamp], ['4 0', '4 4'], '4,0 4,1 1,1 1,4 4,4', '8,0 8,1 11,1 11,4 8,4'),
 }
@@ -54,6 +58,12 @@ const DEMO: Record<InfoTopic, Circuit> = {
 const TWO_BATTERIES: Circuit = {
   parts: [part('b1', 'battery', -120, -80, 90), part('b2', 'battery', -120, 60, 90), part('l1', 'lamp', 120, 0, 90)],
   wires: wires('b1.0 l1.0', 'l1.1 b2.1', 'b1.1 b2.0'),
+}
+
+/** To measure current, the multimeter has to sit in the path of the lamp. */
+const IN_PATH: Circuit = {
+  parts: [part('b1', 'battery', -160, 20, 90), part('m1', 'meter', 0, -80, 0, { mode: 'A' }), part('l1', 'lamp', 160, 20, 90)],
+  wires: wires('b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'),
 }
 
 const { x, y, width, height } = regionOf(DEMO.pcb.pcb!)
@@ -119,6 +129,15 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     resistor: stepper('r1'),
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
+    meter: (
+      <>
+        {[DEMO.meter, IN_PATH].map((c, i) => (
+          <button key={i} type="button" className="chunky" aria-pressed={circuit === c} aria-label={i === 0 ? ui.measure.V : ui.measure.A} onClick={() => setCircuit(c)}>
+            <b className="letter" translate="no">{i === 0 ? 'V' : 'A'}</b>
+          </button>
+        ))}
+      </>
+    ),
     board: (
       <button type="button" className="chunky" aria-label={ui.xray} aria-pressed={xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
     ),
