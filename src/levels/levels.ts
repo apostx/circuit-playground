@@ -66,6 +66,9 @@ export const board = (parts: Part[], holes: string[], ...list: string[]): Circui
 const battery = part('b1', 'battery', -200, 0, 90)
 const lampRight = part('l1', 'lamp', 200, 0, 90)
 
+/** Without this, a capacitor across the switch would pass: the battery lights the LED through it while it fills. */
+const NOT_YET: Row = { switches: [false], leds: ['dark'] }
+
 const onOff: Row[] = [
   { switches: [false], lamps: ['dark'] },
   { switches: [true], lamps: ['lit'] },
@@ -301,6 +304,7 @@ export const chapters: Chapter[] = [
         },
         stock: { battery: 1, switch: 1, resistor: 1, led: 1, capacitor: 1 },
         rows: [
+          NOT_YET,
           { switches: [true], leds: ['lit'], seconds: 1.6 },
           { switches: [false], leds: ['fading'] },
         ],
@@ -321,6 +325,7 @@ export const chapters: Chapter[] = [
         },
         stock: { battery: 1, switch: 1, resistor: 1, led: 1, capacitor: 1 },
         rows: [
+          NOT_YET,
           { switches: [true], leds: ['lit'], seconds: 1.6 },
           { switches: [false], leds: ['fading'], glow: 2 },
         ],
@@ -528,6 +533,7 @@ export const chapters: Chapter[] = [
         },
         stock: { battery: 1, switch: 1, resistor: 1, led: 1, capacitor: 1 },
         rows: [
+          NOT_YET,
           { switches: [true], leds: ['lit'], seconds: 1.6 },
           { switches: [false], leds: ['fading'] },
         ],
