@@ -40,6 +40,8 @@ npm run dev
 
 Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After that, every push to `main` is tested and published by [`pages.yml`](.github/workflows/pages.yml).
 
+Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer version whenever the page opens or moves to another level, and reloads if there is one. It never interrupts somebody who is building.
+
 ### Find your way around
 
 | Path | What it does |

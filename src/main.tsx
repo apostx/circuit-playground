@@ -7,8 +7,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { applyTheme, currentTheme } from './theme'
+import { keepUpToDate } from './update'
 
 applyTheme(currentTheme())
+// Before the app, so that it hears about a new screen first.
+keepUpToDate()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
