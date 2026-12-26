@@ -4,7 +4,7 @@ import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
 import { partSim, type Sim } from '../circuit/simulate'
-import type { Circuit, Part } from '../circuit/types'
+import { isPolar, type Circuit, type Part } from '../circuit/types'
 import { ui } from '../texts'
 import { formatValue, type View } from '../parts/art'
 import { Flip, Minus, Moon, Plus, Sun, Unscrew } from './Icons'
@@ -153,7 +153,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
       {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}
-      {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor' || part.type === 'motor' || part.type === 'meter') && (
+      {isPolar(part.type) && (
         <Tool label={ui.flip} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
       )}
       {part.type === 'lamp' && (

@@ -1,7 +1,7 @@
 import { middleOf, PITCH, positionOf, runsOf, turnOf, type Check, type Side } from '../circuit/pcb'
 import { pinPosition, type Box } from '../circuit/geometry'
 import { partSim, type Sim } from '../circuit/simulate'
-import type { Circuit, Part, Pcb, Point } from '../circuit/types'
+import { isPolar, type Circuit, type Part, type Pcb, type Point } from '../circuit/types'
 import { formatValue, PartArt } from '../parts/art'
 import { bezier, Body, KNOB_HALF, Leads, METER_HALF, METER_ROOM, meterAt, straight, type MeterSide, type Placement } from './BoardView'
 import { CABLES, Halos, relayFlow } from './CircuitView'
@@ -73,6 +73,7 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
     case 'motor':
       return { body: mid, half: { x: 21, y: 21 }, light: mid, angle: 0, leads: legs(6) }
     case 'button':
+    case 'buzzer':
       return { body: mid, half: { x: 18, y: 18 }, light: mid, angle, leads: legs(16) }
     case 'sensor':
       return { body: mid, half: upright ? { x: 17, y: 18 } : { x: 18, y: 17 }, light: mid, angle, leads: legs(13) }
@@ -167,10 +168,10 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
       <g className="silk">
         {placed.map(({ part, body, half }) =>
           part.type === 'battery' || part.type === 'relay' || part.type === 'meter' ? null
-            : part.type === 'lamp' || part.type === 'led' || part.type === 'motor' || part.type === 'sensor' ? <circle key={part.id} cx={body.x} cy={body.y} r={{ lamp: 21, led: 18, motor: 24, sensor: 19 }[part.type]} />
+            : part.type === 'lamp' || part.type === 'led' || part.type === 'buzzer' || part.type === 'motor' || part.type === 'sensor' ? <circle key={part.id} cx={body.x} cy={body.y} r={{ lamp: 21, led: 18, buzzer: 20, motor: 24, sensor: 19 }[part.type]} />
               : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
         )}
-        {circuit.parts.map((p) => (p.type === 'battery' || p.type === 'led' || p.type === 'capacitor' || p.type === 'motor') && <Polarity key={p.id} part={p} b={b} />)}
+        {circuit.parts.map((p) => isPolar(p.type) && p.type !== 'meter' && <Polarity key={p.id} part={p} b={b} />)}
         {circuit.parts.map((p) => p.type === 'transistor' && <LegNames key={p.id} part={p} b={b} />)}
       </g>
 

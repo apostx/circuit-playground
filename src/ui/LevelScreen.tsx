@@ -17,6 +17,7 @@ import { GoalRows } from './GoalCard'
 import { Play } from './Icons'
 import { regionOf } from './PcbView'
 import { PlanCard } from './PlanCard'
+import { isAudible, useSound } from './sound'
 import { roomFor } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar, type ViewProps } from './TopBar'
@@ -59,6 +60,9 @@ const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'ar
 /** Reasons that point at the motor. */
 const AT_MOTOR: Reason[] = ['turning', 'wrongWay', 'tooSlow']
 
+/** Reasons that point at the buzzer. */
+const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLoud']
+
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
 export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
@@ -92,6 +96,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const shown = staged ?? circuit
   const [pace, setPace] = useState<Pace>('normal')
   const { sim, rate, engine, restart } = useSim(shown, phase === 'testing' ? 'normal' : pace)
+  useSound(shown, sim, pace === 'paused')
 
   useEffect(() => saveCircuit(level.id, circuit), [level.id, circuit])
   useEffect(() => () => void run.current++, [])
@@ -184,6 +189,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
     : reason && AT_MOTOR.includes(reason) ? shown.parts.filter((p) => p.type === 'motor').map((p) => p.id)
+    : reason && AT_BUZZER.includes(reason) ? shown.parts.filter((p) => p.type === 'buzzer').map((p) => p.id)
     : reason === 'crossed' ? shown.parts.filter((p) => p.type === 'transistor').map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)
     : reason === 'touching' ? checkPcb(shown, level.plan!).bridges
@@ -233,7 +239,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
         {reason && <p className="reason" role="status">{reasonText[reason]}</p>}
         <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo}
-          onReset={() => edit(level.start)}
+          onReset={() => edit(level.start)} audible={isAudible(shown)}
         />
         {cardOpen && (
           <WinCard learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)} heading={allDone && !next ? ui.allDone : undefined} />

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { knobText, lightText, partText, shineText, turnText, ui } from '../texts'
-import type { Roles, Row, Verdict } from '../levels/evaluate'
+import { knobText, lightText, partText, shineText, soundText, turnText, ui } from '../texts'
+import { AS_LIGHT, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
 import { Mini, MiniLines, MiniStrip } from './Mini'
@@ -54,6 +54,7 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
         const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
         const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, n: numbers[roles.leds[l]] ?? l + 1, many: row.leds!.length > 1 }))
         const outputs = [...lights, ...leds].filter((o) => o.light !== null).sort((a, b) => a.n - b.n)
+        const buzzers = row.buzzers ?? []
         const motors = row.motors ?? []
         const meters = row.meters ?? []
         const spoken = [
@@ -61,12 +62,13 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
           ...(row.buttons ?? []).map((closed, s) => `${partText.button.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...(row.knobs ?? []).map((knob, s) => `${partText.potentiometer.name} ${s + 1}: ${knobText(knob)}`),
           ...(row.sensors ?? []).map((shine, s) => `${partText.sensor.name} ${s + 1}: ${shineText(shine)}`),
+          ...buzzers.map((sound) => `${partText.buzzer.name}: ${soundText[sound]}`),
           ...motors.map((turn) => `${partText.motor.name}: ${turnText[turn]}`),
           ...outputs.map((o) => `${partText[o.type].name} ${o.many ? o.n : ''}: ${lightText[o.light!]}`),
           ...meters.map((reading) => `${partText.meter.name}: ${reading}`),
         ].join(', ')
         return (
-          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + motors.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
+          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + buzzers.length + motors.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
             {inputs.length > 0 && <span className="inputs">{inputs}</span>}
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
@@ -77,13 +79,14 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
                   <MiniStrip light={o.light!} second={!!row.alternate && at === 1} />
                 </span>
               ))}
+              {buzzers.map((sound, b) => <span key={`z${b}`} className="output"><Mini tight type="buzzer" view={view} light={AS_LIGHT[sound]} /></span>)}
               {meters.map((reading, m) => (
                 <span key={`m${m}`} className="output">
                   <Mini tight type="meter" view={view} reading={reading} />
                   <b className="readout" translate="no">{reading}</b>
                 </span>
               ))}
-              {row.glow && <b className="seconds" translate="no">{`${row.glow} s`}</b>}
+              {(row.glow ?? row.delay) && <b className="seconds" translate="no">{`${row.glow ?? row.delay} s`}</b>}
             </span>
             <Mark verdict={marks[i] ?? null} />
           </li>

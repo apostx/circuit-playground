@@ -7,16 +7,17 @@ import { key, RELAY, type Circuit, type Part, type Terminal } from './types'
  * `stored`: the battery is cut off and a charged capacitor keeps things going.
  * `rattling`: a relay keeps switching itself off, too fast to follow by eye.
  * `polarity`: a capacitor is charged the wrong way round.
+ * `beeping`: like `blinking`, but it is a buzzer that starts and stops.
  * `measuring`: no battery pushes a current, but a multimeter shows something.
  * `live`: a battery disturbs a multimeter that is set to resistance.
  */
 export type Status =
-  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
+  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'beeping' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
 
 export interface PartSim {
   current: number
   volts: number
-  /** Light output relative to one lamp on one fresh battery. */
+  /** Light output relative to one lamp on one fresh battery. For a buzzer, how loud it is. */
   light: number
   /** Light on the surroundings. Follows more slowly, so fast blinking never flashes a large area. */
   halo: number
@@ -24,7 +25,7 @@ export interface PartSim {
   speed: number
   /** Too much for this part: a smoking LED, lamp, motor, transistor, potentiometer or capacitor, or a shorted battery. */
   over: boolean
-  /** LED, capacitor or transistor facing the wrong way while a voltage pushes against it. */
+  /** LED, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
   /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. */
   contact: number
@@ -53,6 +54,9 @@ export const FLOW_MIN = 0.0002
 export const SHORT_AMPS = 5
 const LED_FULL_AMPS = 0.02
 const LED_MAX_AMPS = 0.04
+/** On one battery, and on five of them. A buzzer needs no resistor. */
+const BUZZER_FULL_AMPS = 0.02
+const BUZZER_MAX_AMPS = 0.15
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
 const LAMP_MAX_LIGHT = 6
 const MOTOR_MAX_SPEED = 2.5
@@ -85,6 +89,8 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
       const light = Math.max(0, current) / LED_FULL_AMPS
       return { ...base, light, halo: light, over: amps > LED_MAX_AMPS, reversed: volts < -0.5 }
     }
+    case 'buzzer':
+      return { ...base, light: Math.max(0, current) / BUZZER_FULL_AMPS, over: amps > BUZZER_MAX_AMPS, reversed: volts < -0.5 }
     case 'motor': {
       const speed = volts / BATTERY_VOLTS
       return { ...base, speed, over: Math.abs(speed) > MOTOR_MAX_SPEED }
@@ -104,7 +110,7 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
   }
 }
 
-/** A part that gets too much goes dark or stops, whatever its current says. */
+/** A part that gets too much goes dark, falls silent or stops, whatever its current says. */
 export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0, speed: 0 } : p)
 
 /** What each pin of a part takes from whatever it is connected to, in amperes. */

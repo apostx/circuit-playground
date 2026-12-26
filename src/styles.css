@@ -69,6 +69,7 @@ a { color: inherit; text-decoration: none; }
 .goal-rows .mini.switch, .goal-rows .mini.battery { width: 62px; }
 .goal-rows .mini.led { width: 66px; }
 .goal-rows .mini.sensor { width: 58px; }
+.goal-rows .mini.buzzer { width: 62px; }
 .goal-rows .mini.motor { width: 46px; }
 .goal-rows .solo .mini.motor { width: 84px; }
 .goal-rows li.solo { padding: 8px 12px; }
@@ -111,7 +112,7 @@ a { color: inherit; text-decoration: none; }
   position: absolute; left: calc(var(--inset) + 14px); top: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 9px; border-radius: 22px;
   background: var(--panel); box-shadow: var(--lift); font-weight: 600; pointer-events: none;
 }
-.status.closed, .status.stored, .status.blinking { background: var(--light); color: var(--on-light); }
+.status.closed, .status.stored, .status.blinking, .status.beeping { background: var(--light); color: var(--on-light); }
 .status.rattling { background: #ffb067; color: var(--on-light); }
 .status b { white-space: nowrap; }
 .status.short, .status.overload, .status.polarity { background: #d92d12; color: #fff; animation: shake .35s 2; }
@@ -133,6 +134,7 @@ a { color: inherit; text-decoration: none; }
 .tape .second { stroke: #2b4260; stroke-width: 1; }
 .tape .light { fill: var(--light); }
 .tape .light.led { fill: #ff5a4d; }
+.tape .light.buzzer { fill: #59d3ff; }
 
 .toolbar { position: absolute; left: calc(50% + var(--inset) / 2); bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 18px; background: var(--tool); color: #fff; z-index: 2; }
 .toolbar button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; }
@@ -235,6 +237,13 @@ a { color: inherit; text-decoration: none; }
 .badge text { fill: var(--tile); font-size: 17px; font-weight: 700; text-anchor: middle; }
 .ray { stroke: var(--ray); stroke-width: 5; stroke-linecap: round; }
 .mini { display: block; width: 100%; }
+/* Sound can be turned off, and not everyone hears it. So it can also be seen. */
+.waves path { fill: none; stroke: var(--knob); stroke-width: 5; stroke-linecap: round; animation: wave .6s ease-in-out infinite alternate; }
+.waves path + path { animation-delay: .2s; }
+.schematic .waves path { stroke: var(--ink); stroke-width: 3; }
+.pcb .waves path { stroke: var(--net-2); }
+.take .waves path, .looks .waves path { animation: none; }
+.buzzing { animation: buzz .09s linear infinite alternate; }
 .smoke circle { fill: #e9eceb; stroke: #7d8490; stroke-width: 2; animation: smoke 1.5s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .smoke circle:nth-child(2) { animation-delay: .5s; }
 .smoke circle:nth-child(3) { animation-delay: 1s; }
@@ -398,6 +407,8 @@ a { color: inherit; text-decoration: none; }
 @keyframes ping-soft { from { stroke-opacity: 1; } to { stroke-opacity: .25; } }
 @keyframes march { to { stroke-dashoffset: -10; } }
 @keyframes smoke { from { transform: translateY(6px) scale(.4); opacity: .95; } to { transform: translateY(-34px) scale(1.4); opacity: 0; } }
+@keyframes wave { from { transform: scale(.94); } to { transform: scale(1.06); } }
+@keyframes buzz { from { transform: translateX(-.6px); } to { transform: translateX(.6px); } }
 @keyframes draw { 0%, 12% { stroke-dashoffset: 1; } 65%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes pull { 0%, 12% { transform: none; } 65%, 85% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
 @keyframes double-tap { 0%, 20%, 40%, 100% { transform: none; } 10%, 30% { transform: translateY(9px) scale(.9); } }
@@ -429,6 +440,7 @@ a { color: inherit; text-decoration: none; }
   .goal-rows .mini.battery { width: 46px; }
   .goal-rows .mini.led { width: 44px; }
   .goal-rows .mini.motor { width: 34px; }
+  .goal-rows .mini.buzzer { width: 46px; }
   .solo .outputs { padding-left: 24px; }
   .goal-rows .solo .mini, .goal:has(.plan) .solo .mini, .goal-rows .solo .mini.motor { width: 46px; }
   .goal-rows .mini-strip { width: 34px; }
@@ -486,12 +498,19 @@ a { color: inherit; text-decoration: none; }
 @media (min-width: 600px) and (max-width: 900px) and (min-height: 521px) {
   .play .tray { grid-auto-columns: calc((100% - 48px) / 7); justify-content: center; }
 }
+@media (min-width: 901px) and (max-width: 1100px) and (min-height: 521px) {
+  .play .tray { display: grid; grid-template-columns: repeat(7, minmax(0, 116px)); }
+  .play .tile { width: auto; }
+}
+@media (min-width: 1101px) and (max-width: 1400px) {
+  .play .take .long { font-size: .8em; letter-spacing: -.02em; line-height: 1.87; }
+}
 @media (min-width: 600px) and (max-width: 1100px) and (min-height: 521px) {
   .play .take { font-size: 12px; }
   .play .take .long { letter-spacing: -.03em; }
 }
-/* On very small phones the goals leave too little of the bench. There the page scrolls. */
-@media (max-width: 599px) and (max-height: 620px) {
+/* On small phones the goals leave too little of the bench. There the page scrolls. */
+@media (max-width: 599px) and (max-height: 700px) {
   .screen:not(.play, .copper, :has(.plan)) {
     height: auto; min-height: 100%;
     & .stage { min-height: 270px; }
@@ -545,7 +564,8 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 420px) {
   .home-top { gap: 8px; padding-inline: 12px; }
   .looks button { gap: 4px; padding: 6px 4px; }
-  .looks .mini { width: 50px; }
+  .looks { padding-inline: 14px; }
+  .looks .mini { width: 42px; }
   .home-top .primary { font-size: 16px; padding: 6px 12px; }
   .play .top { gap: 6px; }
   .play .switcher button, .play .switcher a { padding: 0 4px; }
@@ -553,6 +573,7 @@ a { color: inherit; text-decoration: none; }
   .goal-rows .mini.switch { width: 32px; }
   .goal-rows .mini.meter { width: 32px; }
   .goal-rows .mini.motor { width: 28px; }
+  .goal-rows .mini.buzzer { width: 42px; }
   .readout { padding: 1px 4px; font-size: 14px; }
   .solo:has(.meter) .outputs { padding-left: 0; }
   .goal-rows .mini.battery { width: 38px; }
@@ -560,6 +581,14 @@ a { color: inherit; text-decoration: none; }
   .goal .arrow .icon { width: 11px; height: 11px; }
   /* Long messages take two lines and leave the buttons next to them alone. */
   .status { left: 8px; max-width: calc(100% - 178px); padding-right: 11px; font-size: 15px; line-height: 1.15; }
+  .stage:has(.history > :nth-child(4)) .status { max-width: calc(100% - 232px); }
+  .goal-rows .mini.sensor { width: 46px; }
+  .seconds { padding: 0 5px; font-size: 13px; }
+}
+@media (max-width: 350px) {
+  .history:has(> :nth-child(4)) { gap: 4px; }
+  .history:has(> :nth-child(4)) .round { width: 42px; height: 42px; }
+  .stage:has(.history > :nth-child(4)) .status { max-width: calc(100% - 202px); gap: 5px; padding: 6px 8px 6px 6px; }
 }
 /* Phones on their side: the tray moves to the right edge. */
 @media (max-height: 520px) and (min-width: 600px) {
@@ -579,6 +608,7 @@ a { color: inherit; text-decoration: none; }
   .plan > svg:first-child { height: 58px; }
   .goal-rows .mini.led { width: 42px; }
   .goal-rows .mini.motor { width: 34px; }
+  .goal-rows .mini.buzzer { width: 46px; }
   .goal-rows li { min-height: 38px; padding: 1px 6px; border-radius: 10px; }
   .goal-rows .mini { width: 30px; }
   .goal-rows .mini.switch, .goal-rows .mini.battery { width: 38px; }

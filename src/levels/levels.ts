@@ -1110,6 +1110,77 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Buzzers',
+    levels: [
+      {
+        id: 'silent-doorbell',
+        title: 'Silent doorbell',
+        task: 'The doorbell makes no sound. Repair it.',
+        learned: 'Current can enter a buzzer only at its + mark. Now the bell rings.',
+        start: {
+          parts: [part('b1', 'battery', -200, 0, 90), part('p1', 'button', 0, -120), part('z1', 'buzzer', 200, 0, 270)],
+          wires: wires('b1.0 p1.0', 'p1.1 z1.1', 'z1.0 b1.1'),
+        },
+        stock: { battery: 1, button: 1, buzzer: 1 },
+        rows: [
+          { buttons: [false], buzzers: ['silent'] },
+          { buttons: [true], buzzers: ['loud'] },
+        ],
+        introduces: 'buzzer',
+      },
+      {
+        id: 'bell-light',
+        title: 'Bell with a light',
+        task: 'The lamp must light up when the buzzer beeps.',
+        learned: 'A buzzer lets only a small current through. On its own path, the lamp gets the large current that it needs.',
+        start: {
+          parts: [part('b1', 'battery', -220, 0, 90), part('p1', 'button', -80, -120), part('l1', 'lamp', 60, 0, 90), part('z1', 'buzzer', 240, 0, 90)],
+          wires: wires('b1.0 p1.0', 'p1.1 l1.0', 'l1.1 z1.0', 'z1.1 b1.1'),
+        },
+        stock: { battery: 1, button: 1, lamp: 1, buzzer: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'], buzzers: ['silent'] },
+          { buttons: [true], lamps: ['bright'], buzzers: ['loud'] },
+        ],
+      },
+      {
+        id: 'two-doors',
+        title: 'Two doors',
+        task: 'Button 1 must beep loudly, button 2 quietly.',
+        learned: 'The resistor lets less current through, so the buzzer is quieter. You can hear which door it is.',
+        start: {
+          parts: [part('b1', 'battery', -240, 40, 90), part('p1', 'button', -100, -100), part('z1', 'buzzer', 240, 40, 90)],
+          wires: wires('b1.0 p1.0', 'p1.1 z1.0', 'z1.1 b1.1'),
+        },
+        stock: { battery: 1, button: 2, resistor: 1, buzzer: 1 },
+        rows: [
+          { buttons: [false, false], buzzers: ['silent'] },
+          { buttons: [true, false], buzzers: ['loud'] },
+          { buttons: [false, true], buzzers: ['quiet'] },
+        ],
+      },
+      {
+        id: 'fridge-alarm',
+        title: 'Fridge alarm',
+        task: 'The alarm must wait for 1 second before it beeps.',
+        learned: 'At first, the current goes into the capacitor. If you close the fridge in time, none ever flows into B.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 40, 90), part('o1', 'sensor', -120, -100, 0, { shine: 0 }), part('r1', 'resistor', 0, 40, 0, { ohms: 1000 }),
+            part('r2', 'resistor', 0, 160, 180, { ohms: 1000 }), part('t1', 'transistor', 180, 40), part('z1', 'buzzer', 200, -100, 90),
+          ],
+          wires: wires('b1.0 o1.0', 'o1.1 r1.0', 'r1.1 t1.1', 'r1.1 r2.0', 'b1.0 z1.0', 'z1.1 t1.0', 't1.2 r2.1', 'r2.1 b1.1'),
+        },
+        stock: { battery: 1, sensor: 1, resistor: 2, capacitor: 1, transistor: 1, buzzer: 1 },
+        rows: [
+          { sensors: [0], buzzers: ['silent'] },
+          { sensors: [1], buzzers: ['silent'], delay: 1 },
+          { sensors: [1], buzzers: ['loud'], seconds: 3 },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Breadboard',
     levels: [
       {

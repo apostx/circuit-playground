@@ -14,6 +14,9 @@ export type Light = 'dark' | 'lit' | 'dim' | 'bright' | 'fading' | 'flash' | 'bl
 /** Which way a motor turns, seen from the front. */
 export type Turn = 'still' | 'right' | 'left'
 
+/** How loud a buzzer is. `beeps` accepts anything that can be heard. */
+export type Sound = 'silent' | 'beeps' | 'quiet' | 'loud'
+
 /** One line of the pictorial goal: put the circuit in this state and expect these lights. */
 export interface Row {
   switches?: boolean[]
@@ -27,11 +30,14 @@ export interface Row {
   out?: number[]
   lamps?: (Light | null)[]
   leds?: (Light | null)[]
+  buzzers?: Sound[]
   motors?: Turn[]
   /** What the multimeters must show, digit for digit. */
   meters?: Reading[]
   /** Seconds a fading light must stay visible. */
   glow?: number
+  /** Seconds for which a buzzer must stay silent in this state. */
+  delay?: number
   /** Seconds to hold this state, when a capacitor needs longer than usual. */
   seconds?: number
   /** Blinking lights take turns. */
@@ -42,7 +48,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'crossed' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -57,6 +63,7 @@ export interface Roles {
   sensors: string[]
   lamps: string[]
   leds: string[]
+  buzzers: string[]
   motors: string[]
   meters: string[]
 }
@@ -102,7 +109,7 @@ const lightsOf = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])]
 
 /** Seconds a goal row is watched when the circuit changes with time. */
 export function holdOf(row: Row): number {
-  if (row.seconds) return row.seconds
+  if (row.seconds ?? row.delay) return (row.seconds ?? row.delay)!
   const lights = lightsOf(row)
   if (lights.includes('blink')) return 4
   if (lights.includes('fading')) return (row.glow ?? DEFAULT_GLOW) + 0.8
@@ -119,6 +126,7 @@ export const naturalRoles = (c: Circuit): Roles => ({
   sensors: idsOf(c, 'sensor'),
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
+  buzzers: idsOf(c, 'buzzer'),
   motors: idsOf(c, 'motor'),
   meters: idsOf(c, 'meter'),
 })
@@ -163,7 +171,7 @@ export interface Trace {
 const isCrossed = (sim: Sim, circuit: Circuit) => circuit.parts.some((p) => p.type === 'transistor' && partSim(sim, p.id).reversed)
 
 const still = (sim: Sim, circuit: Circuit): Trace => {
-  const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led')]
+  const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led'), ...idsOf(circuit, 'buzzer')]
   const light = lights.map((id) => partSim(sim, id).light)
   return {
     end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, crossed: isCrossed(sim, circuit),
@@ -257,6 +265,16 @@ function overlap(trace: Trace, ids: string[]): boolean {
   return both > 0.08 * trace.samples.length
 }
 
+/** A buzzer is judged like a light, because loud and quiet come from the current just like bright and dim. */
+export const AS_LIGHT: Record<Sound, Light> = { silent: 'dark', beeps: 'lit', quiet: 'dim', loud: 'bright' }
+const AS_SOUND: Partial<Record<Reason, Reason>> = { reversed: 'backwards', bypass: 'noisy', tooDim: 'tooQuiet', tooBright: 'tooLoud' }
+
+function judgeBuzzer(trace: Trace, id: string, expected: Sound, delay?: number): Reason | null {
+  const reason = judge(trace, id, AS_LIGHT[expected])
+  if (reason === 'bypass' && delay) return 'tooSoon'
+  return reason && (AS_SOUND[reason] ?? reason)
+}
+
 function judgeMotor(trace: Trace, id: string, expected: Turn): Reason | null {
   if (trace.danger) return dangerReason(trace.danger)
   const { speed, current } = partSim(trace.end, id)
@@ -303,6 +321,10 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
     if ((reason === 'gap' || reason === 'tooDim') && wentOut(trace, before, circuit, id)) return { verdict: 'fail', reason: 'tooShort' }
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
+  for (const [i, expected] of (row.buzzers ?? []).entries()) {
+    const reason = roles.buzzers[i] ? judgeBuzzer(trace, roles.buzzers[i], expected, row.delay) : 'missing'
+    if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
+  }
   for (const [i, expected] of (row.motors ?? []).entries()) {
     const reason = roles.motors[i] ? judgeMotor(trace, roles.motors[i], expected) : 'missing'
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
@@ -326,7 +348,7 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
- * only the lights, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
+ * only the lights, the buzzers, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
  * A circuit board must also have exactly the connections of its schematic.
  */
 export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit): Report {

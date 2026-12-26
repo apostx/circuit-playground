@@ -30,6 +30,8 @@ const DISTURBING_VOLTS = 0.001
 const LED_NVT = 0.05
 const LED_IS = 0.01 * Math.exp(-1.9 / LED_NVT)
 const LED_SERIES_OHMS = 8
+// The electronics inside a buzzer need about 2 V to start, and current gets in only from the + side. That is close enough to an LED.
+const BUZZER_OHMS = 130
 // Far below anything visible, yet large enough next to the wires to stay above rounding noise.
 const LED_LEAK = 1e-6
 
@@ -55,7 +57,7 @@ export interface Memory {
   charge: Record<string, number>
   /** Relays whose lever is held down by the coil. */
   pulled: Record<string, boolean>
-  /** Last junction voltages of LEDs and transistors. They are a good first guess, and they decide which of two stable states goes on. */
+  /** Last junction voltages of LEDs, buzzers and transistors. They are a good first guess, and they decide which of two stable states goes on. */
   junction: Record<string, number>
 }
 
@@ -94,6 +96,7 @@ const meterOhms = (p: Part) => (p.mode === 'A' ? AMMETER_OHMS : VOLTMETER_OHMS)
 function sidesOf({ ohms = DEFAULT_POTENTIOMETER_OHMS, knob = 0.5 }: Part): [first: number, last: number] {
   return [Math.max(END_OHMS, ohms * knob), Math.max(END_OHMS, ohms * (1 - knob))]
 }
+const seriesOhms = (p: Part) => (p.type === 'buzzer' ? BUZZER_OHMS : LED_SERIES_OHMS)
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
 const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
 
@@ -198,7 +201,8 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
 
   const linear: Conductor[] = []
   const add = (a: number, b: number, g: number, source = 0) => linear.push({ a, b, g, source })
-  const leds: { part: Part; a: number; mid: number }[] = []
+  /** LEDs and buzzers. */
+  const oneWay: { part: Part; a: number; mid: number }[] = []
   const transistors: { part: Part; inner: number; collector: number; emitter: number; be: Junction; bc: Junction }[] = []
   const junctions: Junction[] = []
   const junctionOf = (key: string, a: number, b: number, diode: Diode, share: number, leak: number) => {
@@ -232,10 +236,10 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
       const [first, last] = sidesOf(p)
       add(a, b, 1 / first)
       add(b, pin(p, POTENTIOMETER.last), 1 / last)
-    } else if (p.type === 'led') {
+    } else if (p.type === 'led' || p.type === 'buzzer') {
       const mid = n++
-      add(a, mid, 1 / LED_SERIES_OHMS)
-      leds.push({ part: p, a, mid })
+      add(a, mid, 1 / seriesOhms(p))
+      oneWay.push({ part: p, a, mid })
       junctionOf(p.id, mid, b, LED, 1, LED_LEAK)
     } else if (p.type === 'transistor') {
       const inner = n++
@@ -364,7 +368,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   }
   const junction: Solution['junction'] = {}
   for (const j of junctions) junction[j.key] = j.v
-  for (const d of leds) parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / LED_SERIES_OHMS
+  for (const d of oneWay) parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / seriesOhms(d.part)
   for (const { part: p, inner, collector, emitter, be, bc } of transistors) {
     const [forward, backward] = [diodeAt(SILICON, be.v).i, diodeAt(SILICON, bc.v).i]
     parts[p.id] = {

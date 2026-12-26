@@ -237,6 +237,7 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   resistor: inLine(4, 0.7),
   sensor: inLine(4, 0.95),
   led: inLine(3, 0.8),
+  buzzer: inLine(4, 0.95),
   motor: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),
   // The leg in the middle, the base, is bent forward to make room for lines between the pads.

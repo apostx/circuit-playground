@@ -39,6 +39,9 @@ export const saveIntroduced = (part: string) => remember('introduced', part)
 export const loadCircuit = (name: string): Circuit | null => parseCircuit(read(`circuit:${name}`))
 export const saveCircuit = (name: string, circuit: Circuit) => write(`circuit:${name}`, circuit)
 
+export const loadSound = () => read('sound') !== false
+export const saveSound = (on: boolean) => write('sound', on)
+
 export const saveTheme = (theme: string) => write('theme', theme)
 
 export const loadView = (): View => (read('view') === 'schematic' ? 'schematic' : 'picture')

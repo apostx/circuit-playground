@@ -20,6 +20,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A street light: the light sensor is in the dark, so the small current flows into the transistor and the lamp is lit](docs/sensor.png)
 
+![A fridge alarm: light has fallen on the sensor for more than a second, so the transistor is open and the buzzer beeps](docs/buzzer.png)
+
 ![The street light on a breadboard at dusk: a knob sets how early the lamp turns on](docs/dusk.png)
 
 ![A finished circuit board that makes a lamp blink, with every connection in the color it has in the schematic](docs/pcb.png)
@@ -30,14 +32,15 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ## What works today
 
-- **96 levels in 24 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, transistors, light sensors, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, and with light sensors. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
-- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, LEDs, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **100 levels in 25 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, transistors, light sensors, buzzers, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, and with light sensors. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, LEDs, buzzers, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
 - **A knob that changes the light.** The knob of a potentiometer moves a contact along a resistor. Drag it, tap where it should point, or use the slider below the circuit. Lamps and motors follow while it turns. The contact splits the voltage of the battery, so one knob can also fade from one lamp to another.
 - **Transistors that open and close.** A small current into the base opens a gate in the picture, and the large current passes from collector to emitter. A missing base resistor destroys the transistor, and swapped legs are pointed out. In free play, two transistors can remember which button was pressed last, or blink by themselves.
 - **A sensor that notices the light.** A tap changes between sun and moon, and a slider below the circuit sets everything in between. Light lowers the resistance of the sensor from 100 kΩ to 100 Ω. With a transistor it becomes a street light that turns on by itself in the dark, and with a relay an alarm that stays on. On the breadboard, a multimeter shows how the sensor and a resistor share the voltage, and a knob sets how early the street light turns on. The last circuit board is a light barrier: after one shadow, its lamp stays on.
+- **A buzzer that can be heard and seen.** Arcs next to it show how loud it is, so nothing depends on hearing it. More current makes it louder, and it works only when the current enters at the + mark. The speaker button above the bench turns the sound off, and the browser remembers that. It is silent while time is paused, while a card is open and in a background tab. With a capacitor and a transistor it becomes a fridge alarm that waits before it beeps.
 - **A multimeter that behaves like a real one.** On V it goes across a part, on A into the path. Swapped wires give a minus sign, V in the path stops the current, and A across the battery is a short circuit. On Ω it sends its own small current, so the battery must be disconnected first, and it shows OL when there is no path. It finds what cannot be seen, such as an empty battery, a broken bulb or a wire that is broken inside. It also works on the breadboard, where its two probes fit into any hole, and on circuit boards, where they touch the pads.
 - **A card for every part**: what it is and how it works in a few plain sentences, a live circuit with one thing to try, the picture next to its symbol, and more details on request. A new part introduces itself the first time it appears.
 - **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole. Knobs and transistors have three legs, and turning them around swaps the outer two. The board draws its own schematic while it is being built. Free play has a breadboard too.
@@ -69,12 +72,13 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 
 | Path | What it does |
 | --- | --- |
-| `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs and transistors. Every wire keeps a tiny resistance, so each one has its own current. |
-| `src/circuit/engine.ts` | Runs circuits with capacitors, relays or several transistors in 4 ms steps, and measures how fast lights blink. |
+| `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs, buzzers and transistors. Every wire keeps a tiny resistance, so each one has its own current. |
+| `src/circuit/engine.ts` | Runs circuits with capacitors, relays or several transistors in 4 ms steps, and measures how fast lights blink and buzzers beep. |
 | `src/circuit/board.ts` | Everything one can do on the breadboard, and the schematic of a finished board. `holes.ts` next to it says which holes are joined. |
 | `src/circuit/pcb.ts` | Circuit boards: copper on a grid, footprints, finding a way for a line, and the comparison with the schematic. |
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
+| `src/ui/sound.ts` | The tone of the buzzers. Browsers allow sound only after a click or a key press. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/parts/art.tsx` | Both drawings of every part. |

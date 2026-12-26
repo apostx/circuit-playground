@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
-import type { Circuit, Part, PartType, Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
+import { isPolar, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
+import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
 import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -164,7 +164,7 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
     return { body, half: { x: 21, y: 21 }, light: body, angle: 0, leads: [straight(a, { x: body.x + (a.x <= b.x ? -9 : 9), y: body.y + 16 }), straight({ x: body.x + (a.x <= b.x ? 9 : -9), y: body.y + 16 }, b)] }
   }
   const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length]
-  const [button, sensor] = [part.type === 'button', part.type === 'sensor']
+  const [button, sensor] = [part.type === 'button' || part.type === 'buzzer', part.type === 'sensor']
   const reach = part.type === 'switch' ? 24 : button ? 16 : sensor ? 13 : 20
   // With its legs close together a body bends to the side to leave the holes visible.
   const squeeze = length < 2 * reach + 8 ? 17 : 0
@@ -275,7 +275,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
             {ring && <rect className="part-ring" x={body.x - half.x - 5} y={body.y - half.y - 5} width={2 * half.x + 10} height={2 * half.y + 10} rx="12" />}
             <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} flip={flip} />
             {part.type === 'transistor' && part.holes!.map(holePosition).map((p, pin) => <text key={pin} className="leg-name" x={p.x + ((pin === 2) !== !!flip ? 10 : -10)} y={p.y + 4}>{'CBE'[pin]}</text>)}
-            {(part.type === 'led' || part.type === 'capacitor' || part.type === 'motor') && <Plus lead={leads[0].points} />}
+            {isPolar(part.type) && part.type !== 'battery' && part.type !== 'meter' && <Plus lead={leads[0].points} />}
             {label && <text className="value on-board" {...spot} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>}
             {badges?.[part.id] !== undefined && (
               <g className="badge" transform={`translate(${body.x + half.x} ${body.y - half.y + 2})`}>
@@ -357,6 +357,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
       break
     case 'button':
       body = <g transform={upright}><ButtonBody pressed={part.closed} /></g>
+      break
+    case 'buzzer':
+      body = <BuzzerBody sim={own} upright={upright} />
       break
     case 'motor':
       body = <MotorBody sim={own} upright={upright} />
