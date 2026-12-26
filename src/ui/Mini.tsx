@@ -1,9 +1,10 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
 import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
-import type { Light } from '../levels/evaluate'
+import type { Light, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { PartArt, type View } from '../parts/art'
+import { Hand } from './Icons'
 
 const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1, fading: 1, flash: 1, blink: 1 }
 
@@ -18,6 +19,8 @@ interface Props {
   ohms?: number
   unmarked?: boolean
   rot?: Part['rot']
+  /** Which way a motor turns. */
+  turn?: Turn
   /** What a multimeter shows. */
   reading?: Reading
   /** Cropped close and without the mounting plate, for small sizes. */
@@ -28,8 +31,10 @@ const CROP: Record<PartType, string> = {
   battery: '-62 -46 124 78',
   lamp: '-46 -60 92 102',
   switch: '-54 -42 108 62',
+  button: '-52 -40 94 88',
   resistor: '-54 -36 108 72',
   led: '-54 -58 108 94',
+  motor: '-35 -35 70 70',
   capacitor: '-54 -42 108 88',
   relay: '-92 -78 184 156',
   meter: '-84 -70 168 140',
@@ -39,7 +44,7 @@ const CROP: Record<PartType, string> = {
 const LARGE: PartType[] = ['relay', 'meter']
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, unmarked, rot = 0, reading = '0 V', tight = false }: Props) {
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, unmarked, rot = 0, turn = 'still', reading = '0 V', tight = false }: Props) {
   const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, unmarked, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
@@ -51,9 +56,11 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
       })}
-      <PartArt part={part} sim={{ ...IDLE, light: amount, over, ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
+      <PartArt part={part} sim={{ ...IDLE, light: amount, over, speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
+      {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
+      {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (
-        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' ? 'translate(-34 -24)' : 'translate(29 -42)'}>
+        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' || type === 'button' ? 'translate(-34 -24)' : 'translate(29 -42)'}>
           <circle r="16" />
           <text y="7" style={{ fontSize: 21 }}>{badge}</text>
         </g>

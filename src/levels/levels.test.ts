@@ -28,6 +28,8 @@ const more = (c: Circuit, parts: Part[], ...list: string[]): Circuit => ({
 const run = (level: Level, c: Circuit) => evaluate(c, level.rows, level.plan)
 const s1 = extra('s1', 'switch', { closed: false })
 const s2 = extra('s2', 'switch', { closed: true })
+const p1 = extra('p1', 'button')
+const p2 = extra('p2', 'button')
 
 /** At least one working design per level, plus different designs that must be accepted too. */
 const solutions: Record<string, (l: Level) => Circuit[]> = {
@@ -199,6 +201,31 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
   ],
   'copper-bridge': (l) => [cut(l.start, bridgeOf(l))],
   'copper-turn': (l) => [lines(turnOnPcb(l.start, 'l1'), '0,0 0,6 2,6', '4,0 4,2 2,2')],
+  doorbell: (l) => [
+    make(l, [p1], 'b1.0 p1.0', 'p1.1 l1.0', 'l1.1 b1.1'),
+    make(l, [p1], 'b1.0 l1.0', 'l1.1 p1.0', 'p1.1 b1.1'),
+  ],
+  fridge: (l) => [more(l.start, [p1], 'd1.0 p1.0', 'p1.1 d1.1'), more(l.start, [p1], 'r1.1 p1.1', 'p1.0 b1.1')],
+  latch: (l) => [
+    more(l.start, [], 'b1.0 k1.2', 'k1.4 k1.0'),
+    // The other way through the contact, and the lamp at the contact instead of the coil.
+    more(l.start, [], 'k1.0 k1.2', 'k1.4 b1.0'),
+    { ...l.start, wires: wires('b1.0 p1.0', 'p1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.4 k1.0', 'k1.4 l1.0', 'l1.1 b1.1') },
+  ],
+  'start-stop': (l) => [more(l.start, [p2], 'k1.0 p2.0', 'p2.1 k1.1'), more(l.start, [p2], 'r1.1 p2.0', 'p2.1 b1.1')],
+  'motor-turn': (l) => [flipPart(l.start, 'e1'), flipPart(l.start, 'b1'), make(l, [], 'b1.0 e1.1', 'e1.0 b1.1')],
+  'two-ways': (l) => {
+    const b2 = extra('b2', 'battery')
+    return [more(l.start, [p2, b2], 'b2.0 e1.1', 'b2.1 p2.0', 'p2.1 e1.0'), more(l.start, [p2, b2], 'b2.0 p2.0', 'p2.1 e1.1', 'b2.1 e1.0')]
+  },
+  'direction-light': (l) => {
+    const added = [extra('r1', 'resistor', { ohms: 220 }), extra('d1', 'led')]
+    return [more(l.start, added, 'e1.0 r1.0', 'r1.1 d1.0', 'd1.1 e1.1'), more(l.start, added, 'e1.0 d1.0', 'd1.1 r1.0', 'r1.1 e1.1')]
+  },
+  reverser: (l) => [
+    more(l.start, [], 'k1.2 e1.0', 'k1.4 b1.0', 'k1.3 b2.1', 'e1.1 b1.1'),
+    more(l.start, [], 'k1.2 e1.1', 'k1.3 b1.0', 'k1.4 b2.1', 'e1.0 b2.0'),
+  ],
   'pcb-probe': (l) => [
     probes(l.start, '3,0 7,0'), probes(l.start, '1,3 9,3'),
     // Cutting the line between the lamps leaves the whole voltage at the gap.
@@ -516,6 +543,42 @@ describe('evaluator feedback', () => {
     const crossing = build('crossing')
     const together = more(crossing.start, [], 'k1.4 l1.0', 'l1.1 b1.1', 'k1.4 l2.0', 'l2.1 b1.1')
     expect(run(crossing, together).failure).toEqual({ row: 0, reason: 'together' })
+  })
+
+  it('tells a lamp that stays on from one that a finger must keep on', () => {
+    const latch = build('latch')
+    expect(run(latch, latch.start).failure).toEqual({ row: 2, reason: 'gap' })
+    // Without the button in between, it is on before anyone presses it.
+    expect(run(latch, more(latch.start, [], 'b1.0 k1.0')).failure).toEqual({ row: 0, reason: 'bypass' })
+  })
+
+  it('wants the stop button to cut the relay off without shorting the battery', () => {
+    const level = build('start-stop')
+    const shorting = run(level, more(level.start, [p2], 'b1.0 p2.0', 'p2.1 b1.1'))
+    expect(shorting.failure).toEqual({ row: 2, reason: 'short' })
+    // Around the lamp it goes dark, but the resistor no longer protects anything.
+    expect(run(level, more(level.start, [p2], 'l1.0 p2.0', 'p2.1 l1.1')).passed).toBe(false)
+  })
+
+  it('says what is wrong with a motor', () => {
+    const turn = build('motor-turn')
+    expect(run(turn, turn.start).failure).toEqual({ row: 0, reason: 'wrongWay' })
+    expect(run(turn, removeWire(turn.start, 'w1')).failure).toEqual({ row: 0, reason: 'gap' })
+    const two = build('two-ways')
+    const always = make(two, [p2, extra('b2', 'battery')], 'b1.0 e1.0', 'e1.1 b1.1')
+    expect(run(two, always).failure).toEqual({ row: 0, reason: 'turning' })
+    const weak = make(turn, [extra('r1', 'resistor', { ohms: 470 })], 'b1.0 r1.0', 'r1.1 e1.1', 'e1.0 b1.1')
+    expect(evaluate(weak, turn.rows).failure).toEqual({ row: 0, reason: 'tooSlow' })
+    const light = build('direction-light')
+    const other = more(light.start, [extra('r1', 'resistor', { ohms: 220 }), extra('d1', 'led')], 'e1.0 r1.0', 'r1.1 d1.1', 'd1.0 e1.1')
+    expect(run(light, other).passed).toBe(false)
+  })
+
+  it('takes the buttons in any order, and asks for all of them', () => {
+    const two = build('two-ways')
+    const good = solutions['two-ways'](two)[0]
+    expect(run(two, { ...good, parts: [...good.parts].reverse() }).passed).toBe(true)
+    expect(run(two, two.start).failure).toEqual({ row: 0, reason: 'missing' })
   })
 
   it('rejects a switch that turns the lamp off by shorting the battery', () => {

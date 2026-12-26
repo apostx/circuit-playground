@@ -34,21 +34,24 @@ export interface Size {
   h: number
   /** The strip on the left that the goal card covers. */
   inset: number
+  /** How far down the controls for time reach, below the buttons at the top. */
+  bar: number
 }
 
 // Pixels kept free for the buttons above and the toolbar below.
 const TOP = 60
-const TIME_BAR = 48
 const BOTTOM = 72
 const SHORT_BENCH = 400
 
-/** Fits a region into the clear part of the bench. `area` is that clear part in circuit units. */
+/** Fits a region into the clear part of the bench. `area` is that clear part in circuit units, and `free` is where new parts may go. */
 export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, maxScale = MAX_SCALE) {
   const w = size.w - size.inset
   const squeeze = Math.min(1, size.h / SHORT_BENCH)
-  const top = (TOP + (timed ? TIME_BAR : 0)) * squeeze
+  const top = TOP * squeeze + (timed ? size.bar : 0)
   const h = Math.max(80, size.h - top - bottom * squeeze)
   const scale = Math.min(w / region.width, h / region.height, maxScale)
+  // Short benches are used up to the top, but new parts never land under the buttons there.
+  const lost = Math.max(0, TOP + (timed ? size.bar : 0) - top)
   const area: Box = {
     x: region.x + region.width / 2 - w / scale / 2,
     y: region.y + region.height / 2 - h / scale / 2,
@@ -56,18 +59,20 @@ export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, max
     height: h / scale,
   }
   const viewBox: Box = { x: area.x - size.inset / scale, y: area.y - top / scale, width: size.w / scale, height: size.h / scale }
-  return { scale, area, viewBox }
+  const free: Box = { ...area, y: area.y + lost / scale, height: area.height - lost / scale }
+  return { scale, area, free, viewBox }
 }
 
 /** Follows the size of the bench on screen. */
 export function useSize(box: RefObject<HTMLDivElement | null>): Size {
-  const [size, setSize] = useState<Size>({ w: 800, h: 560, inset: 0 })
+  const [size, setSize] = useState<Size>({ w: 800, h: 560, inset: 0, bar: 0 })
   // Measured before the first paint, so the bench never flashes at a wrong size.
   useLayoutEffect(() => {
     const el = box.current!
     const measure = () => {
-      const inset = parseFloat(getComputedStyle(el).getPropertyValue('--inset')) || 0
-      setSize({ w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight), inset })
+      const style = getComputedStyle(el)
+      const pixels = (name: string) => parseFloat(style.getPropertyValue(name)) || 0
+      setSize({ w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight), inset: pixels('--inset'), bar: pixels('--time-bar') })
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -111,7 +116,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
       {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}
-      {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor' || part.type === 'meter') && (
+      {(part.type === 'led' || part.type === 'battery' || part.type === 'capacitor' || part.type === 'motor' || part.type === 'meter') && (
         <Tool label={ui.flip} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
       )}
       {part.type === 'lamp' && (

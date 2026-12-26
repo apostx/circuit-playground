@@ -140,6 +140,7 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
     // Charge gathers on the plates of a capacitor. Nothing crosses the gap.
     const [d, length] = meter ? (picture ? ['M-80 0H-64M64 0H80', 32] : ['M-80 0H-30M30 0H80', 100])
       : part.type === 'led' && picture ? ['M-60 0H-42V29H-9V12M9 12V19H27V0H60', 180]
+      : part.type === 'motor' && !picture ? ['M-60 0H-26M26 0H60', 68]
       : part.type === 'capacitor' ? (picture ? ['M-60 0H-34M34 0H60', 52] : ['M-60 0H-8M8 0H60', 104]) : ['M-60 0H60', 120]
     flow = <Flow d={d as string} length={length as number} current={own.current} hot={own.over} />
   }

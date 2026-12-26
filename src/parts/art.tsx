@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { isVertical } from '../circuit/geometry'
 import { display } from '../circuit/meter'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { DEFAULT_OHMS, DEFAULT_UF, type Part } from '../circuit/types'
+import { everyFrame, reducedMotion } from './ticker'
 
 export type View = 'picture' | 'schematic'
 
@@ -176,6 +177,34 @@ export function SwitchBody({ closed }: { closed?: boolean }) {
   )
 }
 
+function ButtonPicture({ part, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H-24M24 0H50" stroke={v('copper')} strokeWidth="6" />
+        {flow}
+      </Plate>
+      <g transform={upright}><ButtonBody pressed={part.closed} /></g>
+    </>
+  )
+}
+
+/** Seen from above: the cap sinks into its ring while it is pressed. */
+export function ButtonBody({ pressed }: { pressed?: boolean }) {
+  return (
+    <>
+      <rect x="-28" y="-28" width="56" height="56" rx="15" fill={v('lever')} />
+      <rect x="-28" y="-28" width="56" height="56" rx="15" fill={SHADE} />
+      <circle r="23" fill={v('button-well')} />
+      <g className="cap" style={{ transform: pressed ? 'translateY(1px) scale(.82)' : 'translateY(-3px)' }}>
+        <circle r="20" fill={v('knob')} />
+        <circle r="20" fill={SHADE} />
+        <path d="M-12-8A15 15 0 0 1-3-14" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity={pressed ? 0 : 0.7} />
+      </g>
+    </>
+  )
+}
+
 function ResistorPicture({ part, upright, flow }: Inner) {
   return (
     <>
@@ -201,6 +230,74 @@ export function ResistorBody({ part }: { part: Part }) {
       ))}
       <path d={RESISTOR} fill={SHADE} />
     </>
+  )
+}
+
+function MotorPicture({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>{flow}</Plate>
+      <path d="M-43-26V-14M-49-20H-37" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+      <MotorBody sim={sim} upright={upright} />
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+const BLADE = 'M-3-4C-13-10-13-23 0-23 7-23 8-12 3-4Z'
+
+/** A fan seen from the front. One blade has its own colour, so the eye can follow it. */
+export function MotorBody({ sim, upright }: { sim: PartSim; upright: string }) {
+  return (
+    <>
+      <circle r="35" fill={METAL} />
+      <circle r="35" fill={SHADE} />
+      <circle r="25" fill={v('button-well')} />
+      <Rotor speed={sim.speed}>
+        {[0, 120, 240].map((turn) => <path key={turn} d={BLADE} transform={`rotate(${turn})`} fill={sim.over ? '#59605f' : turn === 0 ? v('knob') : v('can-stripe')} />)}
+      </Rotor>
+      <circle r="5.5" fill={v('metal-dark')} />
+      <g transform={upright} stroke={v('meter-label')}><TurnArrow speed={sim.speed} r={30} /></g>
+    </>
+  )
+}
+
+/** Turns per second on one battery: slow enough to see the direction. */
+const TURNS = 1.1
+const INERTIA = 0.25
+
+/** Whatever turns with the shaft. It picks up speed and runs down like a real motor. */
+function Rotor({ speed, children }: { speed: number; children: ReactNode }) {
+  const ref = useRef<SVGGElement>(null)
+  const state = useRef({ angle: 0, now: 0, target: 0 })
+  const driven = Math.abs(speed) > 0.01
+  useEffect(() => void (state.current.target = driven ? speed : 0), [speed, driven])
+  useEffect(() => {
+    const s = state.current
+    if (reducedMotion() || (!driven && s.now === 0)) return
+    const stop = everyFrame((dt) => {
+      s.now += (s.target - s.now) * (1 - Math.exp(-dt / INERTIA))
+      if (s.target === 0 && Math.abs(s.now) < 0.02) {
+        s.now = 0
+        stop()
+      }
+      s.angle = (s.angle + 360 * TURNS * s.now * dt) % 360
+      ref.current?.setAttribute('transform', `rotate(${s.angle.toFixed(1)})`)
+    })
+    return stop
+  }, [driven])
+  return <g ref={ref}>{children}</g>
+}
+
+/** Over the top of the motor, in the direction it turns. */
+function TurnArrow({ speed, r }: { speed: number; r: number }) {
+  if (Math.abs(speed) < 0.05) return null
+  const [x, y] = [r * Math.cos(Math.PI / 6), -r / 2]
+  return (
+    <g transform={speed < 0 ? 'scale(-1 1)' : undefined} strokeWidth="4" strokeLinecap="round" fill="none">
+      <path d={`M${-x} ${y}A${r} ${r} 0 0 1 ${x} ${y}`} />
+      <path d={`M${x - 9.5} ${y - 1.5}L${x + 0.5} ${y + 1}L${x + 2.5} ${y - 9}`} />
+    </g>
   )
 }
 
@@ -365,7 +462,7 @@ function BatterySymbol({ sim, upright, part }: Inner) {
         <path d="M7-12V12" strokeWidth="7" strokeLinecap="butt" />
         <path d="M-24-18V-6M-30-12H-18" strokeWidth="2.5" />
       </g>
-      <text className="value" transform={`${upright} translate(${isVertical(part) ? '46 5' : '0 44'})`}>4.5 V</text>
+      <text className="value small" transform={`${upright} translate(${isVertical(part) ? '40 5' : '0 44'})`}>4.5 V</text>
       {sim.over && <Smoke upright={upright} />}
     </>
   )
@@ -401,6 +498,38 @@ function SwitchSymbol({ part, flow }: Inner) {
         <circle cx="30" r="4" fill={part.closed ? INK : PAPER} />
       </g>
       {flow}
+    </>
+  )
+}
+
+function ButtonSymbol({ part, flow }: Inner) {
+  return (
+    <>
+      <g {...line}>
+        <path d="M-60 0H-26M26 0H60" />
+        <path className="cap" d="M-30-6H30M0-6V-24M-11-24H11" style={{ transform: `translateY(${part.closed ? 1 : -11}px)` }} />
+        <circle cx="-26" r="4" fill={part.closed ? INK : PAPER} />
+        <circle cx="26" r="4" fill={part.closed ? INK : PAPER} />
+      </g>
+      {flow}
+    </>
+  )
+}
+
+function MotorSymbol({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path d="M-60 0H-26M26 0H60" />
+        <circle r="26" fill={PAPER} />
+        <path d="M-46-19V-7M-52-13H-40" strokeWidth="2.5" />
+      </g>
+      {flow}
+      <g transform={upright}>
+        <text className="value letter" y="9.5">M</text>
+        <g stroke={INK}><TurnArrow speed={sim.speed} r={35} /></g>
+      </g>
+      {sim.over && <Smoke upright={upright} />}
     </>
   )
 }
@@ -489,11 +618,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, resistor: ResistorPicture, led: LedPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, led: LedPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, resistor: ResistorSymbol, led: LedSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, led: LedSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, meter: MeterSymbol,
 }
 

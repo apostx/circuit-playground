@@ -20,7 +20,9 @@ export interface PartSim {
   light: number
   /** Light on the surroundings. Follows more slowly, so fast blinking never flashes a large area. */
   halo: number
-  /** Too much for this part: a smoking LED, lamp or capacitor, or a shorted battery. */
+  /** Motors: 1 on one fresh battery, negative when turning left. */
+  speed: number
+  /** Too much for this part: a smoking LED, lamp, motor or capacitor, or a shorted battery. */
   over: boolean
   /** LED or capacitor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
@@ -49,8 +51,9 @@ const LED_FULL_AMPS = 0.02
 const LED_MAX_AMPS = 0.04
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
 const LAMP_MAX_LIGHT = 6
+const MOTOR_MAX_SPEED = 2.5
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, ohms: Infinity }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, ohms: Infinity }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
@@ -71,6 +74,10 @@ export function readPart(part: Part, { current, volts, contact = 0, ohms = Infin
       const light = Math.max(0, current) / LED_FULL_AMPS
       return { ...base, light, halo: light, over: amps > LED_MAX_AMPS, reversed: volts < -0.5 }
     }
+    case 'motor': {
+      const speed = volts / BATTERY_VOLTS
+      return { ...base, speed, over: Math.abs(speed) > MOTOR_MAX_SPEED }
+    }
     case 'capacitor':
       return { ...base, over: volts < -0.5, reversed: volts < -0.5 }
     case 'battery':
@@ -80,8 +87,8 @@ export function readPart(part: Part, { current, volts, contact = 0, ohms = Infin
   }
 }
 
-/** A part that gets too much goes dark, whatever its current says. */
-export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0 } : p)
+/** A part that gets too much goes dark or stops, whatever its current says. */
+export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0, speed: 0 } : p)
 
 export const readWire = (current: number): WireSim => ({ current, hot: Math.abs(current) > SHORT_AMPS / 2 })
 

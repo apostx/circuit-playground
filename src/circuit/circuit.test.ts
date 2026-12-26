@@ -3,14 +3,14 @@ import { board, wires } from '../levels/levels'
 import {
   addToBoard, jump, looseHoles, moveOnBoard, plug, schematicOf, schematicSim, stripCurrents, turnOnBoard,
 } from './board'
-import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, removePart, removeWire, rotatePart, setMode, startHistory, stepValue, toggleSwitch } from './edit'
+import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, press, release, removePart, removeWire, rotatePart, setMode, startHistory, stepValue, toggleSwitch } from './edit'
 import { Engine } from './engine'
 import { tooClose, pinPosition, pinsOf } from './geometry'
 import { hole, holeName, holePosition, HOLES, plugged, stripOf } from './holes'
 import { readingOf } from './meter'
 import { route } from './router'
 import { IDLE, simulate } from './simulate'
-import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, solve } from './solver'
+import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, MOTOR_OHMS, solve } from './solver'
 import { BOARD_PARTS, EMPTY, PART_TYPES, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from './types'
 
 const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
@@ -36,6 +36,22 @@ describe('solver', () => {
     expect(sim.status).toBe('open')
     expect(sim.parts.l1.light).toBe(0)
     expect(sim.wires.w1.current).toBeCloseTo(0, 9)
+  })
+
+  it('turns a motor with the current, faster with more voltage, and stops it when it is too much', () => {
+    const e1 = part('e1', 'motor')
+    const forward = simulate(circuit([b, e1], 'b1.0 e1.0', 'e1.1 b1.1')).parts.e1
+    expect(forward.current).toBeCloseTo(BATTERY_VOLTS / (MOTOR_OHMS + BATTERY_OHMS), 3)
+    expect(forward.speed).toBeCloseTo(1, 1)
+    expect(simulate(circuit([b, e1], 'b1.0 e1.1', 'e1.0 b1.1')).parts.e1.speed).toBeCloseTo(-1, 1)
+    const row = (n: number) => {
+      const batteries = Array.from({ length: n }, (_, i) => part(`b${i + 1}`, 'battery'))
+      const links = batteries.slice(1).map((_, i) => `b${i + 1}.1 b${i + 2}.0`)
+      return simulate(circuit([...batteries, e1], 'b1.0 e1.0', `e1.1 b${n}.1`, ...links)).parts.e1
+    }
+    expect(row(2)).toMatchObject({ over: false })
+    expect(row(2).speed).toBeCloseTo(2, 1)
+    expect(row(3)).toMatchObject({ over: true, speed: 0 })
   })
 
   it('dims lamps in series and keeps lamps in parallel bright', () => {
@@ -289,6 +305,31 @@ describe('engine', () => {
     expect(reversed.sim.parts.c1.over).toBe(true)
   })
 
+  it('lets a motor run up and down slowly', () => {
+    // The relay is there only because circuits without one need no engine.
+    const c = circuit([b, s1, part('e1', 'motor'), k1], 'b1.0 s1.0', 's1.1 e1.0', 'e1.1 b1.1')
+    const engine = new Engine(toggleSwitch(c, 's1'))
+    engine.run(0.1)
+    expect(engine.sim.parts.e1.speed).toBeCloseTo(0, 2)
+    engine.load(c)
+    engine.run(0.04)
+    expect(engine.sim.parts.e1.speed).toBeGreaterThan(0.1)
+    expect(engine.sim.parts.e1.speed).toBeLessThan(0.6)
+    engine.run(1)
+    expect(engine.sim.parts.e1.speed).toBeCloseTo(1, 1)
+    engine.load(toggleSwitch(c, 's1'))
+    engine.run(0.04)
+    expect(engine.sim.parts.e1.speed).toBeGreaterThan(0.4)
+    engine.run(1)
+    expect(engine.sim.parts.e1.speed).toBeCloseTo(0, 1)
+  })
+
+  it('calls even a brief short circuit one when no capacitor explains it', () => {
+    const engine = new Engine(circuit([b, k1], 'b1.0 b1.1', 'b1.0 k1.0', 'k1.1 b1.1'))
+    engine.run(0.02)
+    expect(engine.sim.status).toBe('short')
+  })
+
   it('moves the relay lever only with enough voltage, and holds it with less', () => {
     const at = (ohms: number) => circuit([b, part('r1', 'resistor', { ohms }), k1], 'b1.0 r1.0', 'r1.1 k1.0', 'k1.1 b1.1')
     const engine = new Engine(at(47))
@@ -419,6 +460,32 @@ describe('editing', () => {
     expect(h.present.parts).toHaveLength(2)
   })
 
+  it('closes a push button only while it is pressed', () => {
+    const c = circuit([b, l1, part('p1', 'button')], 'b1.0 p1.0', 'p1.1 l1.0', 'l1.1 b1.1')
+    expect(simulate(c).parts.l1.light).toBeCloseTo(0, 6)
+    const held = press(c, 'p1')
+    expect(simulate(held).parts.l1.light).toBeGreaterThan(0.95)
+    expect(simulate(release(held)).parts.l1.light).toBeCloseTo(0, 6)
+    expect(release(c)).toBe(c)
+    // One finger: the next button takes over.
+    const two = addPart(c, 'button', 200, 0)
+    const id = two.parts.at(-1)!.id
+    expect(press(press(two, 'p1'), id).parts.filter((p) => p.closed).map((p) => p.id)).toEqual([id])
+  })
+
+  it('never saves, edits or undoes a button into its pressed state', () => {
+    const c = circuit([part('p1', 'button')])
+    expect(parseCircuit(JSON.parse(JSON.stringify(press(c, 'p1'))))!.parts[0].closed).toBeUndefined()
+    let h = startHistory(c)
+    h = historyReducer(h, { type: 'operate', circuit: press(h.present, 'p1') })
+    expect(h.present.parts[0].closed).toBe(true)
+    h = historyReducer(h, { type: 'edit', circuit: addPart(h.present, 'lamp', 300, 0) })
+    expect(h.present.parts[0].closed).toBeUndefined()
+    h = historyReducer(h, { type: 'operate', circuit: press(h.present, 'p1') })
+    h = historyReducer(h, { type: 'undo' })
+    expect(h.present.parts[0].closed).toBeUndefined()
+  })
+
   it('stops at the ends of the resistor range', () => {
     let c = circuit([part('r1', 'resistor', { ohms: 22 })])
     c = stepValue(stepValue(stepValue(c, 'r1', -1), 'r1', -1), 'r1', -1)
@@ -513,7 +580,7 @@ describe('breadboard', () => {
       expect(looseHoles(c)).toEqual(expect.arrayContaining(holes!))
       expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
     }
-    expect(c.parts).toHaveLength(9)
+    expect(c.parts).toHaveLength(working.parts.length + BOARD_PARTS.length - 1)
   })
 
   it('has room for two multimeters beside it, with cables for every hole', () => {

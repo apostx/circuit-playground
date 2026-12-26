@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { toggleSwitch } from '../circuit/edit'
 import {
   addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runThrough,
@@ -9,13 +9,14 @@ import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Pcb, Point } from '../circuit/types'
 import { formatValue } from '../parts/art'
 import { partText, ui } from '../texts'
-import { PullHand } from './Bench'
+import { FIRM, PullHand } from './Bench'
 import { Question, Rotate, Scissors, Trash } from './Icons'
 import type { MeterSide } from './BoardView'
 import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
 import { Backdrop, fit, PartTools, Tool, useSize, type Size } from './stage'
 import { useDoubleTap } from './useDoubleTap'
-import { useGesture } from './useGesture'
+import { useGesture, useScrollGuard } from './useGesture'
+import { usePress } from './usePress'
 import type { WorkbenchProps } from './Workbench'
 
 const MAX_SCALE = 2.6
@@ -85,6 +86,8 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
   const [hover, setHover] = useState<number | null>(null)
   const [cursor, setCursor] = useState(() => pointAt(b, 0, 0))
   const isSecondTap = useDoubleTap()
+  const finger = usePress(circuit, onOperate)
+  const typeOf = (id: string) => circuit.parts.find((p) => p.id === id)?.type
 
   const before = useMemo(() => (plan ? checkPcb(circuit, plan) : null), [circuit, plan])
   const line = gesture?.kind === 'line' && gesture.moved ? gesture.path : pen
@@ -176,19 +179,11 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     return far <= Math.max(13, 18 / scale) && hasMetal(circuit, side, point) ? point : null
   }
 
-  // Where the page scrolls, a finger on the bare board moves it. On parts and copper it must not.
-  const grabs = (p: Point) => metalAt(p) !== null || !!bodyAt(p) || !!probeAt(p)
-  const latest = useRef({ grabs, toLocal })
-  latest.current = { grabs, toLocal }
-  useLayoutEffect(() => {
-    const el = svg.current!
-    const onTouch = (e: TouchEvent) => {
-      const { grabs, toLocal } = latest.current
-      if (grabs(toLocal(e.touches[0].clientX, e.touches[0].clientY))) e.preventDefault()
-    }
-    el.addEventListener('touchstart', onTouch, { passive: false })
-    return () => el.removeEventListener('touchstart', onTouch)
-  }, [])
+  // The bare board lets the page scroll.
+  useScrollGuard(svg, (x, y) => {
+    const p = toLocal(x, y)
+    return metalAt(p) !== null || !!bodyAt(p) || !!probeAt(p)
+  })
 
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0 || now.current) return
@@ -216,6 +211,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     }
     const body = bodyAt(p)
     if (body) {
+      if (body.type === 'button') finger.press(body.id)
       setGesture({ kind: 'part', id: body.id, start: p, at: p, moved: false })
       return
     }
@@ -232,7 +228,8 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       if (e.pointerType === 'mouse') setHover(metalAt(p))
       return
     }
-    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 8 / scale
+    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > (gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8) / scale
+    if (moved) finger.release()
     if (gesture.kind === 'part') {
       setGesture({ ...gesture, at: p, moved })
       return
@@ -261,6 +258,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
   function onPointerUp() {
     const gesture = now.current
     if (!gesture) return
+    finger.release()
     setGesture(null)
     if (gesture.kind === 'probe') {
       const { id, pin } = gesture.probe
@@ -297,15 +295,14 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     else setSelected(run.id)
   }
 
-  const isSwitch = (id: string) => circuit.parts.find((p) => p.id === id)?.type === 'switch'
 
   function tapPart(id: string) {
     setPen(null)
     setPending(null)
     setSelected(id)
-    // A switch is meant to be flipped back and forth quickly, so two taps never remove it.
-    if (isSwitch(id)) onOperate?.(toggleSwitch(circuit, id))
-    else if (isSecondTap(id)) remove(id)
+    // Switches and buttons are meant to be pressed quickly, so two taps never remove them.
+    if (typeOf(id) === 'switch') onOperate?.(toggleSwitch(circuit, id))
+    else if (typeOf(id) !== 'button' && isSecondTap(id)) remove(id)
   }
 
   function remove(id: string) {
@@ -377,7 +374,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       <svg
         ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={partText.pcb.name}
         className={dragged || held ? 'dragging' : ''}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)} onPointerLeave={() => setHover(null)}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => (finger.release(), setGesture(null))} onPointerLeave={() => setHover(null)}
       >
         <Backdrop box={viewBox} view="picture" />
         <PcbLayers circuit={shown} sim={visible} side={side} check={check} selected={selected} badges={badges} marked={marked} gaps={!!gaps} parts={side === 1 || line ? 'faint' : 'solid'} meters={meters} held={held} />
@@ -395,17 +392,19 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
         <g className="keys">
           {circuit.parts.map((p) => {
             const { body, half } = placementOn(b, p, meters)
-            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
+            const state = p.type === 'switch' || p.type === 'button' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${(p.pads ?? []).map(nameOf).join('; ')}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${(p.pads ?? []).map(nameOf).join('; ')}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return
                   e.preventDefault()
+                  if (p.type === 'button' && !e.repeat) finger.press(p.id)
                   tapPart(p.id)
                 }}
+                onKeyUp={finger.release} onBlur={finger.release}
               />
             )
           })}

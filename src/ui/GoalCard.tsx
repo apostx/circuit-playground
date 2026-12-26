@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { lightText, partText, ui } from '../texts'
+import { lightText, partText, turnText, ui } from '../texts'
 import type { Roles, Row, Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
@@ -37,22 +37,30 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
             .map((closed, s) => ({ closed, n: numbers[roles.switches[s]] ?? s + 1 }))
             .sort((a, b) => a.n - b.n)
             .map(({ closed, n }) => <Mini tight key={`s${n}`} type="switch" view={view} closed={closed} badge={row.switches!.length > 1 ? n : undefined} />),
+          ...(row.buttons ?? [])
+            .map((closed, s) => ({ closed, n: numbers[roles.buttons[s]] ?? s + 1 }))
+            .sort((a, b) => a.n - b.n)
+            .map(({ closed, n }) => <Mini tight key={`p${n}`} type="button" view={view} closed={closed} badge={row.buttons!.length > 1 ? n : undefined} />),
           ...(row.out ?? []).map((l) => <Mini tight key={`o${l}`} type="lamp" view={view} out badge={numbers[roles.lamps[l]] ?? l + 1} />),
         ]
         const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
         const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, n: numbers[roles.leds[l]] ?? l + 1, many: row.leds!.length > 1 }))
         const outputs = [...lights, ...leds].filter((o) => o.light !== null).sort((a, b) => a.n - b.n)
+        const motors = row.motors ?? []
         const meters = row.meters ?? []
         const spoken = [
           ...(row.switches ?? []).map((closed, s) => `${partText.switch.name} ${s + 1}: ${closed ? '●' : '○'}`),
+          ...(row.buttons ?? []).map((closed, s) => `${partText.button.name} ${s + 1}: ${closed ? '●' : '○'}`),
+          ...motors.map((turn) => `${partText.motor.name}: ${turnText[turn]}`),
           ...outputs.map((o) => `${partText[o.type].name} ${o.many ? o.n : ''}: ${lightText[o.light!]}`),
           ...meters.map((reading) => `${partText.meter.name}: ${reading}`),
         ].join(', ')
         return (
-          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
+          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + motors.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
             {inputs.length > 0 && <span className="inputs">{inputs}</span>}
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
+              {motors.map((turn, m) => <span key={`e${m}`} className="output"><Mini tight type="motor" view={view} turn={turn} /></span>)}
               {outputs.map((o) => (
                 <span key={`${o.type}${o.n}`} className="output">
                   <Mini tight type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} />

@@ -10,12 +10,13 @@ import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Point } from '../circuit/types'
 import { partText, ui } from '../texts'
 import { formatValue } from '../parts/art'
-import { PullHand } from './Bench'
+import { FIRM, PullHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
 import { Backdrop, fit, PartTools, Tool, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
-import { useGesture } from './useGesture'
+import { useGesture, useScrollGuard } from './useGesture'
+import { usePress } from './usePress'
 import type { WorkbenchProps } from './Workbench'
 
 /** The board with the battery on its left and room for the wires that arch above it. */
@@ -59,6 +60,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   const [hover, setHover] = useState<number | null>(null)
   const [cursor, setCursor] = useState(hole('a1'))
   const isSecondTap = useDoubleTap()
+  const finger = usePress(circuit, onOperate)
 
   const used = useMemo(() => plugged(circuit), [circuit])
   const from = (held: Held) => ('hole' in held ? held.hole : leadHole(circuit, held.lead)!)
@@ -133,6 +135,11 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     return best
   }
 
+  useScrollGuard(svg, (x, y) => {
+    const p = toLocal(x, y)
+    return (Math.abs(p.x) <= BOARD.x && Math.abs(p.y) <= BOARD.y) || !!bodyAt(p) || !!wireAt(p)
+  })
+
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0 || now.current) return
     const p = toLocal(e.clientX, e.clientY)
@@ -141,8 +148,10 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     // Generous for fingers, but never so far that a lead takes the touch meant for the next hole.
     const tip = nearestHole(p, Math.min(0.95 * PITCH, Math.max(9, 13 / scale)), (h) => used.has(h))
     const lead = tip === null ? undefined : used.get(tip)
-    if (lead && (!body || ownerOf(lead) === body.id)) return hold({ lead }, p, null)
+    // The cap of a button is for pressing, even close to its legs.
+    if (lead && (!body || (ownerOf(lead) === body.id && body.type !== 'button'))) return hold({ lead }, p, null)
     if (body) {
+      if (body.type === 'button') finger.press(body.id)
       setGesture({ kind: 'part', id: body.id, start: p, at: p, moved: false })
       return
     }
@@ -167,7 +176,8 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       if (e.pointerType === 'mouse') setHover(bodyAt(p) ? null : nearestHole(p, 14))
       return
     }
-    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 8 / scale
+    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > (gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8) / scale
+    if (moved) finger.release()
     if (gesture.kind === 'part') {
       setGesture({ ...gesture, at: p, moved })
       return
@@ -180,6 +190,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   function onPointerUp() {
     const gesture = now.current
     if (!gesture) return
+    finger.release()
     setGesture(null)
     if (gesture.kind === 'part') {
       if (gesture.moved) {
@@ -195,7 +206,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     }
     const { held, wire } = gesture
     const owner = 'lead' in held ? ownerOf(held.lead) : pending ? null : wire
-    if (owner && isSecondTap(owner) && !isSwitch(owner)) remove(owner)
+    if (owner && isSecondTap(owner) && !isOperated(owner)) remove(owner)
     else if (wire && !pending) setSelected(wire)
     else tapHole(from(held))
   }
@@ -212,14 +223,15 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     setSelected(lead ? ownerOf(lead) : null)
   }
 
-  const isSwitch = (id: string) => circuit.parts.find((p) => p.id === id)?.type === 'switch'
+  const typeOf = (id: string) => circuit.parts.find((p) => p.id === id)?.type
+  // These are meant to be pressed quickly, so two taps never remove them.
+  const isOperated = (id: string) => typeOf(id) === 'switch' || typeOf(id) === 'button'
 
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
-    // A switch is meant to be flipped back and forth quickly, so two taps never remove it.
-    if (isSwitch(id)) onOperate?.(toggleSwitch(circuit, id))
-    else if (isSecondTap(id)) remove(id)
+    if (typeOf(id) === 'switch') onOperate?.(toggleSwitch(circuit, id))
+    else if (!isOperated(id) && isSecondTap(id)) remove(id)
   }
 
   function remove(id: string) {
@@ -271,7 +283,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       <svg
         ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={partText.board.name}
         className={gesture?.moved ? 'dragging' : ''}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)} onPointerLeave={() => setHover(null)}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => (finger.release(), setGesture(null))} onPointerLeave={() => setHover(null)}
       >
         <Backdrop box={viewBox} view="picture" />
         <BoardLayers circuit={shown} sim={visible} xray={xray} selected={selected} badges={badges} marked={marked} lit={[...new Set(lit)]} meters={meters} />
@@ -287,17 +299,19 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
         <g className="keys">
           {circuit.parts.map((p) => {
             const { body, half } = placementOf(p, circuit, meters)
-            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
+            const state = p.type === 'switch' || p.type === 'button' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${p.holes!.map(holeName).join(' ')}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${p.holes!.map(holeName).join(' ')}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return
                   e.preventDefault()
+                  if (p.type === 'button' && !e.repeat) finger.press(p.id)
                   tapPart(p.id)
                 }}
+                onKeyUp={finger.release} onBlur={finger.release}
               />
             )
           })}
