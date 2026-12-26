@@ -70,6 +70,10 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
       return { body: mid, half: { x: 19, y: 25 }, light: { x: mid.x, y: mid.y + 2 }, angle: 0, leads: legs(6) }
     case 'led':
       return { body: mid, half: { x: 16, y: 18 }, light: { x: mid.x, y: mid.y + 7 }, angle: 0, leads: legs(6) }
+    case 'motor':
+      return { body: mid, half: { x: 21, y: 21 }, light: mid, angle: 0, leads: legs(6) }
+    case 'button':
+      return { body: mid, half: { x: 18, y: 18 }, light: mid, angle, leads: legs(16) }
     case 'relay':
       return { body: mid, half: { x: 34, y: 34 }, light: mid, angle, leads: legs(0) }
     default:
@@ -147,10 +151,10 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
       <g className="silk">
         {placed.map(({ part, body, half }) =>
           part.type === 'battery' || part.type === 'relay' || part.type === 'meter' ? null
-            : part.type === 'lamp' || part.type === 'led' ? <circle key={part.id} cx={body.x} cy={body.y} r={part.type === 'lamp' ? 21 : 18} />
+            : part.type === 'lamp' || part.type === 'led' || part.type === 'motor' ? <circle key={part.id} cx={body.x} cy={body.y} r={{ lamp: 21, led: 18, motor: 24 }[part.type]} />
               : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
         )}
-        {circuit.parts.map((p) => (p.type === 'battery' || p.type === 'led' || p.type === 'capacitor') && <Polarity key={p.id} part={p} b={b} />)}
+        {circuit.parts.map((p) => (p.type === 'battery' || p.type === 'led' || p.type === 'capacitor' || p.type === 'motor') && <Polarity key={p.id} part={p} b={b} />)}
       </g>
 
       {check?.rats.map(({ net, from, to }) => {

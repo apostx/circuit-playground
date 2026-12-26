@@ -6,6 +6,7 @@ export const BATTERY_VOLTS = 4.5
 export const BATTERY_OHMS = 0.1
 export const LAMP_OHMS = 15
 export const COIL_OHMS = 70
+export const MOTOR_OHMS = 30
 /** Wires keep a tiny resistance so the current in every single wire is defined. */
 export const WIRE_OHMS = 0.001
 const CONTACT_OHMS = 0.001
@@ -73,6 +74,7 @@ interface Conductor {
 const batteryOf = (p: Part) => (p.fault ? { volts: EMPTY_VOLTS, ohms: EMPTY_OHMS } : { volts: BATTERY_VOLTS, ohms: BATTERY_OHMS })
 const meterOhms = (p: Part) => (p.mode === 'A' ? AMMETER_OHMS : VOLTMETER_OHMS)
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
+const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
 
 /** Gaussian elimination in place. Circuit matrices are mostly zeros, so skipping them saves most of the work. */
 function solveLinear(m: Float64Array, rhs: Float64Array, n: number): boolean {
@@ -159,7 +161,8 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (sending?.has(p.id)) add(a, b, 1 / PROBE_OHMS, PROBE_VOLTS / PROBE_OHMS)
     else if (p.type === 'meter') add(a, b, 1 / meterOhms(p))
     else if (p.type === 'resistor') add(a, b, 1 / (p.ohms ?? DEFAULT_OHMS))
-    else if (p.type === 'switch' && p.closed) add(a, b, 1 / CONTACT_OHMS)
+    else if (p.type === 'motor') add(a, b, 1 / MOTOR_OHMS)
+    else if (joins(p)) add(a, b, 1 / CONTACT_OHMS)
     else if (charging(p)) add(a, b, capacitance(p), capacitance(p) * (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
       add(a, b, 1 / COIL_OHMS)
@@ -229,7 +232,8 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (sending?.has(p.id)) reading.current = (v - PROBE_VOLTS) / PROBE_OHMS
     else if (p.type === 'meter') reading.current = v / meterOhms(p)
     else if (p.type === 'resistor') reading.current = v / (p.ohms ?? DEFAULT_OHMS)
-    else if (p.type === 'switch' && p.closed) reading.current = v / CONTACT_OHMS
+    else if (p.type === 'motor') reading.current = v / MOTOR_OHMS
+    else if (joins(p)) reading.current = v / CONTACT_OHMS
     else if (charging(p)) reading.current = capacitance(p) * (v - (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
       reading.current = v / COIL_OHMS

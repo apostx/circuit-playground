@@ -676,6 +676,145 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Push buttons',
+    levels: [
+      {
+        id: 'doorbell',
+        title: 'Doorbell',
+        task: 'Light the lamp only while someone presses the button.',
+        learned: 'A push button opens again as soon as you let go of it.',
+        start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
+        stock: { battery: 1, button: 1, lamp: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['lit'] },
+        ],
+        introduces: 'button',
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'fridge',
+        title: 'Fridge light',
+        task: 'The door presses the button. Then it must be dark.',
+        learned: 'The pressed button is the easier path, so the current goes around the LED. The resistor still limits it.',
+        start: {
+          parts: [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90)],
+          wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, button: 1, resistor: 1, led: 1 },
+        rows: [
+          { buttons: [false], leds: ['lit'] },
+          { buttons: [true], leds: ['dark'] },
+        ],
+      },
+      {
+        id: 'latch',
+        title: 'One press',
+        task: 'After one press, the lamp must stay on.',
+        learned: 'The relay now feeds its own coil through the lower contact, so it holds itself.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 0, 90), part('p1', 'button', -120, -60), part('k1', 'relay', 100, -100), part('l1', 'lamp', -20, 80, 90),
+          ],
+          wires: wires('b1.0 p1.0', 'p1.1 k1.0', 'k1.1 l1.1', 'p1.1 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, button: 1, relay: 1, lamp: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['lit'] },
+          { buttons: [false], lamps: ['lit'] },
+        ],
+      },
+      {
+        id: 'start-stop',
+        title: 'Start and stop',
+        task: 'Add a second button that turns the lamp off.',
+        learned: 'The second button leads the current around the coil. The magnet lets go, and the relay no longer holds itself.',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, 0, 90), part('p1', 'button', 0, -200), part('k1', 'relay', 0, -60), part('r1', 'resistor', 180, -20, 180, { ohms: 22 }),
+            part('l1', 'lamp', 320, 60, 90),
+          ],
+          wires: wires('b1.0 p1.0', 'p1.1 r1.0', 'b1.0 k1.2', 'k1.4 r1.0', 'k1.1 r1.1', 'k1.0 b1.1', 'r1.0 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, button: 2, relay: 1, resistor: 1, lamp: 1 },
+        rows: [
+          { buttons: [true, false], lamps: ['lit'] },
+          { buttons: [false, false], lamps: ['lit'] },
+          { buttons: [false, true], lamps: ['dark'] },
+          { buttons: [false, false], lamps: ['dark'] },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Motors',
+    levels: [
+      {
+        id: 'motor-turn',
+        title: 'The other way',
+        task: 'Make the motor turn the other way.',
+        learned: 'The direction of the current decides which way a motor turns.',
+        start: { parts: [battery, part('e1', 'motor', 200, 0, 90)], wires: wires('b1.0 e1.0', 'e1.1 b1.1') },
+        stock: { battery: 1, motor: 1 },
+        rows: [{ motors: ['left'] }],
+        introduces: 'motor',
+      },
+      {
+        id: 'two-ways',
+        title: 'Forward and back',
+        task: 'Give the motor one button for each direction.',
+        learned: 'Each button connects its own battery, and the two batteries push in opposite directions.',
+        start: {
+          // This leaves room for the second battery on the right.
+          parts: [part('b1', 'battery', -220, 0, 90), part('p1', 'button', -60, -140), part('e1', 'motor', 80, 0, 90)],
+          wires: wires('b1.0 p1.0', 'p1.1 e1.0', 'e1.1 b1.1'),
+        },
+        stock: { battery: 2, button: 2, motor: 1 },
+        rows: [
+          { buttons: [false, false], motors: ['still'] },
+          { buttons: [true, false], motors: ['right'] },
+          { buttons: [false, true], motors: ['left'] },
+        ],
+      },
+      {
+        id: 'direction-light',
+        title: 'Direction light',
+        task: 'Light the LED only when the motor turns right.',
+        learned: 'An LED lets current through in only one direction, so it shows which way the motor turns.',
+        start: {
+          parts: [
+            battery, part('p1', 'button', -80, -140), part('e1', 'motor', 20, 0, 90), part('p2', 'button', 140, -140, 180), part('b2', 'battery', 260, 0, 270),
+          ],
+          wires: wires('b1.0 p1.0', 'p1.1 e1.0', 'e1.1 b1.1', 'b2.1 p2.0', 'p2.1 e1.0', 'e1.1 b2.0'),
+        },
+        stock: { battery: 2, button: 2, motor: 1, led: 1, resistor: 1 },
+        rows: [
+          { buttons: [true, false], motors: ['right'], leds: ['lit'] },
+          { buttons: [false, true], motors: ['left'], leds: ['dark'] },
+        ],
+      },
+      {
+        id: 'reverser',
+        title: 'Change direction',
+        task: 'The switch must choose which way the motor turns.',
+        learned: 'The lever connects the motor to + of one battery or to − of the other. That turns the current around.',
+        start: {
+          parts: [
+            part('b1', 'battery', -220, -80, 90), part('b2', 'battery', -220, 80, 90), part('s1', 'switch', -40, 120, 0, { closed: false }),
+            part('k1', 'relay', 0, -60), part('e1', 'motor', 220, 20, 90),
+          ],
+          wires: wires('b1.1 b2.0', 'b1.0 k1.0', 'k1.1 s1.1', 's1.0 b1.1'),
+        },
+        stock: { battery: 2, switch: 1, relay: 1, motor: 1 },
+        rows: [
+          { switches: [false], motors: ['left'] },
+          { switches: [true], motors: ['right'] },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Breadboard',
     levels: [
       {

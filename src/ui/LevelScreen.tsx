@@ -37,18 +37,22 @@ interface LevelProps extends ScreenProps {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Numbers for equal parts, only when there is something to tell apart. */
-function useBadges(circuit: Circuit, counts: { switch?: number; lamp?: number }): Record<string, number> {
+function useBadges(circuit: Circuit, counts: { switch?: number; button?: number; lamp?: number }): Record<string, number> {
   return useMemo(() => {
     const roles = naturalRoles(circuit)
     const badges: Record<string, number> = {}
     if ((counts.switch ?? 0) > 1) roles.switches.forEach((id, i) => (badges[id] = i + 1))
+    if ((counts.button ?? 0) > 1) roles.buttons.forEach((id, i) => (badges[id] = i + 1))
     if ((counts.lamp ?? 0) > 1) roles.lamps.forEach((id, i) => (badges[id] = i + 1))
     return badges
-  }, [circuit, counts.switch, counts.lamp])
+  }, [circuit, counts.switch, counts.button, counts.lamp])
 }
 
 /** Reasons that point at the multimeter. */
 const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'around', 'live']
+
+/** Reasons that point at the motor. */
+const AT_MOTOR: Reason[] = ['turning', 'wrongWay', 'tooSlow']
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
@@ -170,6 +174,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const planned = level.plan?.parts.find((p) => p.type === 'resistor' && !shown.parts.some((q) => q.id === p.id))
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
+    : reason && AT_MOTOR.includes(reason) ? shown.parts.filter((p) => p.type === 'motor').map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)
     : reason === 'touching' ? checkPcb(shown, level.plan!).bridges
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)

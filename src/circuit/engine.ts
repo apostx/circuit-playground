@@ -14,8 +14,10 @@ const LAMP_LAG = 0.05
 const LED_LAG = 0.015
 const HALO_LAG = 0.2
 const CURRENT_LAG = 0.03
+const MOTOR_LAG = 0.12
 
 // Charging a capacitor draws a brief surge. Only what lasts is a short circuit.
+// Without a capacitor even a brief one is, as when a button cuts a relay off by shorting the battery.
 const HEAT_LIMIT = 0.1
 const HEAT_MAX = 0.6
 
@@ -125,6 +127,7 @@ export class Engine {
     memory.junction = solution.junction
     const follow = (from: number, to: number, lag: number) => from + (to - from) * (1 - Math.exp(-dt / lag))
 
+    const surges = this.circuit.parts.some((p) => p.type === 'capacitor')
     for (const p of this.circuit.parts) {
       const now = readPart(p, solution.parts[p.id])
       const was = this.shown[p.id]
@@ -141,10 +144,11 @@ export class Engine {
         now.pulled = memory.pulled[p.id] ?? false
       }
       this.heat[p.id] = Math.max(0, Math.min(HEAT_MAX, (this.heat[p.id] ?? 0) + (now.over ? dt : -dt)))
-      now.over = this.heat[p.id] > HEAT_LIMIT
+      now.over = this.heat[p.id] > (surges || p.type !== 'battery' ? HEAT_LIMIT : 0)
       if (was) {
         now.light = follow(was.light, now.light, p.type === 'led' ? LED_LAG : LAMP_LAG)
         now.halo = follow(was.halo, now.light, HALO_LAG)
+        now.speed = follow(was.speed, now.speed, MOTOR_LAG)
         now.current = follow(was.current, now.current, CURRENT_LAG)
         now.contact = follow(was.contact, now.contact, CURRENT_LAG)
       }

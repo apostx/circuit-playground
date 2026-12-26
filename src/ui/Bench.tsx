@@ -15,10 +15,13 @@ import { CircuitLayers, useRoutes } from './CircuitView'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
 import { Backdrop, circuitBox, contains, fit, PartTools, Tool, union, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
-import { useGesture } from './useGesture'
+import { useGesture, useScrollGuard } from './useGesture'
+import { usePress } from './usePress'
 
 const STAGE: Box = { x: -276, y: -190, width: 552, height: 320 }
 const MARGIN = 12
+/** A finger that holds a button may move this many pixels before the button moves along. */
+export const FIRM = 26
 
 export interface BenchHandle {
   /** Adds a part where the pointer is. Returns false when that is outside the bench. */
@@ -61,15 +64,17 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   const [selected, setSelected] = useState<string | null>(null)
   const source = board ?? circuit
   const isSecondTap = useDoubleTap()
+  const finger = usePress(source, onOperate)
+  const typeOf = (id: string) => circuit.parts.find((p) => p.id === id)?.type
 
   // The view only changes when something would not fit otherwise, so nothing jumps after a move.
   const settled = useRoutes(circuit)
-  const { scale, area, viewBox } = useMemo(() => {
+  const { scale, free, viewBox } = useMemo(() => {
     const usual = fit(STAGE, size, timed)
     const all = circuitBox(circuit.parts, settled, MARGIN - 4)
     return !all || contains(usual.area, all) ? usual : fit(union(STAGE, all), size, timed)
   }, [circuit.parts, settled, size, timed])
-  const bounds: Box = { x: area.x + MARGIN, y: area.y + MARGIN, width: area.width - 2 * MARGIN, height: area.height - 2 * MARGIN }
+  const bounds: Box = { x: free.x + MARGIN, y: free.y + MARGIN, width: free.width - 2 * MARGIN, height: free.height - 2 * MARGIN }
 
   const dragged = gesture?.kind === 'part' && gesture.moved ? gesture : null
   const shown = useMemo<Circuit>(() => {
@@ -148,6 +153,10 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   }
 
   const pinReach = Math.max(23, 22 / scale)
+  useScrollGuard(svg, (x, y) => {
+    const p = toLocal(x, y)
+    return !!partAt(p) || (!board && (!!nearestPin(p, pinReach) || !!wireAt(p)))
+  })
 
   function onPointerDown(e: PointerEvent) {
     if (e.button !== 0) return
@@ -162,6 +171,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     }
     const part = partAt(p)
     if (part) {
+      if (part.type === 'button') finger.press(part.id)
       setGesture({ kind: 'part', id: part.id, grab: { x: p.x - part.x, y: p.y - part.y }, start: p, at: { x: part.x, y: part.y }, moved: false })
       return
     }
@@ -175,7 +185,8 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     const gesture = now.current
     if (!gesture) return
     const p = toLocal(e.clientX, e.clientY)
-    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 8 / scale
+    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > (gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8) / scale
+    if (moved) finger.release()
     if (gesture.kind === 'wire') {
       setGesture({ ...gesture, at: p, moved, target: nearestPin(p, 48, (t) => canConnect(circuit, gesture.from, t)) })
     } else {
@@ -186,6 +197,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   function onPointerUp() {
     const gesture = now.current
     if (!gesture) return
+    finger.release()
     setGesture(null)
     if (gesture.kind === 'wire') {
       if (gesture.moved) {
@@ -209,9 +221,9 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
-    // A switch is meant to be flipped back and forth quickly, so two taps never remove it.
-    if (circuit.parts.find((p) => p.id === id)?.type === 'switch') onOperate?.(toggleSwitch(source, id))
-    else if (isSecondTap(id)) remove(id)
+    // Switches and buttons are meant to be pressed quickly, so two taps never remove them.
+    if (typeOf(id) === 'switch') onOperate?.(toggleSwitch(source, id))
+    else if (typeOf(id) !== 'button' && isSecondTap(id)) remove(id)
   }
 
   function remove(id: string) {
@@ -239,7 +251,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
 
   const pinName = (t: Terminal) => {
     const part = circuit.parts.find((p) => p.id === t.part)!
-    const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor' || part.type === 'meter'
+    const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor' || part.type === 'motor' || part.type === 'meter'
     const sign = part.type === 'relay' ? relayPins[t.pin] : polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
     return `${partText[part.type].name} ${badges?.[part.id] ?? ''} ${sign} ${ui.pin}`
   }
@@ -267,7 +279,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
       <svg
         ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={ui.workspace}
         className={gesture?.kind === 'part' && gesture.moved ? 'dragging' : ''}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => (finger.release(), setGesture(null))}
       >
         <Backdrop box={viewBox} view={view} />
         <CircuitLayers circuit={shown} sim={sim} routes={routes} view={view} selected={selected} badges={badges} marked={marked} />
@@ -297,17 +309,19 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
         <g className="keys">
           {circuit.parts.map((p) => {
             const h = halfExtents(p)
-            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
+            const state = p.type === 'switch' || p.type === 'button' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={p.x - h.x} y={p.y - h.y} width={2 * h.x} height={2 * h.y} rx="16" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return
                   e.preventDefault()
+                  if (p.type === 'button' && !e.repeat) finger.press(p.id)
                   tapPart(p.id)
                 }}
+                onKeyUp={finger.release} onBlur={finger.release}
               />
             )
           })}

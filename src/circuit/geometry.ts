@@ -29,8 +29,10 @@ const SHAPES: Record<PartType, Shape> = {
   battery: TWO_PINS,
   lamp: TWO_PINS,
   switch: TWO_PINS,
+  button: TWO_PINS,
   resistor: TWO_PINS,
   led: TWO_PINS,
+  motor: TWO_PINS,
   capacitor: TWO_PINS,
   relay: {
     pins: [

@@ -11,13 +11,19 @@ import type { Circuit, PartType } from '../circuit/types'
  */
 export type Light = 'dark' | 'lit' | 'dim' | 'bright' | 'fading' | 'flash' | 'blink'
 
+/** Which way a motor turns, seen from the front. */
+export type Turn = 'still' | 'right' | 'left'
+
 /** One line of the pictorial goal: put the circuit in this state and expect these lights. */
 export interface Row {
   switches?: boolean[]
+  /** Push buttons that are held down in this state. */
+  buttons?: boolean[]
   /** Indexes of lamps whose bulb is unscrewed. */
   out?: number[]
   lamps?: (Light | null)[]
   leds?: (Light | null)[]
+  motors?: Turn[]
   /** What the multimeters must show, digit for digit. */
   meters?: Reading[]
   /** Seconds a fading light must stay visible. */
@@ -32,7 +38,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -42,8 +48,10 @@ export interface RowResult {
 /** Which real part plays each role. Learners may swap them: either switch can serve either lamp. */
 export interface Roles {
   switches: string[]
+  buttons: string[]
   lamps: string[]
   leds: string[]
+  motors: string[]
   meters: string[]
 }
 
@@ -64,6 +72,8 @@ const VISIBLE = 0.035
 const DIM_BELOW = 0.55
 const BRIGHT = 0.8
 const FLASH_PEAK = 0.15
+const STILL_BELOW = 0.05
+const TURNS = 0.25
 
 /** Time a light gets to settle before it is judged as steady. */
 const SETTLE = 0.35
@@ -98,8 +108,10 @@ const idsOf = (c: Circuit, type: PartType) =>
 
 export const naturalRoles = (c: Circuit): Roles => ({
   switches: idsOf(c, 'switch'),
+  buttons: idsOf(c, 'button'),
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
+  motors: idsOf(c, 'motor'),
   meters: idsOf(c, 'meter'),
 })
 
@@ -111,6 +123,7 @@ export function applyRow(c: Circuit, row: Row, roles: Roles): Circuit {
         const i = roles.switches.indexOf(p.id)
         return { ...p, closed: row.switches?.[i] ?? p.closed }
       }
+      if (p.type === 'button') return { ...p, closed: row.buttons?.[roles.buttons.indexOf(p.id)] || undefined }
       if (p.type === 'lamp') return { ...p, out: (row.out ?? []).includes(roles.lamps.indexOf(p.id)) }
       return p
     }),
@@ -152,7 +165,7 @@ export function watch(states: { circuit: Circuit; seconds: number }[]): Trace[] 
     let danger: Status | null = null
     let rattling = false
     while (engine.time < from + seconds - 1e-6 && engine.sim.status !== 'unknown') {
-      engine.run(0.04)
+      engine.run(0.02)
       if (UNSAFE.includes(engine.sim.status)) danger ??= engine.sim.status
       rattling ||= engine.rattling
     }
@@ -218,6 +231,14 @@ function overlap(trace: Trace, ids: string[]): boolean {
   return both > 0.08 * trace.samples.length
 }
 
+function judgeMotor(trace: Trace, id: string, expected: Turn): Reason | null {
+  if (trace.danger) return dangerReason(trace.danger)
+  const { speed, current } = partSim(trace.end, id)
+  if (expected === 'still') return Math.abs(speed) < STILL_BELOW ? null : 'turning'
+  if (Math.abs(speed) < TURNS) return Math.abs(current) > FLOW_MIN ? 'tooSlow' : 'gap'
+  return speed > 0 === (expected === 'right') ? null : 'wrongWay'
+}
+
 function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Reading): Reason | null {
   if (trace.danger) return dangerReason(trace.danger)
   const meter = circuit.parts.find((p) => p.id === id)!
@@ -250,6 +271,10 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowRe
     const reason = expected && judge(trace, id, expected, row.glow)
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
+  for (const [i, expected] of (row.motors ?? []).entries()) {
+    const reason = roles.motors[i] ? judgeMotor(trace, roles.motors[i], expected) : 'missing'
+    if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
+  }
   for (const { id, expected } of meters) {
     const reason = id ? judgeMeter(trace, circuit, id, expected) : 'missing'
     if (reason) return { verdict: 'fail', reason }
@@ -269,7 +294,7 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
- * only the lights, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
+ * only the lights, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
  * A circuit board must also have exactly the connections of its schematic.
  */
 export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
@@ -296,8 +321,8 @@ export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
 
 function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
-  const needed = Math.max(0, ...rows.map((r) => r.switches?.length ?? 0))
-  if (natural.switches.length < needed) {
+  const lacks = (['switches', 'buttons'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0)))
+  if (lacks) {
     return {
       passed: false,
       rows: rows.map(() => ({ verdict: 'fail', reason: 'missing' })),
@@ -311,10 +336,11 @@ function operate(circuit: Circuit, rows: Row[]): Report {
   let bestScore = -1
   // Which lamp is which only changes the circuit itself when a goal unscrews one.
   const lampsMatter = rows.some((r) => r.out?.length)
-  for (const switches of permutations(natural.switches)) {
+  const hands = permutations(natural.switches).flatMap((switches) => permutations(natural.buttons).map((buttons) => ({ switches, buttons })))
+  for (const hand of hands) {
     let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
-      const roles = { ...natural, switches, lamps }
+      const roles = { ...natural, ...hand, lamps }
       if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })))
       const results = traces.map((trace, i) => checkRow(trace, circuit, rows[i], roles))
       const safe: Verdict = traces.some((t) => t.danger)

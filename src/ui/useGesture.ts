@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 /**
  * What the pointer is doing, both to draw it and to act on it. A quick release can arrive before the last
@@ -12,4 +12,18 @@ export function useGesture<G>(): [shown: G | null, now: RefObject<G | null>, set
     show(gesture)
   }
   return [shown, now, set]
+}
+
+/** Where the page scrolls, a finger on an empty spot of the bench moves it. On anything that can be touched it must not. */
+export function useScrollGuard(el: RefObject<SVGSVGElement | null>, grabs: (clientX: number, clientY: number) => boolean) {
+  const latest = useRef(grabs)
+  latest.current = grabs
+  useLayoutEffect(() => {
+    const svg = el.current!
+    const onTouch = (e: TouchEvent) => {
+      if (latest.current(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault()
+    }
+    svg.addEventListener('touchstart', onTouch, { passive: false })
+    return () => svg.removeEventListener('touchstart', onTouch)
+  }, [el])
 }

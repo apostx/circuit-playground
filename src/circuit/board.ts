@@ -17,8 +17,10 @@ export const noRoom = (c: Circuit, type: PartType) => isBeside(type) && c.parts.
 const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   lamp: { span: 3, reach: 7 },
   switch: { span: 3, reach: 6 },
+  button: { span: 3, reach: 6 },
   resistor: { span: 4, reach: 7 },
   led: { span: 2, reach: 6 },
+  motor: { span: 3, reach: 7 },
   capacitor: { span: 3, reach: 6 },
   meter: { span: 3, reach: Infinity },
 }

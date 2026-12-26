@@ -225,8 +225,10 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   battery: inLine(4, 0.45),
   lamp: inLine(4, 1.05),
   switch: inLine(4, 0.7),
+  button: inLine(4, 0.95),
   resistor: inLine(4, 0.7),
   led: inLine(3, 0.8),
+  motor: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),
   relay: { pads: [[0, 0], [4, 0], [0, -4], [4, -4], [4, -2]], room: [2.45, 2.45] },
 }

@@ -10,6 +10,7 @@ import { CircuitLayers, pathData, useRoutes } from './CircuitView'
 import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
 import { Mini, MiniTopic } from './Mini'
 import { PcbLayers, regionOf } from './PcbView'
+import { usePress } from './usePress'
 import { useSim } from './useSim'
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, more: Partial<Part> = {}): Part => ({ id, type, x, y, rot, ...more })
@@ -25,6 +26,11 @@ const DEMO: Record<InfoTopic, Circuit> = {
     parts: [battery, part('s1', 'switch', 0, -120, 0, { closed: false }), lamp],
     wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1'),
   },
+  button: {
+    parts: [battery, part('p1', 'button', 0, -120), lamp],
+    wires: wires('b1.0 p1.0', 'p1.1 l1.0', 'l1.1 b1.1'),
+  },
+  motor: { parts: [battery, part('e1', 'motor', 120, 0, 90)], wires: wires('b1.0 e1.0', 'e1.1 b1.1') },
   resistor: {
     parts: [battery, part('r1', 'resistor', 0, -120, 0, { ohms: 22 }), lamp],
     wires: wires('b1.0 r1.0', 'r1.1 l1.0', 'l1.1 b1.1'),
@@ -92,16 +98,24 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   }, [])
 
   const cut = topic === 'wire' && circuit.wires.length < DEMO.wire.wires.length
+  const finger = usePress(circuit, setCircuit)
+  /** Handlers for whatever has to be held down. */
+  const holding = {
+    onPointerDown: () => finger.press('p1'), onPointerUp: finger.release, onPointerLeave: finger.release, onPointerCancel: finger.release,
+  }
   const switched = circuit.parts.find((p) => p.type === 'switch')
-  const operable = topic === 'lamp' ? 'l1' : switched?.id
+  const operable = topic === 'lamp' ? 'l1' : topic === 'button' ? 'p1' : switched?.id
   const operate = (id: string) => {
-    if (id === operable) setCircuit(topic === 'lamp' ? toggleBulb(circuit, id) : toggleSwitch(circuit, id))
+    if (id === operable && topic !== 'button') setCircuit(topic === 'lamp' ? toggleBulb(circuit, id) : toggleSwitch(circuit, id))
   }
 
   const flick = (
     <button type="button" className="chunky" aria-label={partText.switch.name} aria-pressed={!!switched?.closed} onClick={() => operate('s1')}>
       <Mini type="switch" view={look} closed={!switched?.closed} />
     </button>
+  )
+  const flip = (id: string) => (
+    <button type="button" className="chunky" aria-label={ui.flip} onClick={() => setCircuit(flipPart(circuit, id))}><Flip /></button>
   )
   const stepper = (id: string) => {
     const p = circuit.parts.find((q) => q.id === id)
@@ -132,6 +146,15 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
       <button type="button" className="chunky" aria-label={ui.cut} aria-pressed={cut} onClick={() => setCircuit(cut ? DEMO.wire : removeWire(circuit, 'w2'))}><Scissors /></button>
     ),
     switch: flick,
+    button: (
+      <button
+        type="button" className="chunky hold" aria-label={partText.button.name} aria-pressed={!!circuit.parts[1].closed} {...holding}
+        onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && finger.press('p1')} onKeyUp={finger.release} onBlur={finger.release}
+      >
+        <Mini type="button" view={look} closed />
+      </button>
+    ),
+    motor: flip('e1'),
     resistor: stepper('r1'),
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
@@ -150,9 +173,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     pcb: (
       <button type="button" className="chunky" aria-label={ui.hideParts} aria-pressed={!xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
     ),
-    led: (
-      <button type="button" className="chunky" aria-label={ui.flip} onClick={() => setCircuit(flipPart(circuit, 'd1'))}><Flip /></button>
-    ),
+    led: flip('d1'),
   }
 
   return (
@@ -175,7 +196,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
               <CircuitLayers circuit={drawn} sim={mounted ? schematicSim(drawn, sim) : sim} routes={routes} view={look} marked={topic === 'wire' && !cut ? ['w2'] : undefined} />
               {topic === 'wire' && !cut && <path d={pathData(routes.paths.w2, 0)} fill="none" stroke="transparent" strokeWidth="40" style={{ cursor: 'pointer' }} onClick={() => setCircuit(removeWire(circuit, 'w2'))} />}
               {circuit.parts.map((p) => (
-                <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} style={{ cursor: p.id === operable ? 'pointer' : undefined }} />
+                <rect key={p.id} x={p.x - 60} y={p.y - 60} width="120" height="120" fill="transparent" onClick={() => operate(p.id)} {...(p.type === 'button' && holding)} style={{ cursor: p.id === operable ? 'pointer' : undefined, touchAction: p.type === 'button' ? 'none' : undefined }} />
               ))}
             </svg>
           )}

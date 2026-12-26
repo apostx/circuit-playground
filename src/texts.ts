@@ -89,6 +89,9 @@ export const reasonText = {
   sameStrip: 'Both legs are in one metal strip, so they touch.',
   unconnected: 'Some pads are not connected yet.',
   touching: 'These copper lines must not touch.',
+  turning: 'The motor must stand still here.',
+  wrongWay: 'The motor turns the wrong way.',
+  tooSlow: 'The motor gets too little current.',
   wrongMode: 'The multimeter is set to the wrong letter.',
   swapped: 'The two wires of the multimeter are swapped.',
   readsLow: 'The multimeter shows too little.',
@@ -108,6 +111,8 @@ export const lightText = {
   flash: 'flashes once',
   blink: 'blinks',
 }
+
+export const turnText = { still: 'stands still', right: 'turns right', left: 'turns left' }
 
 interface Explanation {
   name: string
@@ -139,6 +144,12 @@ export const partText = {
     'Press the switch. The dots only move while it is closed.',
     'In a circuit with a single path, the switch can be anywhere. A gap at any point stops the current everywhere in that path.',
   ),
+  button: explain(
+    'Push button',
+    'A push button closes a circuit only while you press it. When you let go, a spring pushes it up again and the circuit opens.',
+    'Press the button and hold it. The lamp is lit until you let go.',
+    'Doorbells, keyboards and game controllers use push buttons. A switch stays the way you leave it, but a push button always goes back.',
+  ),
   resistor: explain(
     'Resistor',
     'A resistor limits the current. It is harder for current to pass through a resistor than through a wire, so less current flows in the whole path.',
@@ -150,6 +161,12 @@ export const partText = {
     'An LED is a small light that needs very little current. Current can pass through it in only one direction.',
     'Turn the LED around. Now it blocks the current and stays dark.',
     'The + leg of the LED must face the + side of the battery. An LED also needs a resistor in its path. Without one, too much current flows and destroys the LED.',
+  ),
+  motor: explain(
+    'Motor',
+    'A motor turns electric current into movement. The direction of the current decides whether it turns right or left.',
+    'Turn the motor around. The current now enters it from the other side, so it turns the other way.',
+    'Inside the motor, current makes a coil magnetic, and fixed magnets push that coil around. A higher voltage makes the motor faster. When the current enters at the + mark, the motor turns right.',
   ),
   capacitor: explain(
     'Capacitor',

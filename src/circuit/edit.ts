@@ -8,7 +8,7 @@ import {
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', resistor: 'r', led: 'd', capacitor: 'c', relay: 'k', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -67,9 +67,17 @@ export const removePart = (c: Circuit, id: string): Circuit => ({
 
 export const removeWire = (c: Circuit, id: string): Circuit => ({ ...c, wires: c.wires.filter((w) => w.id !== id) })
 
-export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, closed: !p.closed }))
+const isPressed = (p: Part) => p.type === 'button' && p.closed
 
-export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(c, id, (p) => ({ ...p, out: !p.out }))
+/** Lets go of every push button. Only a finger keeps one closed, so no other change of the circuit may leave it that way. */
+export const release = (c: Circuit): Circuit =>
+  c.parts.some(isPressed) ? { ...c, parts: c.parts.map((p) => (isPressed(p) ? { ...p, closed: undefined } : p)) } : c
+
+export const press = (c: Circuit, id: string): Circuit => updatePart(release(c), id, (p) => ({ ...p, closed: true }))
+
+export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(release(c), id, (p) => ({ ...p, closed: !p.closed }))
+
+export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(release(c), id, (p) => ({ ...p, out: !p.out }))
 
 /** Turns the knob of a multimeter. */
 export const setMode = (c: Circuit, id: string, mode: Part['mode']): Circuit =>
@@ -109,8 +117,10 @@ export function connect(c: Circuit, a: Terminal, b: Terminal): Circuit {
 /** Rejects anything that is not a well-formed circuit, so damaged saved data can never break the page. */
 export function parseCircuit(value: unknown): Circuit | null {
   if (typeof value !== 'object' || value === null) return null
-  const { parts, wires, board, pcb } = value as Partial<Circuit>
-  if (!Array.isArray(parts) || !Array.isArray(wires) || (pcb && (board || !isPcb(pcb)))) return null
+  const { parts: saved, wires, board, pcb } = value as Partial<Circuit>
+  if (!Array.isArray(saved) || !Array.isArray(wires) || (pcb && (board || !isPcb(pcb)))) return null
+  // The page may have closed while a button was pressed.
+  const parts = saved.map((p) => (p?.type === 'button' ? { ...p, closed: undefined } : p))
   const ids = new Map<string, PartType>()
   for (const p of parts) {
     if (!p || typeof p.id !== 'string' || ids.has(p.id) || !PART_TYPES.includes(p.type)) return null
@@ -161,7 +171,7 @@ const LIMIT = 60
 
 /** Undo restores the build but leaves switches and bulbs the way the learner last set them. */
 function keepOperated(target: Circuit, current: Circuit): Circuit {
-  const now = new Map(current.parts.map((p) => [p.id, p]))
+  const now = new Map(release(current).parts.map((p) => [p.id, p]))
   return {
     ...target,
     parts: target.parts.map((p) => {
@@ -177,7 +187,7 @@ export function historyReducer(h: History, action: HistoryAction): History {
   switch (action.type) {
     case 'edit':
       if (action.circuit === h.present) return h
-      return { past: [...h.past, h.present].slice(-LIMIT), present: action.circuit, future: [] }
+      return { past: [...h.past, release(h.present)].slice(-LIMIT), present: release(action.circuit), future: [] }
     case 'operate':
       return { ...h, present: action.circuit }
     case 'undo': {

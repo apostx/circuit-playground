@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'resistor' | 'led' | 'capacitor' | 'relay' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'led' | 'motor' | 'capacitor' | 'relay' | 'meter'
 export type Rotation = 0 | 90 | 180 | 270
 /** Index into the part's pins. Most parts have two. */
 export type Pin = number
@@ -9,7 +9,7 @@ export interface Part {
   x: number
   y: number
   rot: Rotation
-  /** Switches only. */
+  /** Switches, and push buttons while someone presses them. */
   closed?: boolean
   /** Lamps only: the bulb is unscrewed from its socket. */
   out?: boolean
@@ -70,7 +70,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'led', 'motor', 'capacitor', 'relay', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
@@ -85,6 +85,6 @@ export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }
 export const EMPTY_PCB: Circuit = { ...EMPTY, pcb: { cols: 13, rows: 11, sides: 2, copper: [] } }
 
-/** Pin 0 is the + side of batteries, LEDs, capacitors and multimeters. */
+/** Pin 0 is the + side of batteries, LEDs, capacitors and multimeters. A motor turns right when the current enters there. */
 export const key = (t: Terminal) => `${t.part}.${t.pin}`
 export const sameTerminal = (a: Terminal, b: Terminal) => a.part === b.part && a.pin === b.pin
