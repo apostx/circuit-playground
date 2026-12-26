@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'led' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'led' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
 export type Rotation = 0 | 90 | 180 | 270
 /** Index into the part's pins. Most parts have two. */
 export type Pin = number
@@ -13,10 +13,12 @@ export interface Part {
   closed?: boolean
   /** Lamps only: the bulb is unscrewed from its socket. */
   out?: boolean
-  /** Resistors only. */
+  /** Resistors, and potentiometers from one end to the other. */
   ohms?: number
   /** Resistors only: the value is not printed on it and cannot be changed, so it has to be measured. */
   unmarked?: boolean
+  /** Potentiometers only: where the knob points, from 0 at the first end to 1 at the other one. */
+  knob?: number
   /** Capacitors only, in microfarads. */
   uf?: number
   /** Multimeters only: whether the knob is set to voltage, current or resistance. */
@@ -70,11 +72,13 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'led', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'led', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
 export const DEFAULT_OHMS = 220
+export const POTENTIOMETER_VALUES = [50, 100, 1000, 10000]
+export const DEFAULT_POTENTIOMETER_OHMS = 50
 export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]
 export const DEFAULT_UF = 4700
 
@@ -83,6 +87,9 @@ export const RELAY = { coilA: 0, coilB: 1, lever: 2, resting: 3, pulled: 4 }
 
 /** Transistor pins, in the order of the legs of a real one. */
 export const TRANSISTOR = { collector: 0, base: 1, emitter: 2 }
+
+/** Potentiometer pins: the two ends of the resistor, and between them the contact that the knob moves along it. */
+export const POTENTIOMETER = { first: 0, contact: 1, last: 2 }
 
 export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }

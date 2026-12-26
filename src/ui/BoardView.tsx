@@ -3,13 +3,15 @@ import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, LedBody, MeterBeside, MotorBody, ResistorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
-import { CABLES, Halos } from './CircuitView'
+import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
+import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
 
 /** Half size of the plastic. */
 export const BOARD = { x: 152, y: 152 }
 const SIZE = 0.62
+/** Half size of a potentiometer. */
+export const KNOB_HALF: Point = { x: 28, y: 28 }
 
 const round = (n: number) => Math.round(n * 10) / 10
 const at = (p: Point) => `${round(p.x)} ${round(p.y)}`
@@ -55,6 +57,8 @@ export interface Placement {
   angle: number
   /** With two legs, along the current: from the first hole into the body and on to the second hole. With more, each from its hole to the body. */
   leads: Curve[]
+  /** Where the value starts, if not below or next to the body. */
+  label?: Point
   /** Transistors only: C is on the right. */
   flip?: boolean
 }
@@ -121,6 +125,17 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
     }
   }
   const mid = middle(part.holes!)
+  if (part.type === 'potentiometer') {
+    // Its legs are on one side, so the other side stays free for wires. After half a turn it stands on the other side of them.
+    const e = holePosition(part.holes![2])
+    const s = a.x > e.x ? -1 : 1
+    const body = { x: mid.x, y: mid.y - s * 40 }
+    const foot = (x: number) => ({ x: body.x + s * x, y: body.y + s * 27 })
+    return {
+      body, half: KNOB_HALF, light: body, angle: s === 1 ? 0 : 180, label: { x: body.x + 34, y: body.y + 4 },
+      leads: [straight(a, foot(-20)), straight(b, foot(0)), straight(e, foot(20))],
+    }
+  }
   if (part.type === 'transistor') {
     const e = holePosition(part.holes![2])
     const body = { x: mid.x, y: mid.y - 27 }
@@ -187,6 +202,13 @@ interface Props {
   meters?: MeterSide
 }
 
+/** From places on the board to those on the picture of a part. */
+export const toPicture = (p: Point, { body, angle }: Placement): Point => {
+  const [x, y] = [(p.x - body.x) / SIZE, (p.y - body.y) / SIZE]
+  const turn = (-angle * Math.PI) / 180
+  return { x: x * Math.cos(turn) - y * Math.sin(turn), y: x * Math.sin(turn) + y * Math.cos(turn) }
+}
+
 /** What stands beside the board is connected by coloured cables instead of legs. */
 const CABLE_COLORS: Partial<Record<PartType, [string, string]>> = {
   battery: ['#ff6b4a', 'var(--cable-minus)'],
@@ -243,16 +265,18 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
         const p = holePosition(h)
         return <circle key={h} className="tip" cx={p.x} cy={p.y} r="4.5" fill={color} />
       })}
-      {placed.map(({ part, own, body, half, light, angle, leads, flip }) => {
+      {placed.map(({ part, own, body, half, light, angle, leads, label: beside, flip }) => {
         const ring = selected === part.id || marked.includes(part.id)
         const label = formatValue(part)
+        const tall = half.x < half.y || !!beside
+        const spot = beside ?? (tall ? { x: body.x + half.x + 5, y: body.y + 4 } : { x: body.x, y: body.y + half.y + 11 })
         return (
           <g key={part.id} className={`part ${part.type}${marked.includes(part.id) ? ' marked' : ''}`}>
             {ring && <rect className="part-ring" x={body.x - half.x - 5} y={body.y - half.y - 5} width={2 * half.x + 10} height={2 * half.y + 10} rx="12" />}
             <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} flip={flip} />
             {part.type === 'transistor' && part.holes!.map(holePosition).map((p, pin) => <text key={pin} className="leg-name" x={p.x + ((pin === 2) !== !!flip ? 10 : -10)} y={p.y + 4}>{'CBE'[pin]}</text>)}
             {(part.type === 'led' || part.type === 'capacitor' || part.type === 'motor') && <Plus lead={leads[0].points} />}
-            {label && <text className="value on-board" x={body.x + (half.x < half.y ? half.x + 5 : 0)} y={body.y + (half.x < half.y ? 4 : half.y + 11)} style={half.x < half.y ? { textAnchor: 'start' } : undefined}>{label}</text>}
+            {label && <text className="value on-board" {...spot} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>}
             {badges?.[part.id] !== undefined && (
               <g className="badge" transform={`translate(${body.x + half.x} ${body.y - half.y + 2})`}>
                 <circle r="9" />
@@ -336,6 +360,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
       break
     case 'transistor':
       body = <TransistorBody sim={own} flip={flip} />
+      break
+    case 'potentiometer':
+      body = <KnobBody part={part} sim={own} flow={knobFlow(part, own, true)} base />
   }
   const scale = part.type === 'battery' ? 1 : part.type === 'led' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
   return (

@@ -1,6 +1,6 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
-import { DEFAULT_OHMS, type Part, type PartType } from '../circuit/types'
+import type { Part, PartType } from '../circuit/types'
 import type { Light, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { PartArt, type View } from '../parts/art'
@@ -21,6 +21,8 @@ interface Props {
   rot?: Part['rot']
   /** Which way a motor turns. */
   turn?: Turn
+  /** Where the knob of a potentiometer points. */
+  knob?: number
   /** What a multimeter shows. */
   reading?: Reading
   /** Cropped close and without the mounting plate, for small sizes. */
@@ -33,6 +35,7 @@ const CROP: Record<PartType, string> = {
   switch: '-54 -42 108 62',
   button: '-52 -40 94 88',
   resistor: '-54 -36 108 72',
+  potentiometer: '-50 -48 100 78',
   led: '-54 -58 108 94',
   motor: '-35 -35 70 70',
   capacitor: '-54 -42 108 88',
@@ -41,18 +44,18 @@ const CROP: Record<PartType, string> = {
   meter: '-84 -70 168 140',
 }
 
-/** Parts that do not fit into the usual frame. */
-const LARGE: PartType[] = ['relay', 'transistor', 'meter']
+/** Whole parts that do not fit into the usual frame. */
+const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, unmarked, rot = 0, turn = 'still', reading = '0 V', tight = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, unmarked, mode: modeFor(reading) }
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, unmarked, rot = 0, turn = 'still', knob = 0.5, reading = '0 V', tight = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, unmarked, knob, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
   return (
-    <svg className={`mini notranslate ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}`} viewBox={tight || LARGE.includes(type) ? CROP[type] : '-66 -58 132 112'} aria-hidden="true">
+    <svg className={`mini notranslate ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}`} viewBox={tight ? CROP[type] : WIDE[type] ?? '-66 -58 132 112'} aria-hidden="true">
       {Array.from({ length: rays }, (_, i) => {
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
@@ -61,7 +64,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
       {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
       {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (
-        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' || type === 'button' ? 'translate(-34 -24)' : 'translate(29 -42)'}>
+        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' || type === 'button' || type === 'potentiometer' ? 'translate(-34 -24)' : 'translate(29 -42)'}>
           <circle r="16" />
           <text y="7" style={{ fontSize: 21 }}>{badge}</text>
         </g>

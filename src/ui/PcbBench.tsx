@@ -4,16 +4,15 @@ import {
   addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runThrough,
   takeOff, touch, turnOnPcb,
 } from '../circuit/pcb'
-import { readingOf } from '../circuit/meter'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
-import type { Circuit, PartType, Pcb, Point } from '../circuit/types'
-import { formatValue } from '../parts/art'
+import type { Circuit, Part, PartType, Pcb, Point } from '../circuit/types'
+import { onKnob, turnTowards } from '../parts/knob'
 import { partText, pinNames, ui } from '../texts'
-import { FIRM, PullHand } from './Bench'
+import { FIRM, LOOSE, PullHand } from './Bench'
 import { Question, Rotate, Scissors, Trash } from './Icons'
-import type { MeterSide } from './BoardView'
+import { toPicture, type MeterSide } from './BoardView'
 import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
-import { Backdrop, fit, PartTools, Tool, useSize, type Size } from './stage'
+import { Backdrop, fit, PartTools, stateOf, Tool, useSize, type Size } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -67,6 +66,7 @@ interface Probe {
 type Gesture =
   | { kind: 'line'; path: number[]; start: Point; moved: boolean }
   | { kind: 'part'; id: string; start: Point; at: Point; moved: boolean }
+  | { kind: 'knob'; id: string; start: Point; moved: boolean }
   /** `under` is the copper that the handle covers. */
   | { kind: 'probe'; probe: Probe; under: number | null; start: Point; grab: Point; at: Point; moved: boolean }
 
@@ -104,7 +104,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
   const visible = useMemo<Sim>(() => {
     if (shown === circuit) return sim
     if (!isTimed(circuit)) return simulate(shown)
-    return dragged ? { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0, base: 0 }])) } : sim
+    return dragged ? { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0, middle: 0 }])) } : sim
   }, [shown, circuit, sim, dragged])
 
   const selectedPart = shown.parts.find((p) => p.id === selected)
@@ -210,6 +210,11 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       return
     }
     const body = bodyAt(p)
+    if (body && grabsKnob(body, p)) {
+      setPen(null)
+      setGesture({ kind: 'knob', id: body.id, start: p, moved: false })
+      return
+    }
     if (body) {
       if (body.type === 'button') finger.press(body.id)
       setGesture({ kind: 'part', id: body.id, start: p, at: p, moved: false })
@@ -221,6 +226,14 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     setSelected(null)
   }
 
+  const grabsKnob = (part: Part, p: Point) => part.type === 'potentiometer' && onKnob(toPicture(p, placementOn(b, part, meters)), 'picture')
+
+  function turn(id: string, p: Point) {
+    const part = circuit.parts.find((q) => q.id === id)
+    const next = part ? turnTowards(circuit, id, toPicture(p, placementOn(b, part, meters)), 'picture') : circuit
+    if (next !== circuit) onOperate?.(next)
+  }
+
   function onPointerMove(e: PointerEvent) {
     const gesture = now.current
     const p = toLocal(e.clientX, e.clientY)
@@ -228,7 +241,13 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       if (e.pointerType === 'mouse') setHover(metalAt(p))
       return
     }
-    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > (gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8) / scale
+    const slack = gesture.kind === 'knob' ? LOOSE : gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8
+    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > slack / scale
+    if (gesture.kind === 'knob') {
+      if (moved) turn(gesture.id, p)
+      setGesture({ ...gesture, moved })
+      return
+    }
     if (moved) finger.release()
     if (gesture.kind === 'part') {
       setGesture({ ...gesture, at: p, moved })
@@ -260,6 +279,11 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     if (!gesture) return
     finger.release()
     setGesture(null)
+    if (gesture.kind === 'knob') {
+      if (!gesture.moved) turn(gesture.id, gesture.start)
+      setSelected(gesture.id)
+      return
+    }
     if (gesture.kind === 'probe') {
       const { id, pin } = gesture.probe
       if (gesture.moved) edit(touch(circuit, id, pin, padNear(circuit, id, pin, gesture.at, REACH)))
@@ -393,11 +417,10 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
         <g className="keys">
           {circuit.parts.map((p) => {
             const { body, half } = placementOn(b, p, meters)
-            const state = p.type === 'switch' || p.type === 'button' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${(p.pads ?? []).map(nameOf).join('; ')}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${stateOf(p, sim)} ${(p.pads ?? []).map(nameOf).join('; ')}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return

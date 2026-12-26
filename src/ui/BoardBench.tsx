@@ -4,16 +4,15 @@ import {
 } from '../circuit/board'
 import { removePart, removeWire, toggleSwitch } from '../circuit/edit'
 import { distanceToPath, type Box } from '../circuit/geometry'
-import { readingOf } from '../circuit/meter'
 import { COLS, colOf, hole, holeAt, holeName, holePosition, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
-import type { Circuit, PartType, Point } from '../circuit/types'
+import type { Circuit, Part, PartType, Point } from '../circuit/types'
 import { partText, pinNames, ui } from '../texts'
-import { formatValue } from '../parts/art'
-import { FIRM, PullHand } from './Bench'
-import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, type MeterSide } from './BoardView'
+import { onKnob, turnTowards } from '../parts/knob'
+import { FIRM, LOOSE, PullHand } from './Bench'
+import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, toPicture, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
-import { Backdrop, fit, PartTools, Tool, useSize } from './stage'
+import { Backdrop, fit, PartTools, stateOf, Tool, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -28,13 +27,14 @@ type Held = { lead: Lead } | { hole: number }
 type Gesture =
   | { kind: 'held'; held: Held; start: Point; grab: Point; at: Point; target: number | null; moved: boolean; wire: string | null }
   | { kind: 'part'; id: string; start: Point; at: Point; moved: boolean }
+  | { kind: 'knob'; id: string; start: Point; moved: boolean }
 
 const ownerOf = (lead: Lead) => ('part' in lead ? lead.part : lead.wire)
 
 /** While a leg is in the air no current runs through it. Timed circuits keep their light and only hide the flow. */
 function lifted(circuit: Circuit, sim: Sim, owner: string): Sim {
   if (!isTimed(circuit)) return simulate(removeWire(removePart(circuit, owner), owner))
-  return { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0, base: 0 }])) }
+  return { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0, middle: 0 }])) }
 }
 
 export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, ref }: WorkbenchProps) {
@@ -145,6 +145,11 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     const p = toLocal(e.clientX, e.clientY)
     svg.current!.setPointerCapture(e.pointerId)
     const body = bodyAt(p)
+    if (body && grabsKnob(body, p)) {
+      setPending(null)
+      setGesture({ kind: 'knob', id: body.id, start: p, moved: false })
+      return
+    }
     // Generous for fingers, but never so far that a lead takes the touch meant for the next hole.
     const tip = nearestHole(p, Math.min(0.95 * PITCH, Math.max(9, 13 / scale)), (h) => used.has(h))
     const lead = tip === null ? undefined : used.get(tip)
@@ -169,6 +174,14 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     setGesture({ kind: 'held', held, start: p, grab: { x: at.x - p.x, y: at.y - p.y }, at, target: null, moved: false, wire })
   }
 
+  const grabsKnob = (part: Part, p: Point) => part.type === 'potentiometer' && onKnob(toPicture(p, placementOf(part, circuit, meters)), 'picture')
+
+  function turn(id: string, p: Point) {
+    const part = circuit.parts.find((q) => q.id === id)
+    const next = part ? turnTowards(circuit, id, toPicture(p, placementOf(part, circuit, meters)), 'picture') : circuit
+    if (next !== circuit) onOperate?.(next)
+  }
+
   function onPointerMove(e: PointerEvent) {
     const gesture = now.current
     const p = toLocal(e.clientX, e.clientY)
@@ -176,7 +189,13 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       if (e.pointerType === 'mouse') setHover(bodyAt(p) ? null : nearestHole(p, 14))
       return
     }
-    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > (gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8) / scale
+    const slack = gesture.kind === 'knob' ? LOOSE : gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8
+    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > slack / scale
+    if (gesture.kind === 'knob') {
+      if (moved) turn(gesture.id, p)
+      setGesture({ ...gesture, moved })
+      return
+    }
     if (moved) finger.release()
     if (gesture.kind === 'part') {
       setGesture({ ...gesture, at: p, moved })
@@ -192,6 +211,11 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     if (!gesture) return
     finger.release()
     setGesture(null)
+    if (gesture.kind === 'knob') {
+      if (!gesture.moved) turn(gesture.id, gesture.start)
+      setSelected(gesture.id)
+      return
+    }
     if (gesture.kind === 'part') {
       if (gesture.moved) {
         edit(moveOnBoard(circuit, gesture.id, gesture.at.x - gesture.start.x, gesture.at.y - gesture.start.y))
@@ -299,11 +323,10 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
         <g className="keys">
           {circuit.parts.map((p) => {
             const { body, half } = placementOf(p, circuit, meters)
-            const state = p.type === 'switch' || p.type === 'button' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${p.holes!.map(holeName).join(' ')}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${stateOf(p, sim)} ${p.holes!.map(holeName).join(' ')}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return

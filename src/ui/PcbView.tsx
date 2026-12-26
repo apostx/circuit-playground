@@ -3,7 +3,7 @@ import { pinPosition, type Box } from '../circuit/geometry'
 import { partSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, Pcb, Point } from '../circuit/types'
 import { formatValue, PartArt } from '../parts/art'
-import { bezier, Body, Leads, METER_HALF, METER_ROOM, meterAt, straight, type MeterSide, type Placement } from './BoardView'
+import { bezier, Body, KNOB_HALF, Leads, METER_HALF, METER_ROOM, meterAt, straight, type MeterSide, type Placement } from './BoardView'
 import { CABLES, Halos, relayFlow } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -80,6 +80,13 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
       const body = { x: (p.x + e.x) / 2 + 5 * uy, y: (p.y + e.y) / 2 - 5 * ux }
       const leg = (pad: Point, along: number, across: number) => straight(pad, { x: body.x + ux * along - uy * across, y: body.y + uy * along + ux * across })
       return { body, half: upright ? { x: 15, y: 19 } : { x: 19, y: 15 }, light: body, angle: angle - 90, leads: [leg(p, -14, 4), leg(q, 0, 10), leg(e, 14, 4)] }
+    }
+    case 'potentiometer': {
+      // Behind the ends of the resistor, with the pad of the contact in front of it.
+      const [ux, uy] = [Math.sign(e.x - p.x), Math.sign(e.y - p.y)]
+      const at = (along: number, across: number) => ({ x: (p.x + e.x) / 2 + ux * along - uy * across, y: (p.y + e.y) / 2 + uy * along + ux * across })
+      const body = at(0, -19)
+      return { body, half: KNOB_HALF, light: body, angle, label: { x: body.x + 34, y: body.y - (upright ? 18 : 4) }, leads: [straight(p, at(-26, 0)), straight(q, at(0, 8)), straight(e, at(26, 0))] }
     }
     case 'relay':
       return { body: mid, half: { x: 34, y: 34 }, light: mid, angle, leads: legs(0) }
@@ -206,10 +213,11 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
             </g>
           )
         })}
-        {placed.map(({ part, body, half }) => {
+        {placed.map(({ part, body, half, label: beside }) => {
           const label = formatValue(part)
-          const tall = half.x < half.y
-          return label && <text key={part.id} className="value on-board" x={body.x + (tall ? half.x + 5 : 0)} y={body.y + (tall ? 4 : half.y + 11)} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>
+          const tall = half.x < half.y || !!beside
+          const spot = beside ?? (tall ? { x: body.x + half.x + 5, y: body.y + 4 } : { x: body.x, y: body.y + half.y + 11 })
+          return label && <text key={part.id} className="value on-board" {...spot} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>
         })}
         {/* The cables pass over the parts, so both probes stay in reach. */}
         {placed.filter(({ part }) => part.type === 'meter').map(({ part, own, leads }) => (

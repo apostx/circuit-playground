@@ -1,9 +1,10 @@
 import { useId, useMemo } from 'react'
 import { pinPosition, pinsOf, shapeOf } from '../circuit/geometry'
 import { route, type Routes } from '../circuit/router'
-import { isTimed, partSim, type PartSim, type Sim } from '../circuit/simulate'
+import { intake, isTimed, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { key, type Circuit, type Part, type Point } from '../circuit/types'
 import { glow, PartArt, type View } from '../parts/art'
+import { contactAt, SLIDE, TRACK } from '../parts/knob'
 import { Flow } from './Flow'
 
 export const CABLES = ['var(--cable-0)', 'var(--cable-1)', 'var(--cable-2)', 'var(--cable-3)', 'var(--cable-4)']
@@ -129,10 +130,29 @@ export const relayFlow = (own: PartSim, picture: boolean) => (
 const transistorFlow = (own: PartSim, picture: boolean) => (
   <>
     <Flow d={picture ? 'M20-60V6' : 'M20-60V-24L-6-9V9'} length={picture ? 66 : 84} current={own.current} hot={own.over} />
-    <Flow d={picture ? 'M-60 0H-8' : 'M-60 0H-6'} length={53} current={own.base} hot={own.over} />
-    <Flow d={picture ? 'M20 6V60' : 'M-6 9L20 24V60'} length={picture ? 54 : 66} current={own.current + own.base} hot={own.over} />
+    <Flow d={picture ? 'M-60 0H-8' : 'M-60 0H-6'} length={53} current={own.middle} hot={own.over} />
+    <Flow d={picture ? 'M20 6V60' : 'M-6 9L20 24V60'} length={picture ? 54 : 66} current={own.current + own.middle} hot={own.over} />
   </>
 )
+
+/** From both ends of the resistor to the contact, and from there out through the middle leg. */
+export function knobFlow(part: Part, own: PartSim, picture: boolean) {
+  const { knob = 0.5 } = part
+  const [first, middle, last] = intake(part, own)
+  const { x, y } = contactAt(knob)
+  const slide = SLIDE * (2 * knob - 1)
+  const side = (sign: 1 | -1, share: number, current: number) => {
+    const d = picture ? `M${sign * 60} 0H${sign * TRACK}${share > 0 ? `A${TRACK} ${TRACK} 0 0 ${sign < 0 ? 1 : 0} ${x} ${y}` : ''}` : `M${sign * 60} 0H${slide}`
+    return <Flow d={d} length={picture ? 60 - TRACK + Math.PI * TRACK * share : 60 - sign * slide} current={current} hot={own.over} />
+  }
+  return (
+    <>
+      {side(-1, knob, first)}
+      {side(1, 1 - knob, last)}
+      <Flow d={picture ? `M${x} ${y}L0 0V60` : `M${slide} 0V38H0V60`} length={picture ? TRACK + 60 : 60 + Math.abs(slide)} current={-middle} hot={own.over} />
+    </>
+  )
+}
 
 function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; sim: Sim; view: View; selected: boolean; marked: boolean; badge?: number }) {
   const own = partSim(sim, part.id)
@@ -142,12 +162,15 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
   const { body } = shapeOf(part.type)
   const meter = part.type === 'meter'
   const transistor = part.type === 'transistor'
-  const [w, h] = relay ? [140, 124] : transistor ? [100, 100] : meter ? [128, 128] : [100, part.type === 'battery' ? 52 : 68]
+  const knob = part.type === 'potentiometer'
+  const [w, h] = relay ? [140, 124] : transistor || knob ? [100, 100] : meter ? [128, 128] : [100, part.type === 'battery' ? 52 : 68]
   let flow = undefined
   if (relay) {
     flow = relayFlow(own, picture)
   } else if (transistor) {
     flow = transistorFlow(own, picture)
+  } else if (knob) {
+    flow = knobFlow(part, own, picture)
   } else if (flowing) {
     // Charge gathers on the plates of a capacitor. Nothing crosses the gap.
     const [d, length] = meter ? (picture ? ['M-80 0H-64M64 0H80', 32] : ['M-80 0H-30M30 0H80', 100])

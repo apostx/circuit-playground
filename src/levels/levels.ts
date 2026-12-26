@@ -815,6 +815,74 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Potentiometers',
+    levels: [
+      {
+        id: 'brightness',
+        title: 'Brightness knob',
+        task: 'Connect the lamp so that the knob controls its light.',
+        learned: 'The knob decides how much of the resistor the current has to pass.',
+        start: {
+          parts: [part('l1', 'lamp', -200, 0, 90), part('v1', 'potentiometer', 0, -80, 0, { ohms: 50, knob: 0 }), part('b1', 'battery', 200, 0, 90)],
+          wires: wires('b1.0 v1.2', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, potentiometer: 1, lamp: 1 },
+        rows: [
+          { knobs: [0], lamps: ['dim'] },
+          { knobs: [1], lamps: ['bright'] },
+        ],
+        introduces: 'potentiometer',
+        hint: { kind: 'connect', from: ['v1', 1], to: ['l1', 0] },
+      },
+      {
+        id: 'full-turn',
+        title: 'Full turn',
+        task: 'The LED must survive a full turn of the knob.',
+        learned: 'On the right, the potentiometer has almost no resistance left. The resistor still protects the LED there.',
+        start: {
+          parts: [part('d1', 'led', -200, 0, 90), part('v1', 'potentiometer', 0, -80, 0, { ohms: 1000, knob: 0 }), part('b1', 'battery', 200, 0, 90)],
+          wires: wires('b1.0 v1.2', 'v1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, potentiometer: 1, resistor: 1, led: 1 },
+        rows: [
+          { knobs: [0], leds: ['dim'] },
+          { knobs: [1], leds: ['bright'] },
+        ],
+      },
+      {
+        id: 'crossfade',
+        title: 'From lamp to lamp',
+        task: 'The knob must move the light from one lamp to the other.',
+        learned: 'The contact divides the resistor into two parts. When one part gets shorter, the other one gets longer.',
+        start: {
+          parts: [part('b1', 'battery', 0, 100), part('v1', 'potentiometer', 0, -60, 0, { ohms: 50, knob: 0 }), part('l1', 'lamp', -200, 20, 90), part('l2', 'lamp', 200, 20, 90)],
+          wires: [],
+        },
+        stock: { battery: 1, potentiometer: 1, lamp: 2 },
+        rows: [
+          { knobs: [0], lamps: ['bright', 'dim'] },
+          { knobs: [0.5], lamps: ['dim', 'dim'] },
+          { knobs: [1], lamps: ['dim', 'bright'] },
+        ],
+      },
+      {
+        id: 'motor-speed',
+        title: 'Motor speed',
+        task: 'The knob must also be able to stop the motor.',
+        learned: 'On the left, both sides of the motor are now connected to −, so no current flows through it.',
+        start: {
+          parts: [part('e1', 'motor', -200, 0, 90), part('v1', 'potentiometer', 0, -80, 0, { ohms: 50, knob: 0.5 }), part('b1', 'battery', 200, 0, 90)],
+          wires: wires('b1.0 v1.2', 'v1.1 e1.0', 'e1.1 b1.1'),
+        },
+        stock: { battery: 1, potentiometer: 1, motor: 1 },
+        rows: [
+          { knobs: [0], motors: ['still'] },
+          { knobs: [1], motors: ['right'] },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Transistors',
     levels: [
       {

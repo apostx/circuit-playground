@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPart, flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, updatePart } from '../circuit/edit'
+import { addPart, flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, turnKnob, updatePart } from '../circuit/edit'
 import { addToBoard, plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
@@ -213,6 +213,29 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     { ...l.start, wires: wires('b1.0 p1.0', 'p1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.4 k1.0', 'k1.4 l1.0', 'l1.1 b1.1') },
   ],
   'start-stop': (l) => [more(l.start, [p2], 'k1.0 p2.0', 'p2.1 k1.1'), more(l.start, [p2], 'r1.1 p2.0', 'p2.1 b1.1')],
+  brightness: (l) => [
+    more(l.start, [], 'v1.1 l1.0'),
+    // The contact may also be tied to the end that is not needed, or the lamp comes first.
+    more(l.start, [], 'v1.1 l1.0', 'v1.0 v1.1'),
+    make(l, [], 'b1.0 l1.0', 'l1.1 v1.2', 'v1.1 b1.1'),
+    make(l, [], 'b1.0 v1.1', 'v1.2 l1.1', 'l1.0 b1.1'),
+  ],
+  'full-turn': (l) => {
+    const r1 = extra('r1', 'resistor', { ohms: 100 })
+    return [
+      make(l, [r1], 'b1.0 r1.0', 'r1.1 v1.2', 'v1.1 d1.0', 'd1.1 b1.1'),
+      make(l, [r1], 'b1.0 v1.2', 'v1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+      make(l, [r1], 'b1.0 v1.2', 'v1.1 d1.0', 'd1.1 r1.1', 'r1.0 b1.1'),
+    ]
+  },
+  crossfade: (l) => [
+    make(l, [], 'b1.0 v1.1', 'v1.0 l1.0', 'v1.2 l2.0', 'l1.1 b1.1', 'l2.1 b1.1'),
+    make(l, [], 'b1.1 v1.1', 'v1.0 l2.0', 'v1.2 l1.1', 'l1.0 b1.0', 'l2.1 b1.0'),
+  ],
+  'motor-speed': (l) => [
+    more(l.start, [], 'v1.0 b1.1'),
+    make(l, [], 'b1.0 e1.0', 'e1.1 v1.1', 'v1.2 b1.1', 'v1.0 b1.0'),
+  ],
   'small-current': (l) => [
     more(l.start, [], 'r1.1 t1.1'),
     // The lamp below the transistor instead of above it stays too dim, but the button may also be behind the resistor.
@@ -308,8 +331,9 @@ describe('levels', () => {
       for (const design of designs) {
         expect(run(level, design)).toMatchObject({ passed: true, failure: null, safe: 'pass' })
         for (const p of design.parts) expect(stockLeft(level, design, p.type)).toBeGreaterThanOrEqual(0)
-        // The result does not depend on how the learner left the switches.
+        // The result does not depend on how the learner left the switches and knobs.
         for (const s of design.parts.filter((p) => p.type === 'switch')) expect(run(level, toggleSwitch(design, s.id)).passed).toBe(true)
+        for (const v of design.parts.filter((p) => p.type === 'potentiometer')) expect(run(level, turnKnob(design, v.id, 0.8)).passed).toBe(true)
       }
     })
   }
@@ -586,6 +610,33 @@ describe('evaluator feedback', () => {
     const light = build('direction-light')
     const other = more(light.start, [extra('r1', 'resistor', { ohms: 220 }), extra('d1', 'led')], 'e1.0 r1.0', 'r1.1 d1.1', 'd1.0 e1.1')
     expect(run(light, other).passed).toBe(false)
+  })
+
+  it('knows what goes wrong with a potentiometer', () => {
+    const knob = build('brightness')
+    expect(run(knob, knob.start).failure).toEqual({ row: 0, reason: 'gap' })
+    // At the other end the knob works backwards, and without the contact it does nothing.
+    expect(run(knob, make(knob, [], 'b1.0 v1.0', 'v1.1 l1.0', 'l1.1 b1.1')).failure).toEqual({ row: 0, reason: 'tooBright' })
+    expect(run(knob, more(knob.start, [], 'v1.0 l1.0')).failure).toEqual({ row: 1, reason: 'tooDim' })
+    // Straight across the battery, one end of the turn is a short circuit.
+    const across = run(knob, more(knob.start, [], 'v1.1 l1.0', 'v1.1 b1.1'))
+    expect(across).toMatchObject({ safe: 'fail', passed: false })
+    const turn = build('full-turn')
+    expect(run(turn, turn.start).failure).toEqual({ row: 1, reason: 'overload' })
+    const weak = make(turn, [extra('r1', 'resistor', { ohms: 220 })], 'b1.0 v1.2', 'v1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1')
+    expect(run(turn, weak).failure).toEqual({ row: 1, reason: 'tooDim' })
+    // One lamp next to the other gets the same light in every position.
+    const fade = build('crossfade')
+    expect(run(fade, make(fade, [], 'b1.0 v1.2', 'v1.1 l1.0', 'v1.1 l2.0', 'l1.1 b1.1', 'l2.1 b1.1')).failure?.row).toBe(0)
+    const speed = build('motor-speed')
+    expect(run(speed, speed.start).failure).toEqual({ row: 0, reason: 'turning' })
+    expect(run(speed, more(speed.start, [], 'v1.1 b1.1')).safe).toBe('fail')
+  })
+
+  it('points only at loose legs that are needed', () => {
+    const speed = build('motor-speed')
+    expect(openParts(speed.start, speed.rows)).toEqual([])
+    expect(openParts(removeWire(speed.start, 'w1'), speed.rows)).toEqual(['v1', 'b1'])
   })
 
   it('knows what goes wrong with a transistor', () => {

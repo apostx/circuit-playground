@@ -3,7 +3,9 @@ import { isVertical } from '../circuit/geometry'
 import { display } from '../circuit/meter'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
-import { DEFAULT_OHMS, DEFAULT_UF, type Part } from '../circuit/types'
+import { valueOf } from '../circuit/edit'
+import { DEFAULT_OHMS, type Part } from '../circuit/types'
+import { CAP, SLIDE, TRACK, TRACK_HALF } from './knob'
 import { everyFrame, reducedMotion } from './ticker'
 
 export type View = 'picture' | 'schematic'
@@ -25,8 +27,11 @@ export const glow = (light: number) => (light < 0.004 ? 0 : Math.min(1.35, Math.
 const formatOhms = (ohms: number) => (ohms >= 1000 ? `${ohms / 1000} kΩ` : `${ohms} Ω`)
 
 /** The adjustable value of a part with its unit, or an empty string. */
-export const formatValue = (part: Part) =>
-  part.type === 'resistor' ? (part.unmarked ? '?' : formatOhms(part.ohms ?? DEFAULT_OHMS)) : part.type === 'capacitor' ? `${part.uf ?? DEFAULT_UF} µF` : ''
+export function formatValue(part: Part): string {
+  const value = valueOf(part)?.value
+  if (value === undefined) return part.unmarked ? '?' : ''
+  return part.type === 'capacitor' ? `${value} µF` : formatOhms(value)
+}
 
 const BAND = ['#1c1c1c', '#7a4a24', '#d8352a', '#f08a24', '#f5d327', '#3f9b46', '#2f6fd0', '#8a4fc0', '#8c8c8c', '#f4f4f4']
 
@@ -298,6 +303,47 @@ function TurnArrow({ speed, r }: { speed: number; r: number }) {
       <path d={`M${-x} ${y}A${r} ${r} 0 0 1 ${x} ${y}`} />
       <path d={`M${x - 9.5} ${y - 1.5}L${x + 0.5} ${y + 1}L${x + 2.5} ${y - 9}`} />
     </g>
+  )
+}
+
+/** Where its value fits next to the contact, for every quarter turn. */
+const KNOB_LABEL = { 0: [27, 42], 90: [-27, 42], 180: [27, -34], 270: [27, 42] }
+
+function PotentiometerPicture({ part, sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g className="plate">
+        <path d="M-60 0H-46M46 0H60M0 46V60" stroke={v('copper')} strokeWidth="8" />
+        <Tile x={-50} y={-50} w={100} h={100} />
+      </g>
+      <KnobBody part={part} sim={sim} flow={flow} />
+      <text className="value small" transform={`${upright} translate(${KNOB_LABEL[part.rot]})`}>{formatValue(part)}</text>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+const RING = `M${-TRACK} 0A${TRACK} ${TRACK} 0 0 1 ${TRACK} 0`
+
+/** The resistor is a half ring around the knob. An arm under the knob touches it where the knob points. */
+export function KnobBody({ part, sim, flow, base }: { part: Part; sim: PartSim; flow?: ReactNode; base?: boolean }) {
+  const turn = { transform: `rotate(${180 * ((part.knob ?? 0.5) - 0.5)}deg)` }
+  return (
+    <>
+      {base && <rect x="-45" y="-45" width="90" height="90" rx="14" fill={v('chip')} />}
+      {base && <rect x="-45" y="-45" width="90" height="90" rx="14" fill={SHADE} />}
+      <path d={`M-50 0H${-TRACK}M${TRACK} 0H50M0 0V50`} stroke={METAL} strokeWidth="5" />
+      <path d={RING} stroke={sim.over ? '#59605f' : v('resistor')} strokeWidth={2 * TRACK_HALF} fill="none" />
+      <path d={RING} stroke="rgb(0 0 0 / .2)" strokeWidth="1.5" fill="none" transform={`scale(${(TRACK - TRACK_HALF) / TRACK})`} />
+      <path d={RING} stroke="rgb(0 0 0 / .2)" strokeWidth="1.5" fill="none" transform={`scale(${(TRACK + TRACK_HALF) / TRACK})`} />
+      <path className="turned" d={`M0 0V${-TRACK - TRACK_HALF}`} stroke={v('knob')} strokeWidth="9" strokeLinecap="round" style={turn} />
+      {flow}
+      <g className="turned" style={turn}>
+        <circle r={CAP} fill={v('knob')} />
+        <path d="M0-4V-20" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
+      </g>
+      <circle r={CAP} fill={SHADE} />
+    </>
   )
 }
 
@@ -583,6 +629,22 @@ function ResistorSymbol({ part, upright, flow }: Inner) {
   )
 }
 
+function PotentiometerSymbol({ part, upright, flow }: Inner) {
+  const x = SLIDE * (2 * (part.knob ?? 0.5) - 1)
+  return (
+    <>
+      <g {...line}>
+        <path d="M-60 0H-32M32 0H60" />
+        <rect x="-32" y="-13" width="64" height="26" fill={PAPER} />
+        <path d={`M0 60V38H${x}V16`} />
+        <path d={`M${x - 6} 25L${x} 14L${x + 6} 25Z`} fill={INK} strokeWidth="1.5" />
+      </g>
+      {flow}
+      <text className="value" transform={`${upright} translate(${[[0, -24], [44, 5], [0, 34], [-44, 5]][part.rot / 90]})`}>{formatValue(part)}</text>
+    </>
+  )
+}
+
 function LedSymbol({ sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
@@ -670,11 +732,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, led: LedPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, led: LedPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, led: LedSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, led: LedSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 

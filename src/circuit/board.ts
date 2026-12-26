@@ -1,12 +1,12 @@
 import { connect, newPart, updatePart } from './edit'
-import { nearestFree, pinPosition } from './geometry'
+import { nearestFree, pinPosition, shapeOf } from './geometry'
 import { groups } from './groups'
 import {
   COLS, colOf, end, endNode, holeAt, holePosition, HOLES, PITCH, pinNode, plugged, ROWS, rowOf, STRIPS, stripOf, type Lead,
 } from './holes'
 import { looseOnPcb } from './pcb'
-import { intake, looseTerminals, partSim, readWire, type Sim } from './simulate'
-import { key, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
+import { intake, looseTerminals, needed, partSim, readWire, type Sim } from './simulate'
+import { key, POTENTIOMETER, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
 /** Batteries and multimeters stand beside the board, where there is room for two of each. */
 const MAX_BESIDE = 2
@@ -19,6 +19,7 @@ const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   switch: { span: 3, reach: 6 },
   button: { span: 3, reach: 6 },
   resistor: { span: 4, reach: 7 },
+  potentiometer: { span: 4, reach: 5 },
   led: { span: 2, reach: 6 },
   motor: { span: 3, reach: 7 },
   capacitor: { span: 3, reach: 6 },
@@ -36,7 +37,10 @@ function reaches(type: PartType, holes: number[]): boolean {
 /** Where every leg is as seen from the first one, in rows and columns. */
 type Offset = [rows: number, cols: number]
 const offsetsOf = ([first, ...rest]: number[]) => rest.map((h): Offset => [rowOf(h) - rowOf(first), colOf(h) - colOf(first)])
-const offsetsFor = (type: PartType): Offset[] => (type === 'transistor' ? [[0, 1], [0, 2]] : [[0, LEGS[type]!.span]])
+const offsetsFor = (type: PartType): Offset[] => {
+  const { span } = LEGS[type]!
+  return shapeOf(type).pins.length === 3 ? [[0, span / 2], [0, span]] : [[0, span]]
+}
 
 export const leadHole = (c: Circuit, lead: Lead): number | undefined => {
   if ('part' in lead) return c.parts.find((p) => p.id === lead.part)?.holes?.[lead.pin]
@@ -159,29 +163,33 @@ export function moveOnBoard(c: Circuit, id: string, dx: number, dy: number): Cir
   return holes && holes[0] !== a ? updatePart(c, id, (p) => ({ ...p, holes })) : c
 }
 
-/** A quarter turn, to the nearest place with room for it. The legs of a transistor are so close that they would share one strip, so it makes a half turn. */
+/** A quarter turn, to the nearest place with room for it. Three legs below each other would share one strip, so parts with three make a half turn. */
 export function turnOnBoard(c: Circuit, id: string): Circuit {
   const part = c.parts.find((p) => p.id === id)
   if (!part?.holes || isBeside(part.type)) return c
   const centre = middle(part.holes)
   let offsets = offsetsOf(part.holes)
   for (let turn = 0; turn < 3; turn++) {
-    offsets = offsets.map(([rows, cols]) => (part.type === 'transistor' ? [-rows, -cols] : [cols, -rows]))
+    offsets = offsets.map(([rows, cols]) => (offsets.length === 2 ? [-rows, -cols] : [cols, -rows]))
     const holes = best(seats(without(c, id), part.type, offsets), (option) => distance(middle(option), centre))
     if (holes) return updatePart(c, id, (p) => ({ ...p, holes }))
   }
   return c
 }
 
-/** Parts whose legs share a strip: the metal connects them, so no current needs to go through the part. */
+/** Parts whose legs share a strip: the metal connects them, so no current needs to go through the part. The middle leg of a potentiometer may be connected to one of the ends. */
 export const selfShorted = (c: Circuit): string[] =>
-  c.parts.filter((p) => p.holes && new Set(p.holes.map(stripOf)).size < p.holes.length).map((p) => p.id)
+  c.parts.filter((p) => {
+    const legs = p.type === 'potentiometer' ? p.holes?.toSpliced(POTENTIOMETER.contact, 1) : p.holes
+    return legs && new Set(legs.map(stripOf)).size < legs.length
+  }).map((p) => p.id)
 
 /** Holes of legs that touch nothing else. */
 export function looseHoles(c: Circuit): number[] {
   const count = new Map<string, number>()
   for (const h of plugged(c).keys()) count.set(stripOf(h), (count.get(stripOf(h)) ?? 0) + 1)
-  return c.parts.flatMap((p) => p.holes ?? []).filter((h) => count.get(stripOf(h)) === 1)
+  const loose = c.parts.flatMap((p) => (p.holes ?? []).flatMap((h, pin) => (count.get(stripOf(h)) === 1 ? [{ part: p.id, pin }] : [])))
+  return needed(c, loose).map((lead) => leadHole(c, lead)!)
 }
 
 /** Parts with an end that touches nothing else, on the table or on a board. */

@@ -33,6 +33,12 @@ const SHAPES: Record<PartType, Shape> = {
   switch: TWO_PINS,
   button: TWO_PINS,
   resistor: TWO_PINS,
+  // The resistor lies between the ends on both sides, and the contact that the knob moves leaves at the bottom.
+  potentiometer: {
+    pins: [{ x: -60, y: 0, out: LEFT }, { x: 0, y: 60, out: DOWN }, { x: 60, y: 0, out: RIGHT }],
+    body: { x: 52, y: 52 },
+    reach: { x: 60, y: 60 },
+  },
   led: TWO_PINS,
   motor: TWO_PINS,
   capacitor: TWO_PINS,
@@ -82,6 +88,9 @@ export function pinPosition(part: Part, pin: Pin): Point {
   const p = rotate(SHAPES[part.type].pins[pin], part.rot)
   return { x: part.x + p.x, y: part.y + p.y }
 }
+
+/** A place on the bench as seen from the middle of a part that has not been turned. */
+export const toPart = (part: Part, p: Point): Point => rotate({ x: p.x - part.x, y: p.y - part.y }, ((360 - part.rot) % 360) as Rotation)
 
 export function terminalPosition(circuit: Circuit, t: Terminal): Point | null {
   const part = circuit.parts.find((p) => p.id === t.part)

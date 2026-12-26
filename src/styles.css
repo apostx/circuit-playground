@@ -137,6 +137,13 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 359px) { .toolbar button { width: 40px; } .looks button span { font-size: 14px; } }
 .letter { font-size: 20px; font-weight: 700; line-height: 1; }
 .toolbar output { min-width: 62px; text-align: center; font-weight: 700; }
+.knob-slider { appearance: none; width: 84px; height: 44px; margin: 0 6px; background: none; color: inherit; cursor: grab; }
+.knob-slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 35%, transparent); }
+.knob-slider::-moz-range-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 35%, transparent); }
+.knob-slider::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 26px; height: 26px; margin-top: -9px; border: 3px solid #fff; border-radius: 50%; background: var(--knob); }
+.knob-slider::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; background: var(--knob); }
+@media (max-width: 419px) { .toolbar .knob-slider { width: 74px; margin: 0 3px; } .toolbar:has(.knob-slider) output { min-width: 56px; } }
+@media (max-width: 384px) { .toolbar:has(.knob-slider) output { display: none; } }
 
 .tray { grid-area: tray; display: flex; justify-content: center; gap: 12px; padding: 10px 14px 12px; min-height: 40px; background: var(--bar); }
 .tray:empty { display: none; }
@@ -144,6 +151,7 @@ a { color: inherit; text-decoration: none; }
 .take { width: 100%; display: grid; justify-items: center; padding: 6px 4px 7px; border: 0; border-radius: 20px; background: var(--field); color: var(--ink); box-shadow: var(--key); font-size: 15px; font-weight: 600; touch-action: none; cursor: grab; }
 .take:hover:not(:disabled) { filter: brightness(1.03); }
 .take .mini { width: 78px; pointer-events: none; }
+.take .long { font-size: .86em; line-height: 1.75; }
 .tile.empty .take { opacity: .4; }
 .tile.nudge .take { animation: nudge 1.1s ease-in-out infinite; box-shadow: 0 0 0 3px var(--action); }
 .count { position: absolute; left: 9px; top: 7px; font-size: 16px; }
@@ -200,7 +208,7 @@ a { color: inherit; text-decoration: none; }
 .knob-letters text:not(.on) { opacity: .45; }
 .lever, .bulb { transition: transform .18s ease-out; }
 .cap { transition: transform .06s ease-out; }
-.gate { transition: transform .12s ease-out; }
+.gate, .turned { transition: transform .12s ease-out; }
 .lever.quick { transition-duration: .05s; }
 .rattle { animation: rattle .07s linear infinite alternate; transform-origin: -50px -40px; }
 .live .lit, .live .halo { transition: none; }
@@ -315,6 +323,7 @@ a { color: inherit; text-decoration: none; }
 .demo > svg { display: block; width: 100%; }
 .controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
 .controls output { min-width: 84px; padding: 6px 8px; border-radius: 12px; background: var(--panel); font-weight: 700; font-size: 19px; text-align: center; }
+.controls .knob-slider { width: 220px; height: 54px; }
 .chunky { min-width: 58px; height: 54px; display: flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 16px; border: 0; background: var(--panel); color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / .14); }
 .chunky:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .chunky[aria-pressed='true'] { background: var(--light); color: var(--on-light); }
@@ -493,6 +502,7 @@ a { color: inherit; text-decoration: none; }
   /* Three rows of parts have to leave room for the circuit. */
   .play .tray { gap: 6px 8px; padding: 6px 10px 8px; }
   .play .take { padding: 3px 2px 4px; font-size: 12px; white-space: nowrap; }
+  .play .take .long { letter-spacing: -.03em; }
   .play .take .mini { width: 42px; }
   .play .ask { width: 28px; height: 28px; }
   .play .ask::after { inset: 0; }
@@ -553,6 +563,7 @@ a { color: inherit; text-decoration: none; }
   .play .tray { display: grid; grid-template-columns: 74px 74px; align-content: start; gap: 6px 10px; padding: 8px 12px; }
   .play .tile { width: auto; }
   .play .take { font-size: 11.5px; }
+  .play .take .long { font-size: .95em; letter-spacing: -.01em; }
   .take { padding: 3px; font-size: 13px; }
   .take .mini { width: 46px; }
   .win-lamp { width: 58px; }

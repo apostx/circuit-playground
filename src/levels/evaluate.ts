@@ -19,6 +19,8 @@ export interface Row {
   switches?: boolean[]
   /** Push buttons that are held down in this state. */
   buttons?: boolean[]
+  /** Where the knobs of potentiometers point, from 0 on the left to 1 on the right. */
+  knobs?: number[]
   /** Indexes of lamps whose bulb is unscrewed. */
   out?: number[]
   lamps?: (Light | null)[]
@@ -49,6 +51,7 @@ export interface RowResult {
 export interface Roles {
   switches: string[]
   buttons: string[]
+  knobs: string[]
   lamps: string[]
   leds: string[]
   motors: string[]
@@ -109,6 +112,7 @@ const idsOf = (c: Circuit, type: PartType) =>
 export const naturalRoles = (c: Circuit): Roles => ({
   switches: idsOf(c, 'switch'),
   buttons: idsOf(c, 'button'),
+  knobs: idsOf(c, 'potentiometer'),
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
   motors: idsOf(c, 'motor'),
@@ -124,6 +128,7 @@ export function applyRow(c: Circuit, row: Row, roles: Roles): Circuit {
         return { ...p, closed: row.switches?.[i] ?? p.closed }
       }
       if (p.type === 'button') return { ...p, closed: row.buttons?.[roles.buttons.indexOf(p.id)] || undefined }
+      if (p.type === 'potentiometer') return { ...p, knob: row.knobs?.[roles.knobs.indexOf(p.id)] ?? p.knob }
       if (p.type === 'lamp') return { ...p, out: (row.out ?? []).includes(roles.lamps.indexOf(p.id)) }
       return p
     }),
@@ -338,7 +343,7 @@ export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
 
 function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
-  const lacks = (['switches', 'buttons'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0)))
+  const lacks = (['switches', 'buttons', 'knobs'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0)))
   if (lacks) {
     return {
       passed: false,
@@ -353,7 +358,8 @@ function operate(circuit: Circuit, rows: Row[]): Report {
   let bestScore = -1
   // Which lamp is which only changes the circuit itself when a goal unscrews one.
   const lampsMatter = rows.some((r) => r.out?.length)
-  const hands = permutations(natural.switches).flatMap((switches) => permutations(natural.buttons).map((buttons) => ({ switches, buttons })))
+  const hands = permutations(natural.switches).flatMap((switches) => permutations(natural.buttons).flatMap((buttons) =>
+    permutations(natural.knobs).map((knobs) => ({ switches, buttons, knobs }))))
   for (const hand of hands) {
     let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
