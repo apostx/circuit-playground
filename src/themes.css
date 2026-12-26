@@ -22,7 +22,7 @@
   --chapter-8: #9a3fb5; --chapter-9: #1f6fb5; --chapter-10: #0d7a74; --chapter-11: #b5472f;
   --chapter-12: #6a55c9; --chapter-13: #a8543a; --chapter-14: #2f6f86;
   --chapter-15: #a03d62; --chapter-16: #4a7a1e; --chapter-17: #7d5a12;
-  --chapter-18: #2b6cb0;
+  --chapter-18: #2b6cb0; --chapter-19: #8a4b9e; --chapter-20: #b0483a;
 
   --page: #fff; --canvas: #2f6bea; --dot: rgb(255 255 255 / .2); --paper: #fdfdf8; --rule: #cbdff0;
   --bar: #fff; --panel: #fff; --field: #f1f3fa; --button: #e9ecf6; --tool: #2a2350;
@@ -42,8 +42,8 @@
   --cable-0: #25d0e8; --cable-1: #ff7fb8; --cable-2: #c3a1ff; --cable-3: #fff; --cable-4: #ffb020; --cable-minus: #3b3470; --dots: #2a2350;
   --plastic: #fff; --on-plastic: #2a2350; --trench: #dfe3f0; --hole: #4a4570; --strip: #e9ecf6; --strip-used: #ffdc85;
   --mask: #0b6a4b; --trace: #ffc65c; --mask-dark: #07432f; --mask-grid: #2c8a69; --silk: #eafff5; --wrong: #ff4d2e;
-  --net-0: #45dcf2; --net-1: #ff9ccb; --net-2: #ffd84a; --net-3: #cdb2ff; --net-4: #ff9a52;
-  --net-ink-0: #0a8aa6; --net-ink-1: #d43d85; --net-ink-2: #a87400; --net-ink-3: #8350e0; --net-ink-4: #cc5a14;
+  --net-0: #45dcf2; --net-1: #ff9ccb; --net-2: #ffd84a; --net-3: #cdb2ff; --net-4: #ff9a52; --net-5: #a4f06a;
+  --net-ink-0: #0a8aa6; --net-ink-1: #d43d85; --net-ink-2: #a87400; --net-ink-3: #8350e0; --net-ink-4: #cc5a14; --net-ink-5: #3f8a1c;
 }
 
 /* Quiet and light */
@@ -68,8 +68,8 @@
   --cable-0: #2747ff; --cable-1: #ff5a8a; --cable-2: #8b5cf6; --cable-3: #14a38b; --cable-4: #ff8a1f; --cable-minus: #2b2c36; --dots: #fff;
   --plastic: #fff; --on-plastic: #1d1d22; --trench: #e6e4df; --hole: #55555f; --strip: #eeedea; --strip-used: #ffe1a3;
   --mask: #17644a; --trace: #eebd68; --mask-dark: #0c3f2d; --mask-grid: #3a8268; --silk: #eefaf4; --wrong: #ff4d2e;
-  --net-0: #7cc7ff; --net-1: #ff9db6; --net-2: #ffd257; --net-3: #c4aaff; --net-4: #7ee0bd;
-  --net-ink-0: #2f7fd1; --net-ink-1: #d94468; --net-ink-2: #a47600; --net-ink-3: #7c57dc; --net-ink-4: #16855f;
+  --net-0: #7cc7ff; --net-1: #ff9db6; --net-2: #ffd257; --net-3: #c4aaff; --net-4: #7ee0bd; --net-5: #ffa066;
+  --net-ink-0: #2f7fd1; --net-ink-1: #d94468; --net-ink-2: #a47600; --net-ink-3: #7c57dc; --net-ink-4: #16855f; --net-ink-5: #c4581a;
 }
 
 /* Dark, so the light of the lamps stands out */
@@ -94,8 +94,8 @@
   --cable-0: #45b5f5; --cable-1: #f0709f; --cable-2: #a184f7; --cable-3: #3fcfa4; --cable-4: #f59a4c; --cable-minus: #8678b8; --dots: #fffbe8;
   --plastic: #d9d2ec; --on-plastic: #1d1730; --trench: #bcb2d8; --hole: #3a2f5c; --strip: #c4badf; --strip-used: #ffd37a;
   --mask: #17503f; --trace: #e6a35c; --mask-dark: #0c2e24; --mask-grid: #33705c; --silk: #dcf5ea; --wrong: #ff5f3c;
-  --net-0: #62c5ff; --net-1: #ff8fb8; --net-2: #ffd15e; --net-3: #bda4ff; --net-4: #5fe0b4;
-  --net-ink-0: #62c5ff; --net-ink-1: #ff8fb8; --net-ink-2: #ffd15e; --net-ink-3: #bda4ff; --net-ink-4: #5fe0b4;
+  --net-0: #62c5ff; --net-1: #ff8fb8; --net-2: #ffd15e; --net-3: #bda4ff; --net-4: #5fe0b4; --net-5: #ff9a5c;
+  --net-ink-0: #62c5ff; --net-ink-1: #ff8fb8; --net-ink-2: #ffd15e; --net-ink-3: #bda4ff; --net-ink-4: #5fe0b4; --net-ink-5: #ff9a5c;
 }
 
 /* The few things a variable cannot say */

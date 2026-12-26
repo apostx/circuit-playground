@@ -3,18 +3,21 @@ import { selfShorted } from '../circuit/board'
 import { historyReducer, spare, startHistory } from '../circuit/edit'
 import { checkPcb, runsOf, type Side } from '../circuit/pcb'
 import { isTimed } from '../circuit/simulate'
-import { PART_TYPES, type Circuit } from '../circuit/types'
+import { PART_TYPES, type Circuit, type PartType } from '../circuit/types'
+import { reducedMotion } from '../parts/ticker'
 import { reasonText, ui, type InfoTopic } from '../texts'
 import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type Verdict } from '../levels/evaluate'
 import { chapterOf, hasStates, levels, stockLeft, type Level } from '../levels/levels'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { chapterColor } from '../theme'
 import type { BenchHandle } from './Bench'
+import { boardRegion } from './BoardBench'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
 import { Play } from './Icons'
-import { roomFor } from './PcbBench'
+import { regionOf } from './PcbView'
 import { PlanCard } from './PlanCard'
+import { roomFor } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar, type ViewProps } from './TopBar'
 import { Tray } from './Tray'
@@ -167,12 +170,16 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
     stop()
     dispatch({ type: 'operate', circuit: c })
   }
+  const add = (type: PartType) => {
+    bench.current?.add(type)
+    // On small phones the page scrolls. The whole bench is at its end.
+    requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }))
+  }
   const undo = () => (stop(), dispatch({ type: 'undo' }))
   const redo = () => (stop(), dispatch({ type: 'redo' }))
   useHistoryKeys(undo, redo)
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
-  const planned = level.plan?.parts.find((p) => p.type === 'resistor' && !shown.parts.some((q) => q.id === p.id))
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
     : reason && AT_MOTOR.includes(reason) ? shown.parts.filter((p) => p.type === 'motor').map((p) => p.id)
@@ -193,13 +200,18 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
   // The tray of a circuit board goes away when everything is placed. That leaves more room for drawing.
-  // Breadboards only need that on very small screens.
-  const items = trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type), ohms: type === 'resistor' ? planned?.ohms : undefined, unmarked: !!spare(shown, type, kept) }))
+  // Breadboards only need that on small phones.
+  const items = trayTypes.map((type) => {
+    const planned = spare(shown, type, level.plan?.parts)
+    return { type, left: stockLeft(level, shown, type), ohms: planned?.ohms, uf: planned?.uf, unmarked: !!spare(shown, type, kept) }
+  })
   const placed = (copper || !!level.plan) && items.every((item) => item.left <= 0)
   const drawing = copper && placed
+  const meters = level.stock.meter ? 'below' : undefined
+  const region = level.start.pcb ? regionOf(level.start.pcb, meters) : level.start.board ? boardRegion(meters) : null
 
   return (
-    <main className={`screen ${view}${copper ? ' copper' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(copper && roomFor(level.start.pcb!, timedLevel, !!level.stock.meter)) }}>
+    <main className={`screen ${view}${copper ? ' copper' : ''}${region ? ' roomy' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(region && roomFor(region, timedLevel, !!meters)) }}>
       <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
@@ -226,7 +238,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       </section>
       <Tray
         items={drawing ? [] : items} view={view} onInfo={onInfo}
-        nudge={level.hint?.kind === 'tray' && !edited} onAdd={(t) => bench.current?.add(t)} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
+        nudge={level.hint?.kind === 'tray' && !edited} onAdd={add} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
       />
     </main>
   )

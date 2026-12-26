@@ -18,8 +18,8 @@ import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
 import type { WorkbenchProps } from './Workbench'
 
-/** The board with the battery on its left and room for the wires that arch above it. */
-const REGION: Box = { x: -214, y: -170, width: 374, height: 330 }
+/** The board with the battery on its left, room for the wires that arch above it, and a multimeter beside or below it. */
+export const boardRegion = (meters?: MeterSide): Box => ({ x: -214, y: -170, width: 374 + (meters === 'right' ? METER_ROOM : 0), height: 330 + (meters === 'below' ? METER_ROOM : 0) })
 
 /** What the learner holds: a leg or wire end that is plugged in, or the start of a new wire. */
 type Held = { lead: Lead } | { hole: number }
@@ -44,14 +44,14 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   const measures = [circuit, plan].some((c) => c?.parts.some((p) => p.type === 'meter'))
   const { scale, viewBox, meters } = useMemo(() => {
     // On small screens large holes matter more than keeping the last rows clear of the toolbar.
-    const place = (region: Box, meters: MeterSide) => {
+    const place = (meters?: MeterSide) => {
+      const region = boardRegion(meters)
       const roomy = fit(region, size, timed)
       // A multimeter below the board must stay clear of it, because the toolbar turns its knob.
-      return { ...(roomy.scale >= 1 || meters === 'below' ? roomy : fit(region, size, timed, 14)), meters }
+      return { ...(roomy.scale >= 1 || meters === 'below' ? roomy : fit(region, size, timed, 14)), meters: meters ?? 'right' }
     }
-    if (!measures) return place(REGION, 'right')
-    const right = place({ ...REGION, width: REGION.width + METER_ROOM }, 'right')
-    const below = place({ ...REGION, height: REGION.height + METER_ROOM }, 'below')
+    if (!measures) return place()
+    const [right, below] = [place('right'), place('below')]
     return below.scale > right.scale ? below : right
   }, [size, timed, measures])
   const [gesture, now, setGesture] = useGesture<Gesture>()

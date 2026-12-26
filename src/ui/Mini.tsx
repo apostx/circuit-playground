@@ -17,7 +17,10 @@ interface Props {
   over?: boolean
   badge?: number
   ohms?: number
+  uf?: number
   unmarked?: boolean
+  /** The second of two lamps that blink in turn: it is on while the first one is off. */
+  second?: boolean
   rot?: Part['rot']
   /** Which way a motor turns. */
   turn?: Turn
@@ -48,14 +51,14 @@ const CROP: Record<PartType, string> = {
 const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, unmarked, rot = 0, turn = 'still', knob = 0.5, reading = '0 V', tight = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, unmarked, knob, mode: modeFor(reading) }
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, unmarked, rot = 0, turn = 'still', knob = 0.5, reading = '0 V', tight = false, second = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, unmarked, knob, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
   return (
-    <svg className={`mini notranslate ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}`} viewBox={tight ? CROP[type] : WIDE[type] ?? '-66 -58 132 112'} aria-hidden="true">
+    <svg className={`mini notranslate ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}${second ? ' second' : ''}`} viewBox={tight ? CROP[type] : WIDE[type] ?? '-66 -58 132 112'} aria-hidden="true">
       {Array.from({ length: rays }, (_, i) => {
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
@@ -80,8 +83,8 @@ const STRIP: Partial<Record<Light, string>> = {
 }
 
 /** A light that changes, drawn the way the tape on the bench records it. */
-export function MiniStrip({ light }: { light: Light }) {
-  const d = STRIP[light]
+export function MiniStrip({ light, second }: { light: Light; second: boolean }) {
+  const d = second ? 'M11 20V4H20V20H29V4H38V20H47V4H50V20Z' : STRIP[light]
   return d && <svg className="mini-strip" viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
 }
 

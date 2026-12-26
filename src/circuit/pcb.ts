@@ -1,5 +1,5 @@
 import { home } from './board'
-import { newPart, spare, updatePart, WIRE_COLORS } from './edit'
+import { newPart, spare, updatePart } from './edit'
 import { groups } from './groups'
 import { COPPER } from './holes'
 import { needed } from './simulate'
@@ -11,6 +11,8 @@ import { key, type Circuit, type Part, type PartType, type Pcb, type Point, type
  */
 export const PITCH = 20
 export const MAX_POINTS = 400
+/** Enough for every connection of the largest level. */
+export const NET_COLORS = 6
 const MIN_SIZE = 4
 
 /** 0 is the top side with the parts, 1 the bottom side. The metal in every pad connects both. */
@@ -320,11 +322,17 @@ function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self
   return best
 }
 
-/** Takes a part off its copper: the lines that ended at its pads go with it. */
+/** Takes a part off its copper: the lines that ended at its pads go with it. A line that runs straight on under a pad stays. */
 function loosen(c: Circuit, id: string): Pcb {
+  const b = c.pcb!
   const pads = padsUnder(c, id)
-  const gone = new Set(runsOf(c).filter((r) => [r.points[0], r.points[r.points.length - 1]].some((p) => pads.includes(p))).flatMap((r) => r.pieces))
-  return withCopper(c.pcb!, c.pcb!.copper.filter((piece) => !gone.has(piece)))
+  const endsHere = ({ side, points }: Run) => [[points[0], points[1]], [points.at(-1)!, points.at(-2)!]].some(([pad, from]) => {
+    if (!pads.includes(pad)) return false
+    const beyond = neighbour(b, pad, colOf(b, pad) - colOf(b, from), rowOf(b, pad) - rowOf(b, from))
+    return beyond === null || !b.copper.includes(pieceOf(b, side, pad, beyond))
+  })
+  const gone = new Set(runsOf(c).filter(endsHere).flatMap((r) => r.pieces))
+  return withCopper(b, b.copper.filter((piece) => !gone.has(piece)))
 }
 
 const padsUnder = (c: Circuit, id: string) => c.parts.find((p) => p.id === id)?.pads ?? []
@@ -436,7 +444,7 @@ export function netsOf(plan: Circuit): Map<string, number> {
 /** Gives the wires of a schematic the colours that their connections have on the board. */
 export function inNetColors(drawn: Circuit, plan: Circuit): Circuit {
   const nets = netsOf(plan)
-  return { ...drawn, wires: drawn.wires.map((w) => ({ ...w, color: (nets.get(key(w.a)) ?? 0) % WIRE_COLORS })) }
+  return { ...drawn, wires: drawn.wires.map((w) => ({ ...w, color: (nets.get(key(w.a)) ?? 0) % NET_COLORS })) }
 }
 
 export interface Rat {

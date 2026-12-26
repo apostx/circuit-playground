@@ -7,7 +7,8 @@ import { glow, PartArt, type View } from '../parts/art'
 import { contactAt, SLIDE, TRACK } from '../parts/knob'
 import { Flow } from './Flow'
 
-export const CABLES = ['var(--cable-0)', 'var(--cable-1)', 'var(--cable-2)', 'var(--cable-3)', 'var(--cable-4)']
+/** The last one is for circuit boards only, where every connection needs its own color. */
+export const CABLES = ['var(--cable-0)', 'var(--cable-1)', 'var(--cable-2)', 'var(--cable-3)', 'var(--cable-4)', 'var(--cable-5)']
 
 export function pathData(points: Point[], radius: number): string {
   if (points.length < 2) return ''
