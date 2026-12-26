@@ -30,6 +30,7 @@ export const ui = {
   more: 'More',
   flip: 'Turn around',
   turnKnob: 'Turn the knob',
+  shine: 'Change the light on the sensor',
   measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
   noSmoke: 'Nothing overheats',
@@ -119,6 +120,9 @@ export const turnText = { still: 'stands still', right: 'turns right', left: 'tu
 /** Where the knob of a potentiometer points in a goal. */
 export const knobText = (knob: number) => (knob < 0.25 ? 'left' : knob > 0.75 ? 'right' : 'middle')
 
+/** How much light falls on a light sensor in a goal. */
+export const shineText = (shine: number) => (shine < 0.25 ? 'in the dark' : shine > 0.75 ? 'in bright light' : 'in dim light')
+
 interface Explanation {
   name: string
   /** What it is and how it works, for someone who has never heard of it. */
@@ -166,6 +170,12 @@ export const partText = {
     'A potentiometer is a resistor with a knob. The knob moves a metal contact along the resistor. The shorter the way through the resistor, the more current flows.',
     'Turn the knob to the right. The way through the resistor gets shorter, so the lamp gets brighter.',
     'The two outer contacts are the ends of the resistor. The third contact belongs to the knob. If you connect one end to + and the other end to −, the third contact can have any voltage in between. Volume knobs work this way. At the end of the resistor, nothing limits the current any more, so an LED still needs a resistor of its own.',
+  ),
+  sensor: explain(
+    'Light sensor',
+    'A light sensor is a resistor that reacts to light. In bright light, current passes through it easily. In the dark, almost no current passes through it.',
+    'Move the slider to the moon. The sensor is in the dark now, so the LED goes out.',
+    'In sunshine, this sensor has only 100 Ω. In the dark, it has 100 kΩ, which is 1000 times as much. A lamp needs more current than the sensor lets through, so a transistor must help. Street lights use a sensor like this to turn on when it gets dark. This part is also called a photoresistor or LDR.',
   ),
   led: explain(
     'LED',

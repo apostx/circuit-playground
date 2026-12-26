@@ -130,8 +130,9 @@ export function statusOf(circuit: Circuit, parts: Sim['parts']): Status {
   if (circuit.parts.some((p) => p.type === 'capacitor' && Math.abs(parts[p.id].current) > FLOW_MIN)) return 'stored'
   if (circuit.parts.some((p) => p.type === 'meter' && p.mode === 'V' && Math.abs(parts[p.id].volts) >= 0.05)) return 'measuring'
   if (batteries.length === 0) return probes.length > 0 ? 'open' : 'empty'
-  // A full capacitor stops the current just like an LED that faces the wrong way.
-  const stops = (p: Part) => parts[p.id].reversed || (p.type === 'capacitor' && parts[p.id].volts > 0.5)
+  // A full capacitor and a light sensor in the dark stop the current just like an LED that faces the wrong way.
+  const holds = (p: Part) => (p.type === 'capacitor' && parts[p.id].volts > 0.5) || (p.type === 'sensor' && Math.abs(parts[p.id].volts) > 0.5)
+  const stops = (p: Part) => parts[p.id].reversed || holds(p)
   return circuit.parts.some(stops) ? 'blocked' : 'open'
 }
 

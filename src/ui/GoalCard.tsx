@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { knobText, lightText, partText, turnText, ui } from '../texts'
+import { knobText, lightText, partText, shineText, turnText, ui } from '../texts'
 import type { Roles, Row, Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
@@ -45,7 +45,11 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
             .map((knob, s) => ({ knob, n: numbers[roles.knobs[s]] ?? s + 1 }))
             .sort((a, b) => a.n - b.n)
             .map(({ knob, n }) => <Mini tight key={`v${n}`} type="potentiometer" view={view} knob={knob} badge={row.knobs!.length > 1 ? n : undefined} />),
-          ...(row.out ?? []).map((l) => <Mini tight key={`o${l}`} type="lamp" view={view} out badge={numbers[roles.lamps[l]] ?? l + 1} />),
+          ...(row.sensors ?? [])
+            .map((shine, s) => ({ shine, n: numbers[roles.sensors[s]] ?? s + 1 }))
+            .sort((a, b) => a.n - b.n)
+            .map(({ shine, n }) => <Mini tight key={`o${n}`} type="sensor" view={view} shine={shine} badge={row.sensors!.length > 1 ? n : undefined} />),
+          ...(row.out ?? []).map((l) => <Mini tight key={`l${l}`} type="lamp" view={view} out badge={numbers[roles.lamps[l]] ?? l + 1} />),
         ]
         const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
         const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, n: numbers[roles.leds[l]] ?? l + 1, many: row.leds!.length > 1 }))
@@ -56,6 +60,7 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
           ...(row.switches ?? []).map((closed, s) => `${partText.switch.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...(row.buttons ?? []).map((closed, s) => `${partText.button.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...(row.knobs ?? []).map((knob, s) => `${partText.potentiometer.name} ${s + 1}: ${knobText(knob)}`),
+          ...(row.sensors ?? []).map((shine, s) => `${partText.sensor.name} ${s + 1}: ${shineText(shine)}`),
           ...motors.map((turn) => `${partText.motor.name}: ${turnText[turn]}`),
           ...outputs.map((o) => `${partText[o.type].name} ${o.many ? o.n : ''}: ${lightText[o.light!]}`),
           ...meters.map((reading) => `${partText.meter.name}: ${reading}`),

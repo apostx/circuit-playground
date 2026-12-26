@@ -65,9 +65,10 @@ a { color: inherit; text-decoration: none; }
 .goal-rows li.active { box-shadow: inset 0 0 0 3px var(--action); }
 .goal-rows .mini { flex: none; width: 50px; }
 /* A goal is about the position of the knob, whatever its resistance. */
-.goal-rows .mini.potentiometer .value { display: none; }
+.goal-rows .mini.potentiometer .value, .mini.sensor .value { display: none; }
 .goal-rows .mini.switch, .goal-rows .mini.battery { width: 62px; }
 .goal-rows .mini.led { width: 66px; }
+.goal-rows .mini.sensor { width: 58px; }
 .goal-rows .mini.motor { width: 46px; }
 .goal-rows .solo .mini.motor { width: 84px; }
 .goal-rows li.solo { padding: 8px 12px; }
@@ -140,16 +141,21 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 359px) { .toolbar button { width: 40px; } .looks button span { font-size: 14px; } }
 .letter { font-size: 20px; font-weight: 700; line-height: 1; }
 .toolbar output { min-width: 62px; text-align: center; font-weight: 700; }
-.knob-slider { appearance: none; width: 84px; height: 44px; margin: 0 6px; background: none; color: inherit; cursor: grab; }
-.knob-slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 35%, transparent); }
-.knob-slider::-moz-range-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 35%, transparent); }
-.knob-slider::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 26px; height: 26px; margin-top: -9px; border: 3px solid #fff; border-radius: 50%; background: var(--knob); }
-.knob-slider::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; background: var(--knob); }
-@media (max-width: 419px) { .toolbar .knob-slider { width: 74px; margin: 0 3px; } .toolbar:has(.knob-slider) output { min-width: 56px; } }
-@media (max-width: 384px) { .toolbar:has(.knob-slider) output { display: none; } }
+.slider { appearance: none; width: 84px; height: 44px; margin: 0 6px; background: none; color: inherit; cursor: grab; }
+.slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 35%, transparent); }
+.slider::-moz-range-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 35%, transparent); }
+.slider::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 26px; height: 26px; margin-top: -9px; border: 3px solid #fff; border-radius: 50%; background: var(--knob); }
+.slider::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; background: var(--knob); }
+@media (max-width: 419px) { .toolbar .slider { width: 74px; margin: 0 3px; } .toolbar:has(.slider) output { min-width: 56px; } }
+@media (max-width: 384px) { .toolbar:has(.slider) output { display: none; } }
+
+.shine { display: flex; align-items: center; padding: 0 8px; }
+.shine .slider { --knob: #ffb400; width: 104px; }
+.shine .icon { flex: none; }
 
 .tray { grid-area: tray; display: flex; justify-content: center; gap: 12px; padding: 10px 14px 12px; min-height: 40px; background: var(--bar); }
 .tray:empty { display: none; }
+.play .tray { gap: 8px; }
 .tile { position: relative; width: 116px; }
 .take { width: 100%; display: grid; justify-items: center; padding: 6px 4px 7px; border: 0; border-radius: 20px; background: var(--field); color: var(--ink); box-shadow: var(--key); font-size: 15px; font-weight: 600; touch-action: none; cursor: grab; }
 .take:hover:not(:disabled) { filter: brightness(1.03); }
@@ -212,6 +218,7 @@ a { color: inherit; text-decoration: none; }
 .lever, .bulb { transition: transform .18s ease-out; }
 .cap { transition: transform .06s ease-out; }
 .gate, .turned { transition: transform .12s ease-out; }
+.shadow { transition: opacity .18s ease-out; }
 .lever.quick { transition-duration: .05s; }
 .rattle { animation: rattle .07s linear infinite alternate; transform-origin: -50px -40px; }
 .live .lit, .live .halo { transition: none; }
@@ -326,7 +333,7 @@ a { color: inherit; text-decoration: none; }
 .demo > svg { display: block; width: 100%; }
 .controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
 .controls output { min-width: 84px; padding: 6px 8px; border-radius: 12px; background: var(--panel); font-weight: 700; font-size: 19px; text-align: center; }
-.controls .knob-slider { width: 220px; height: 54px; }
+.controls .slider { width: 220px; height: 54px; }
 .chunky { min-width: 58px; height: 54px; display: flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 16px; border: 0; background: var(--panel); color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / .14); }
 .chunky:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .chunky[aria-pressed='true'] { background: var(--light); color: var(--on-light); }
@@ -456,8 +463,11 @@ a { color: inherit; text-decoration: none; }
   .copper.drawing .toolbar, .copper.drawing .reason { position: fixed; }
   .tray { gap: 8px; padding: 10px; }
   .tile { flex: 0 1 100px; }
-  .play .tray { flex-wrap: wrap; }
-  .play .tile { flex: 0 0 calc(25% - 8px); max-width: 100px; }
+  /* Free play has more parts than fit. Two rows are enough: a swipe to the side brings the others, and half a tile at the edge tells so. */
+  .play .tray { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: calc((100% - 32px) / 4.4); justify-content: start; overflow-x: auto; scrollbar-width: thin; }
+  .play .tile { width: auto; }
+  .play .take { white-space: nowrap; touch-action: pan-x; }
+  .play .take .long { font-size: .82em; letter-spacing: -.03em; }
   .play .take .mini { width: 50px; }
   .take { font-size: 13px; }
   .take .mini { width: 58px; }
@@ -468,15 +478,17 @@ a { color: inherit; text-decoration: none; }
 }
 /* On tablets the many parts of free play do not fit side by side at full size. */
 @media (min-width: 600px) and (max-width: 1200px) and (min-height: 521px) {
-  .play .tray { gap: 8px; }
   .play .take { font-size: 13px; white-space: nowrap; }
   .play .take .mini { width: 58px; }
   .play .ask { width: 30px; height: 30px; }
   .play .ask::after { inset: -2px; }
 }
 @media (min-width: 600px) and (max-width: 900px) and (min-height: 521px) {
-  .play .tray { flex-wrap: wrap; }
-  .play .tile { flex: 0 0 calc((100% - 40px) / 6); }
+  .play .tray { grid-auto-columns: calc((100% - 48px) / 7); justify-content: center; }
+}
+@media (min-width: 600px) and (max-width: 1100px) and (min-height: 521px) {
+  .play .take { font-size: 12px; }
+  .play .take .long { letter-spacing: -.03em; }
 }
 /* On very small phones the goals leave too little of the bench. There the page scrolls. */
 @media (max-width: 599px) and (max-height: 620px) {
@@ -524,10 +536,8 @@ a { color: inherit; text-decoration: none; }
   .screen:not(.copper) .plan.tall > svg:first-child { height: 46px; }
   .screen:not(.copper) .goal:has(.plan) .test { order: 2; flex: 1 1 104px; }
   .goal:has(.plan) ~ .tray { padding: 6px 10px; }
-  /* Three rows of parts have to leave room for the circuit. */
   .play .tray { gap: 6px 8px; padding: 6px 10px 8px; }
-  .play .take { padding: 3px 2px 4px; font-size: 12px; white-space: nowrap; }
-  .play .take .long { letter-spacing: -.03em; }
+  .play .take { padding: 3px 2px 4px; font-size: 11.5px; }
   .play .take .mini { width: 42px; }
   .play .ask { width: 28px; height: 28px; }
   .play .ask::after { inset: 0; }
@@ -585,7 +595,7 @@ a { color: inherit; text-decoration: none; }
   .tile { width: 82px; flex: none; }
   .play .tray { display: grid; grid-template-columns: 74px 74px; align-content: start; gap: 6px 10px; padding: 8px 12px; }
   .play .tile { width: auto; }
-  .play .take { font-size: 11.5px; }
+  .play .take { font-size: 11.5px; touch-action: pan-y; }
   .play .take .long { font-size: .95em; letter-spacing: -.01em; }
   .take { padding: 3px; font-size: 13px; }
   .take .mini { width: 46px; }

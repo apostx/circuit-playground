@@ -21,6 +21,8 @@ export interface Row {
   buttons?: boolean[]
   /** Where the knobs of potentiometers point, from 0 on the left to 1 on the right. */
   knobs?: number[]
+  /** How much light falls on the light sensors, from 0 in the dark to 1 in sunshine. */
+  sensors?: number[]
   /** Indexes of lamps whose bulb is unscrewed. */
   out?: number[]
   lamps?: (Light | null)[]
@@ -52,6 +54,7 @@ export interface Roles {
   switches: string[]
   buttons: string[]
   knobs: string[]
+  sensors: string[]
   lamps: string[]
   leds: string[]
   motors: string[]
@@ -113,6 +116,7 @@ export const naturalRoles = (c: Circuit): Roles => ({
   switches: idsOf(c, 'switch'),
   buttons: idsOf(c, 'button'),
   knobs: idsOf(c, 'potentiometer'),
+  sensors: idsOf(c, 'sensor'),
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
   motors: idsOf(c, 'motor'),
@@ -129,6 +133,7 @@ export function applyRow(c: Circuit, row: Row, roles: Roles): Circuit {
       }
       if (p.type === 'button') return { ...p, closed: row.buttons?.[roles.buttons.indexOf(p.id)] || undefined }
       if (p.type === 'potentiometer') return { ...p, knob: row.knobs?.[roles.knobs.indexOf(p.id)] ?? p.knob }
+      if (p.type === 'sensor') return { ...p, shine: row.sensors?.[roles.sensors.indexOf(p.id)] ?? p.shine }
       if (p.type === 'lamp') return { ...p, out: (row.out ?? []).includes(roles.lamps.indexOf(p.id)) }
       return p
     }),
@@ -278,7 +283,11 @@ function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Readin
 const isAround = (trace: Trace, circuit: Circuit) =>
   circuit.parts.some((p) => p.type === 'meter' && p.mode === 'A' && Math.abs(partSim(trace.end, p.id).current) > FLOW_MIN)
 
-function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowResult {
+/** The light was on in the state before and should have stayed on by itself, which takes more than a closed circuit. */
+const wentOut = (trace: Trace, before: Trace | undefined, circuit: Circuit, id: string) =>
+  !!before && isTimed(circuit) && partSim(before.end, id).light >= VISIBLE && partSim(trace.end, id).light < DARK_BELOW
+
+function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before?: Trace): RowResult {
   if (trace.end.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
   const meters = (row.meters ?? []).map((expected, i) => ({ id: roles.meters[i], expected }))
   // A multimeter with the wrong setting also explains why a lamp in its path stays dark.
@@ -291,6 +300,7 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles): RowRe
   for (const [id, expected] of targets) {
     if (!id) return { verdict: 'fail', reason: 'missing' }
     const reason = expected && judge(trace, id, expected, row.glow)
+    if ((reason === 'gap' || reason === 'tooDim') && wentOut(trace, before, circuit, id)) return { verdict: 'fail', reason: 'tooShort' }
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
   for (const [i, expected] of (row.motors ?? []).entries()) {
@@ -343,7 +353,7 @@ export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
 
 function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
-  const lacks = (['switches', 'buttons', 'knobs'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0)))
+  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0)))
   if (lacks) {
     return {
       passed: false,
@@ -359,13 +369,13 @@ function operate(circuit: Circuit, rows: Row[]): Report {
   // Which lamp is which only changes the circuit itself when a goal unscrews one.
   const lampsMatter = rows.some((r) => r.out?.length)
   const hands = permutations(natural.switches).flatMap((switches) => permutations(natural.buttons).flatMap((buttons) =>
-    permutations(natural.knobs).map((knobs) => ({ switches, buttons, knobs }))))
+    permutations(natural.knobs).flatMap((knobs) => permutations(natural.sensors).map((sensors) => ({ switches, buttons, knobs, sensors })))))
   for (const hand of hands) {
     let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
       const roles = { ...natural, ...hand, lamps }
       if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })), !!rows.at(-1) && lightsOf(rows.at(-1)!).includes('fading'))
-      const results = traces.map((trace, i) => checkRow(trace, circuit, rows[i], roles))
+      const results = traces.map((trace, i) => checkRow(trace, circuit, rows[i], roles, traces![i - 1]))
       const safe: Verdict = traces.some((t) => t.danger)
         ? 'fail'
         : traces.some((t) => t.end.status === 'unknown') ? 'unknown' : 'pass'

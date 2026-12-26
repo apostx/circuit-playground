@@ -18,6 +18,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A button held down: a small current into the base of the transistor turns on the lamp](docs/transistor.png)
 
+![A street light: the light sensor is in the dark, so the small current flows into the transistor and the lamp is lit](docs/sensor.png)
+
 ![A finished circuit board that makes a lamp blink, with every connection in the color it has in the schematic](docs/pcb.png)
 
 ![A circuit board with two transistors and two capacitors, on which two lamps take turns](docs/turns.png)
@@ -26,13 +28,14 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ## What works today
 
-- **84 levels in 21 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, transistors, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, circuit boards, repairing them, designing them, and circuit boards with knobs and transistors. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
-- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, LEDs, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **88 levels in 22 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, transistors, light sensors, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, circuit boards, repairing them, designing them, and circuit boards with knobs and transistors. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, LEDs, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
 - **A knob that changes the light.** The knob of a potentiometer moves a contact along a resistor. Drag it, tap where it should point, or use the slider below the circuit. Lamps and motors follow while it turns. The contact splits the voltage of the battery, so one knob can also fade from one lamp to another.
 - **Transistors that open and close.** A small current into the base opens a gate in the picture, and the large current passes from collector to emitter. A missing base resistor destroys the transistor, and swapped legs are pointed out. In free play, two transistors can remember which button was pressed last, or blink by themselves.
+- **A sensor that notices the light.** A tap changes between sun and moon, and a slider below the circuit sets everything in between. Light lowers the resistance of the sensor from 100 kΩ to 100 Ω. With a transistor it becomes a street light that turns on by itself in the dark, and with a relay an alarm that stays on.
 - **A multimeter that behaves like a real one.** On V it goes across a part, on A into the path. Swapped wires give a minus sign, V in the path stops the current, and A across the battery is a short circuit. On Ω it sends its own small current, so the battery must be disconnected first, and it shows OL when there is no path. It finds what cannot be seen, such as an empty battery, a broken bulb or a wire that is broken inside. It also works on the breadboard, where its two probes fit into any hole, and on circuit boards, where they touch the pads.
 - **A card for every part**: what it is and how it works in a few plain sentences, a live circuit with one thing to try, the picture next to its symbol, and more details on request. A new part introduces itself the first time it appears.
 - **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole. Knobs and transistors have three legs, and turning them around swaps the outer two. The board draws its own schematic while it is being built. Free play has a breadboard too.

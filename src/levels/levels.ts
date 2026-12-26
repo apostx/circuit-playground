@@ -996,6 +996,80 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Light sensors',
+    levels: [
+      {
+        id: 'sunlight',
+        title: 'Bright or dark',
+        task: 'The LED must light up only in bright light.',
+        learned: 'Light lowers the resistance of the sensor, so more current flows through the LED.',
+        start: {
+          parts: [part('b1', 'battery', -200, 0, 90), part('o1', 'sensor', 0, -100, 0, { shine: 1 }), part('d1', 'led', 200, 0, 90)],
+          wires: wires('b1.0 o1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, sensor: 1, led: 1 },
+        rows: [
+          { sensors: [1], leds: ['bright'] },
+          { sensors: [0], leds: ['dark'] },
+        ],
+        introduces: 'sensor',
+        hint: { kind: 'connect', from: ['o1', 1], to: ['d1', 0] },
+      },
+      {
+        id: 'only-dark',
+        title: 'Glow in the dark',
+        task: 'The LED must light up only in the dark.',
+        learned: 'In bright light, the current now takes the easy way through the sensor instead of the LED.',
+        start: {
+          parts: [part('b1', 'battery', -220, 0, 90), part('r1', 'resistor', -60, -120, 0, { ohms: 220 }), part('d1', 'led', 220, 0, 90)],
+          wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, resistor: 1, sensor: 1, led: 1 },
+        rows: [
+          { sensors: [1], leds: ['dark'] },
+          { sensors: [0], leds: ['lit'] },
+        ],
+      },
+      {
+        id: 'street-light',
+        title: 'Street light',
+        task: 'The lamp must turn on by itself in the dark.',
+        learned: 'In the dark, the small current can no longer escape through the sensor. It flows into B and turns the lamp on.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 0, 90), part('o1', 'sensor', -120, -120, 0, { shine: 1 }), part('r1', 'resistor', 0, 20, 0, { ohms: 1000 }),
+            part('t1', 'transistor', 160, 20), part('l1', 'lamp', 180, -120, 90),
+          ],
+          wires: wires('b1.0 o1.0', 'o1.1 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, resistor: 1, sensor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { sensors: [1], lamps: ['dark'] },
+          { sensors: [0], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'drawer-alarm',
+        title: 'Drawer alarm',
+        task: 'Light falls in once. The lamp must stay on.',
+        learned: 'The transistor only starts the relay. After that, the relay holds itself.',
+        start: {
+          parts: [
+            part('b1', 'battery', -240, 0, 90), part('o1', 'sensor', 0, 80, 0, { shine: 0 }), part('t1', 'transistor', 180, 80),
+            part('k1', 'relay', 120, -100), part('l1', 'lamp', 320, -20, 90),
+          ],
+          wires: wires('b1.0 k1.0', 'k1.0 o1.0', 'o1.1 t1.1', 'k1.1 t1.0', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, sensor: 1, relay: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { sensors: [0], lamps: ['dark'] },
+          { sensors: [1], lamps: ['lit'] },
+          { sensors: [0], lamps: ['lit'] },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Breadboard',
     levels: [
       {

@@ -3,7 +3,7 @@ import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
+import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
 import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -164,13 +164,13 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
     return { body, half: { x: 21, y: 21 }, light: body, angle: 0, leads: [straight(a, { x: body.x + (a.x <= b.x ? -9 : 9), y: body.y + 16 }), straight({ x: body.x + (a.x <= b.x ? 9 : -9), y: body.y + 16 }, b)] }
   }
   const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length]
-  const button = part.type === 'button'
-  const reach = part.type === 'switch' ? 24 : button ? 16 : 20
+  const [button, sensor] = [part.type === 'button', part.type === 'sensor']
+  const reach = part.type === 'switch' ? 24 : button ? 16 : sensor ? 13 : 20
   // With its legs close together a body bends to the side to leave the holes visible.
   const squeeze = length < 2 * reach + 8 ? 17 : 0
   const body = { x: mid.x - (uy === 0 ? 0 : squeeze * -Math.sign(uy)), y: mid.y - (uy === 0 ? squeeze : 0) }
   return {
-    body, half: button ? { x: 18, y: 18 } : Math.abs(ux) > Math.abs(uy) ? { x: 23, y: 14 } : { x: 14, y: 23 }, light: body, angle: (Math.atan2(uy, ux) * 180) / Math.PI,
+    body, half: button ? { x: 18, y: 18 } : Math.abs(ux) > Math.abs(uy) ? (sensor ? { x: 18, y: 17 } : { x: 23, y: 14 }) : sensor ? { x: 17, y: 18 } : { x: 14, y: 23 }, light: body, angle: (Math.atan2(uy, ux) * 180) / Math.PI,
     leads: [
       straight(a, { x: body.x - ux * reach, y: body.y - uy * reach }),
       straight({ x: body.x + ux * reach, y: body.y + uy * reach }, b),
@@ -338,6 +338,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'resistor':
       body = <ResistorBody part={part} />
       break
+    case 'sensor':
+      body = <SensorBody part={part} upright={upright} />
+      break
     case 'capacitor':
       body = <CapacitorBody sim={own} />
       break
@@ -364,7 +367,7 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'potentiometer':
       body = <KnobBody part={part} sim={own} flow={knobFlow(part, own, true)} base />
   }
-  const scale = part.type === 'battery' ? 1 : part.type === 'led' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
+  const scale = part.type === 'battery' ? 1 : part.type === 'led' || part.type === 'sensor' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
   return (
     <g className="art picture" transform={`translate(${p.x} ${p.y}) rotate(${angle}) scale(${scale})`}>
       {body}

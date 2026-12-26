@@ -4,7 +4,7 @@ import { display } from '../circuit/meter'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { valueOf } from '../circuit/edit'
-import { DEFAULT_OHMS, type Part } from '../circuit/types'
+import { DEFAULT_OHMS, sensorOhms, type Part } from '../circuit/types'
 import { CAP, SLIDE, TRACK, TRACK_HALF } from './knob'
 import { everyFrame, reducedMotion } from './ticker'
 
@@ -26,8 +26,9 @@ export const glow = (light: number) => (light < 0.004 ? 0 : Math.min(1.35, Math.
 
 const formatOhms = (ohms: number) => (ohms >= 1000 ? `${ohms / 1000} kΩ` : `${ohms} Ω`)
 
-/** The adjustable value of a part with its unit, or an empty string. */
+/** The value of a part with its unit, or an empty string. */
 export function formatValue(part: Part): string {
+  if (part.type === 'sensor') return formatOhms(sensorOhms(part))
   const value = valueOf(part)?.value
   if (value === undefined) return part.unmarked ? '?' : ''
   return part.type === 'capacitor' ? `${value} µF` : formatOhms(value)
@@ -347,6 +348,53 @@ export function KnobBody({ part, sim, flow, base }: { part: Part; sim: PartSim; 
   )
 }
 
+function SensorPicture({ part, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H50" stroke={METAL} strokeWidth="5" />
+        {flow}
+      </Plate>
+      <text className="value small" transform={`${upright} translate(0 ${isVertical(part) ? 46 : 31})`}>{formatValue(part)}</text>
+      <rect className="plate shadow" x="-50" y="-34" width="100" height="68" rx="16" fill={NIGHT} opacity={0.4 * (1 - part.shine!)} />
+      <SensorBody part={part} upright={upright} />
+    </>
+  )
+}
+
+const NIGHT = '#141a44'
+
+/** The winding line on top is what notices the light. Next to it is where the light comes from. */
+export function SensorBody({ part, upright }: { part: Part; upright: string }) {
+  return (
+    <>
+      <circle r="19" fill={v('sensor')} />
+      <path d="M-15-9H8A4.5 4.5 0 0 1 8 0H-8A4.5 4.5 0 0 0-8 9H15" stroke={v('sensor-track')} strokeWidth="4.5" fill="none" strokeLinecap="round" />
+      <circle r="19" fill={SHADE} />
+      <circle className="shadow" r="19" fill={NIGHT} opacity={0.55 * (1 - part.shine!)} />
+      <g transform={`translate(-31 -17) ${upright}`}><Sky shine={part.shine!} /></g>
+    </>
+  )
+}
+
+/** Sun or moon. It brings its own sky, so it can be seen on every colour. */
+export function Sky({ shine }: { shine: number }) {
+  const day = shine >= 0.5
+  return (
+    <>
+      <circle r="13.5" fill={day ? '#4fb3f7' : NIGHT} stroke="#fff" strokeWidth="2.5" />
+      {day ? (
+        <g stroke="#ffe04a" fill="#ffe04a" strokeWidth="2.4" strokeLinecap="round">
+          <path d="M0-8.3V-10M0 8.3V10M-8.3 0H-10M8.3 0H10M-5.9-5.9L-7.1-7.1M5.9-5.9L7.1-7.1M-5.9 5.9L-7.1 7.1M5.9 5.9L7.1 7.1" opacity={2 * shine - 1} />
+          <circle r="5.2" stroke="none" />
+        </g>
+      ) : (
+        <path d="M3-8.5A8.6 8.6 0 1 0 8.5 3A6.8 6.8 0 0 1 3-8.5Z" fill="#ffeeb0" />
+      )}
+    </>
+  )
+}
+
 function LedPicture({ sim, upright, flow }: Inner) {
   return (
     <>
@@ -645,6 +693,21 @@ function PotentiometerSymbol({ part, upright, flow }: Inner) {
   )
 }
 
+function SensorSymbol({ part, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line}>
+        <path d="M-60 0H-32M32 0H60" />
+        <rect x="-32" y="-13" width="64" height="26" fill={PAPER} />
+        <path className="shadow" d="M-11-38L1-19M-7.5-22L1-19L1.5-28M7-38L19-19M10.5-22L19-19L19.5-28" strokeWidth="2.5" opacity={0.3 + 0.7 * part.shine!} />
+      </g>
+      {flow}
+      <g transform={`translate(-31 -32) ${upright}`}><Sky shine={part.shine!} /></g>
+      <text className="value" transform={`${upright} translate(${isVertical(part) ? (part.rot === 90 ? '-44 5' : '44 5') : part.rot === 180 ? '0 -24' : '0 34'})`}>{formatValue(part)}</text>
+    </>
+  )
+}
+
 function LedSymbol({ sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
@@ -732,11 +795,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, led: LedPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, led: LedPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, led: LedSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, led: LedSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 
