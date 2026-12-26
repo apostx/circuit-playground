@@ -175,6 +175,38 @@ const DUSK: Circuit = {
   ],
   wires: wires('b1.0 v1.2', 'v1.2 l1.0', 'v1.1 t1.1', 'v1.1 o1.0', 'o1.1 b1.1', 'l1.1 t1.0', 't1.2 o1.1'),
 }
+/** The sensor lies beside the LED and takes the current away from it in the light. */
+const NIGHT: Circuit = {
+  parts: [
+    battery, part('r1', 'resistor', -40, -140, 0, { ohms: 220 }), part('o1', 'sensor', 80, 0, 90, { shine: 1 }), part('d1', 'led', 240, 0, 90),
+  ],
+  wires: wires('b1.0 r1.0', 'r1.1 o1.0', 'o1.0 d1.0', 'o1.1 b1.1', 'd1.1 o1.1'),
+}
+/** The part between + and B turns the transistor on, the part between B and − turns it off. */
+const divided = (above: Part, below: Part, load: Part): Circuit => ({
+  parts: [
+    part('b1', 'battery', -240, 0, 90), { ...above, x: -60, y: -100, rot: 90 }, { ...below, x: -60, y: 100, rot: 90 },
+    part('t1', 'transistor', 120, -40), { ...load, x: 140, y: -180, rot: 90 },
+  ],
+  wires: wires(
+    `b1.0 ${above.id}.0`, `${above.id}.0 ${load.id}.0`, `${above.id}.1 t1.1`, `${above.id}.1 ${below.id}.0`, `${below.id}.1 b1.1`,
+    `${load.id}.1 t1.0`, `t1.2 ${below.id}.1`,
+  ),
+})
+const R1 = part('r1', 'resistor', 0, 0, 0, { ohms: 1000 })
+const O1 = part('o1', 'sensor', 0, 0, 0, { shine: 1 })
+const STREET = divided(R1, O1, part('l1', 'lamp', 0, 0))
+const FAN = divided(O1, R1, part('e1', 'motor', 0, 0))
+/** Once the light is gone, the relay bridges the transistor and holds itself. */
+const BARRIER: Circuit = {
+  parts: [
+    part('b1', 'battery', -320, 0, 90), { ...R1, x: -180, y: -100, rot: 90 }, { ...O1, x: -180, y: 60, rot: 90 },
+    part('t1', 'transistor', -40, -40), part('k1', 'relay', 140, -80, 90), part('l1', 'lamp', -20, -180, 90),
+  ],
+  wires: wires(
+    'b1.0 r1.0', 'r1.1 t1.1', 'r1.1 o1.0', 'o1.1 b1.1', 'r1.0 l1.0', 'l1.1 t1.0', 'l1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 o1.1',
+  ),
+}
 /** Two transistors that switch each other off, over and over. */
 const TURNS: Circuit = {
   parts: [
@@ -1598,6 +1630,69 @@ export const chapters: Chapter[] = [
         plan: TURNS,
         stock: { battery: 1, transistor: 2, lamp: 2, resistor: 2, capacitor: 2 },
         rows: [{ lamps: ['blink', 'blink'], alternate: true }],
+      },
+    ],
+  },
+  {
+    title: 'Circuit board sensors',
+    levels: [
+      {
+        id: 'pcb-night',
+        title: 'Night light board',
+        task: 'The LED must glow only in the dark.',
+        learned: 'In bright light, the sensor takes the current away from the LED.',
+        start: pcb([13, 9], NIGHT.parts, ['4 0', '1 2 90', '5 4', '11 6 270'], '4,0 4,1 1,1 1,2', '11,3 11,1 8,1 8,0'),
+        plan: NIGHT,
+        stock: { battery: 1, resistor: 1, sensor: 1, led: 1 },
+        rows: [
+          { sensors: [1], leds: ['dark'] },
+          { sensors: [0], leds: ['lit'] },
+        ],
+      },
+      {
+        id: 'pcb-daylight',
+        title: 'On by day',
+        task: 'The lamp is on by day too. Repair the board.',
+        learned: 'The line of the sensor was broken. So the sensor could not take the small current away.',
+        start: withCrack('8,10 9,10', pcb(
+          [13, 11], [...STREET.parts, part('m1', 'meter', 300, 80, 90, { mode: 'V' })], ['4 0', '1 2 90', '3 8', '10 6 90', '10 1 90', '- -'],
+          '4,0 4,1 1,1 1,2', '4,1 10,1', '10,5 10,6', '1,6 1,8 3,8', '1,6 8,6 8,8 9,8', '7,8 7,10 10,10', '10,10 12,10 12,0 8,0',
+        )),
+        stock: { battery: 1, resistor: 1, sensor: 1, transistor: 1, lamp: 1, meter: 1 },
+        rows: [
+          { sensors: [1], lamps: ['dark'] },
+          { sensors: [0], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'pcb-fan',
+        title: 'Sunny day fan',
+        task: 'Design a board with a fan that runs only in the sun.',
+        learned: 'Sensor and resistor have changed places. So now it is the light that turns the transistor on.',
+        start: pcb([13, 11, 2], [FAN.parts[0]], ['4 0']),
+        plan: FAN,
+        stock: { battery: 1, sensor: 1, resistor: 1, transistor: 1, motor: 1 },
+        rows: [
+          { sensors: [0], motors: ['still'] },
+          { sensors: [1], motors: ['right'] },
+        ],
+      },
+      {
+        id: 'pcb-barrier',
+        title: 'Light barrier',
+        task: 'The lamp must stay on after one shadow.',
+        learned: 'You designed a light barrier. Lifts use one to notice when somebody stands in the door.',
+        start: pcb(
+          [15, 12, 2], ['b1', 'k1', 't1'].map((id) => BARRIER.parts.find((p) => p.id === id)!), ['5 0', '2 8', '8 8'],
+          '5,0 5,1 0,1 0,8 2,8', '6,8 8,8', '9,0 14,0 14,8 12,8',
+        ),
+        plan: BARRIER,
+        stock: { battery: 1, relay: 1, transistor: 1, resistor: 1, sensor: 1, lamp: 1 },
+        rows: [
+          { sensors: [1], lamps: ['dark'] },
+          { sensors: [0], lamps: ['lit'] },
+          { sensors: [1], lamps: ['lit'] },
+        ],
       },
     ],
   },
