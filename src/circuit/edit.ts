@@ -2,13 +2,13 @@ import { nearestFree, shapeOf, type Box } from './geometry'
 import { HOLE, isHole, plugged } from './holes'
 import { etch, isPcb, validPads, validTips } from './pcb'
 import {
-  BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
+  BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, POTENTIOMETER_VALUES, RESISTOR_VALUES, sameTerminal,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
 } from './types'
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -24,6 +24,7 @@ export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   const part: Part = { id: freshId(PREFIX[type], c.parts), type, x, y, rot: type === 'battery' ? 90 : 0 }
   if (type === 'switch') part.closed = false
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
+  if (type === 'potentiometer') Object.assign(part, { ohms: DEFAULT_POTENTIOMETER_OHMS, knob: 0.5 })
   if (type === 'capacitor') part.uf = DEFAULT_UF
   if (type === 'meter') part.mode = 'V'
   return part
@@ -79,6 +80,12 @@ export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(rele
 
 export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(release(c), id, (p) => ({ ...p, out: !p.out }))
 
+/** Turns the knob of a potentiometer, in steps of one hundredth. */
+export function turnKnob(c: Circuit, id: string, to: number): Circuit {
+  const knob = Math.round(100 * Math.max(0, Math.min(1, to))) / 100
+  return c.parts.find((p) => p.id === id)?.knob === knob ? c : updatePart(release(c), id, (p) => ({ ...p, knob }))
+}
+
 /** Turns the knob of a multimeter. */
 export const setMode = (c: Circuit, id: string, mode: Part['mode']): Circuit =>
   c.parts.find((p) => p.id === id)?.mode === mode ? c : updatePart(c, id, (p) => ({ ...p, mode }))
@@ -89,6 +96,7 @@ const step = (values: number[], value: number, by: 1 | -1) =>
 /** The adjustable value of a part and the steps it can take, or null for parts without one. */
 export function valueOf(part: Part): { value: number; values: number[] } | null {
   if (part.type === 'resistor') return part.unmarked ? null : { value: part.ohms ?? DEFAULT_OHMS, values: RESISTOR_VALUES }
+  if (part.type === 'potentiometer') return { value: part.ohms ?? DEFAULT_POTENTIOMETER_OHMS, values: POTENTIOMETER_VALUES }
   if (part.type === 'capacitor') return { value: part.uf ?? DEFAULT_UF, values: CAPACITOR_VALUES }
   return null
 }
@@ -98,7 +106,7 @@ export const stepValue = (c: Circuit, id: string, by: 1 | -1): Circuit =>
     const v = valueOf(p)
     if (!v) return p
     const next = step(v.values, v.value, by)
-    return p.type === 'resistor' ? { ...p, ohms: next } : { ...p, uf: next }
+    return p.type === 'capacitor' ? { ...p, uf: next } : { ...p, ohms: next }
   })
 
 export function canConnect(c: Circuit, a: Terminal, b: Terminal): boolean {
@@ -126,6 +134,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!p || typeof p.id !== 'string' || ids.has(p.id) || !PART_TYPES.includes(p.type)) return null
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
+    if (p.type === 'potentiometer' && !(POTENTIOMETER_VALUES.includes(p.ohms as number) && Number.isFinite(p.knob) && p.knob! >= 0 && p.knob! <= 1)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
     if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== shapeOf(p.type).pins.length || !p.holes.every(isHole) : p.holes) return null
@@ -161,7 +170,7 @@ export interface History {
 
 export type HistoryAction =
   | { type: 'edit'; circuit: Circuit }
-  /** Flipping a switch or unscrewing a bulb: operating the circuit is not an undo step. */
+  /** Flipping a switch, turning a knob or unscrewing a bulb: operating the circuit is not an undo step. */
   | { type: 'operate'; circuit: Circuit }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -169,14 +178,14 @@ export type HistoryAction =
 
 const LIMIT = 60
 
-/** Undo restores the build but leaves switches and bulbs the way the learner last set them. */
+/** Undo restores the build but leaves switches, knobs and bulbs the way the learner last set them. */
 function keepOperated(target: Circuit, current: Circuit): Circuit {
   const now = new Map(release(current).parts.map((p) => [p.id, p]))
   return {
     ...target,
     parts: target.parts.map((p) => {
       const n = now.get(p.id)
-      return n && n.type === p.type && (n.closed !== p.closed || n.out !== p.out) ? { ...p, closed: n.closed, out: n.out } : p
+      return n && n.type === p.type && (n.closed !== p.closed || n.out !== p.out || n.knob !== p.knob) ? { ...p, closed: n.closed, out: n.out, knob: n.knob } : p
     }),
   }
 }

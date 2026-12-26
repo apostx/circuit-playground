@@ -1,7 +1,9 @@
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
-import { flipPart, setMode, stepValue, toggleBulb, valueOf } from '../circuit/edit'
+import { flipPart, setMode, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
+import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
+import { partSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part } from '../circuit/types'
 import { ui } from '../texts'
 import { formatValue, type View } from '../parts/art'
@@ -101,6 +103,27 @@ export function Backdrop({ box, view }: { box: Box; view: View }) {
   )
 }
 
+/** What a screen reader says about a part after its name. */
+export function stateOf(part: Part, sim: Sim): string {
+  if (part.type === 'switch' || part.type === 'button') return part.closed ? '●' : '○'
+  if (part.type === 'meter') return readingOf(part, partSim(sim, part.id))
+  return part.type === 'potentiometer' ? `${formatValue(part)} ${percent(part.knob!)}` : formatValue(part)
+}
+
+const percent = (knob: number) => `${Math.round(100 * knob)} %`
+
+/** For the keyboard, and for everyone who finds the knob itself too small. */
+export function KnobSlider({ part, onTurn }: { part: Part; onTurn: (knob: number) => void }) {
+  return (
+    <input
+      type="range" className="knob-slider" min="0" max="100" value={Math.round(100 * part.knob!)} aria-label={ui.turnKnob} aria-valuetext={percent(part.knob!)}
+      onChange={(e) => onTurn(Number(e.target.value) / 100)}
+      // On the bench the arrow keys move parts.
+      onKeyDown={(e) => e.key.startsWith('Arrow') && e.stopPropagation()}
+    />
+  )
+}
+
 /** Everything one can change on the part itself, the same on every kind of bench. */
 export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circuit; part: Part; onEdit: (c: Circuit) => void; onOperate?: (c: Circuit) => void }) {
   const value = valueOf(part)
@@ -113,6 +136,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
           <Tool label={ui.more} disabled={value.value === value.values.at(-1)} onClick={() => onEdit(stepValue(circuit, part.id, 1))}><Plus /></Tool>
         </>
       )}
+      {part.type === 'potentiometer' && <KnobSlider part={part} onTurn={(knob) => onOperate?.(turnKnob(circuit, part.id, knob))} />}
       {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}

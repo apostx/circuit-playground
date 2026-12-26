@@ -3,23 +3,25 @@ import { addToBoard } from '../circuit/board'
 import {
   addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, toggleSwitch,
 } from '../circuit/edit'
-import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, type Box } from '../circuit/geometry'
-import { readingOf } from '../circuit/meter'
+import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, toPart, type Box } from '../circuit/geometry'
 import { addToPcb, takeOff } from '../circuit/pcb'
-import { looseTerminals, partSim, type Sim } from '../circuit/simulate'
+import { looseTerminals, type Sim } from '../circuit/simulate'
 import { sameTerminal, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
 import { partText, pinNames, ui, type InfoTopic } from '../texts'
 import type { Hint } from '../levels/levels'
-import { formatValue, type View } from '../parts/art'
+import type { View } from '../parts/art'
+import { onKnob, turnTowards } from '../parts/knob'
 import { CircuitLayers, useRoutes } from './CircuitView'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
-import { Backdrop, circuitBox, contains, fit, PartTools, Tool, union, useSize } from './stage'
+import { Backdrop, circuitBox, contains, fit, PartTools, stateOf, Tool, union, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
 
 const STAGE: Box = { x: -276, y: -190, width: 552, height: 320 }
 const MARGIN = 12
+/** A knob starts to turn after this many pixels. */
+export const LOOSE = 3
 /** A finger that holds a button may move this many pixels before the button moves along. */
 export const FIRM = 26
 
@@ -54,6 +56,7 @@ export interface BenchProps {
 type Gesture =
   | { kind: 'wire'; from: Terminal; start: Point; at: Point; target: Terminal | null; moved: boolean }
   | { kind: 'part'; id: string; grab: Point; start: Point; at: Point; moved: boolean }
+  | { kind: 'knob'; id: string; start: Point; moved: boolean }
 
 export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, board, plan, kept, ref }: BenchProps) {
   const box = useRef<HTMLDivElement>(null)
@@ -163,13 +166,19 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     const p = toLocal(e.clientX, e.clientY)
     if (now.current) return
     svg.current!.setPointerCapture(e.pointerId)
+    const part = partAt(p)
+    // The knob comes first, even close to the contacts.
+    if (part?.type === 'potentiometer' && onKnob(toPart(part, p), view)) {
+      setPending(null)
+      setGesture({ kind: 'knob', id: part.id, start: p, moved: false })
+      return
+    }
     const pin = board ? null : nearestPin(p, pinReach)
     if (pin) {
       setSelected(null)
       setGesture({ kind: 'wire', from: pin, start: p, at: p, target: null, moved: false })
       return
     }
-    const part = partAt(p)
     if (part) {
       if (part.type === 'button') finger.press(part.id)
       setGesture({ kind: 'part', id: part.id, grab: { x: p.x - part.x, y: p.y - part.y }, start: p, at: { x: part.x, y: part.y }, moved: false })
@@ -181,11 +190,23 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     else setSelected(wire)
   }
 
+  function turn(id: string, p: Point) {
+    const part = circuit.parts.find((q) => q.id === id)
+    const next = part ? turnTowards(source, id, toPart(part, p), view) : source
+    if (next !== source) onOperate?.(next)
+  }
+
   function onPointerMove(e: PointerEvent) {
     const gesture = now.current
     if (!gesture) return
     const p = toLocal(e.clientX, e.clientY)
-    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > (gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8) / scale
+    const slack = gesture.kind === 'knob' ? LOOSE : gesture.kind === 'part' && typeOf(gesture.id) === 'button' ? FIRM : 8
+    const moved = gesture.moved || Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > slack / scale
+    if (gesture.kind === 'knob') {
+      if (moved) turn(gesture.id, p)
+      setGesture({ ...gesture, moved })
+      return
+    }
     if (moved) finger.release()
     if (gesture.kind === 'wire') {
       setGesture({ ...gesture, at: p, moved, target: nearestPin(p, 48, (t) => canConnect(circuit, gesture.from, t)) })
@@ -199,6 +220,11 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     if (!gesture) return
     finger.release()
     setGesture(null)
+    if (gesture.kind === 'knob') {
+      if (!gesture.moved) turn(gesture.id, gesture.start)
+      setSelected(gesture.id)
+      return
+    }
     if (gesture.kind === 'wire') {
       if (gesture.moved) {
         setPending(null)
@@ -309,11 +335,10 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
         <g className="keys">
           {circuit.parts.map((p) => {
             const h = halfExtents(p)
-            const state = p.type === 'switch' || p.type === 'button' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={p.x - h.x} y={p.y - h.y} width={2 * h.x} height={2 * h.y} rx="16" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${stateOf(p, sim)}`} aria-pressed={p.type === 'switch' || p.type === 'button' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return

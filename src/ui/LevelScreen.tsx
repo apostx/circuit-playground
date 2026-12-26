@@ -37,15 +37,16 @@ interface LevelProps extends ScreenProps {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Numbers for equal parts, only when there is something to tell apart. */
-function useBadges(circuit: Circuit, counts: { switch?: number; button?: number; lamp?: number }): Record<string, number> {
+function useBadges(circuit: Circuit, counts: { switch?: number; button?: number; potentiometer?: number; lamp?: number }): Record<string, number> {
   return useMemo(() => {
     const roles = naturalRoles(circuit)
     const badges: Record<string, number> = {}
     if ((counts.switch ?? 0) > 1) roles.switches.forEach((id, i) => (badges[id] = i + 1))
     if ((counts.button ?? 0) > 1) roles.buttons.forEach((id, i) => (badges[id] = i + 1))
+    if ((counts.potentiometer ?? 0) > 1) roles.knobs.forEach((id, i) => (badges[id] = i + 1))
     if ((counts.lamp ?? 0) > 1) roles.lamps.forEach((id, i) => (badges[id] = i + 1))
     return badges
-  }, [circuit, counts.switch, counts.button, counts.lamp])
+  }, [circuit, counts.switch, counts.button, counts.potentiometer, counts.lamp])
 }
 
 /** Reasons that point at the multimeter. */

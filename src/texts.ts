@@ -29,6 +29,7 @@ export const ui = {
   less: 'Less',
   more: 'More',
   flip: 'Turn around',
+  turnKnob: 'Turn the knob',
   measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
   noSmoke: 'Nothing overheats',
@@ -115,6 +116,9 @@ export const lightText = {
 
 export const turnText = { still: 'stands still', right: 'turns right', left: 'turns left' }
 
+/** Where the knob of a potentiometer points in a goal. */
+export const knobText = (knob: number) => (knob < 0.25 ? 'left' : knob > 0.75 ? 'right' : 'middle')
+
 interface Explanation {
   name: string
   /** What it is and how it works, for someone who has never heard of it. */
@@ -156,6 +160,12 @@ export const partText = {
     'A resistor limits the current. It is harder for current to pass through a resistor than through a wire, so less current flows in the whole path.',
     'Press + to increase the resistance. Less current flows, so the lamp gets dimmer.',
     'Resistance is measured in ohms (Ω). A higher number means less current. The coloured bands on a resistor show this number.',
+  ),
+  potentiometer: explain(
+    'Potentiometer',
+    'A potentiometer is a resistor with a knob. The knob moves a metal contact along the resistor. The shorter the way through the resistor, the more current flows.',
+    'Turn the knob to the right. The way through the resistor gets shorter, so the lamp gets brighter.',
+    'The two outer contacts are the ends of the resistor. The third contact belongs to the knob. If you connect one end to + and the other end to −, the third contact can have any voltage in between. Volume knobs work this way. At the end of the resistor, nothing limits the current any more, so an LED still needs a resistor of its own.',
   ),
   led: explain(
     'LED',
@@ -217,6 +227,7 @@ export const partText = {
 export const pinNames: { [type: string]: string[] | undefined } = {
   relay: ['coil 1', 'coil 2', 'lever', 'upper', 'lower'],
   transistor: ['C', 'B', 'E'],
+  potentiometer: ['left', 'middle', 'right'],
 }
 
 export type InfoTopic = keyof typeof partText

@@ -61,8 +61,8 @@ describe('transistor', () => {
       expect(on.parts.t1.open).toBe(1)
     }
     const { t1: weak } = simulate(circuit([b1, l1, t1, r(1000)], ...LOAD, ...DRIVE)).parts
-    expect(weak.base).toBeLessThan(0.004)
-    expect(weak.current).toBeGreaterThan(70 * weak.base)
+    expect(weak.middle).toBeLessThan(0.004)
+    expect(weak.current).toBeGreaterThan(70 * weak.middle)
   })
 
   it('has as much current leaving the emitter as enters the other two legs', () => {
@@ -149,13 +149,13 @@ describe('transistor on the breadboard', () => {
     const wired = simulate(circuit(parts, ...LOAD, ...DRIVE))
     const sim = simulate(c)
     expect(sim.parts.l1.light).toBeCloseTo(wired.parts.l1.light, 4)
-    expect(sim.parts.t1.base).toBeCloseTo(wired.parts.t1.base, 5)
+    expect(sim.parts.t1.middle).toBeCloseTo(wired.parts.t1.middle, 5)
     const drawn = schematicOf(c)
     expect(simulate(drawn).parts.l1.light).toBeCloseTo(wired.parts.l1.light, 4)
     expect(Object.values(schematicSim(drawn, sim).wires).every((w) => Number.isFinite(w.current))).toBe(true)
     const strip = (name: string) => Math.max(...stripCurrents(c, sim).filter((s) => stripOf(s.from) === stripOf(hole(name))).map((s) => Math.abs(s.current)))
-    expect(strip('h11')).toBeCloseTo(sim.parts.t1.base, 6)
-    expect(strip('h12')).toBeCloseTo(sim.parts.t1.current + sim.parts.t1.base, 6)
+    expect(strip('h11')).toBeCloseTo(sim.parts.t1.middle, 6)
+    expect(strip('h12')).toBeCloseTo(sim.parts.t1.current + sim.parts.t1.middle, 6)
   })
 
   it('is plugged in with three legs in three strips, and turns by half a turn', () => {

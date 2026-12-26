@@ -2,6 +2,7 @@ import { home } from './board'
 import { newPart, spare, updatePart, WIRE_COLORS } from './edit'
 import { groups } from './groups'
 import { COPPER } from './holes'
+import { needed } from './simulate'
 import { key, type Circuit, type Part, type PartType, type Pcb, type Point, type Rotation, type Terminal, type Wire } from './types'
 
 /**
@@ -217,7 +218,12 @@ interface Footprint {
   pads: [number, number][]
   /** Half the room a part takes up around its middle, in grid steps. Lamps and LEDs stand upright however they are turned. */
   room: [number, number]
+  /** From the middle of the pads to the middle of the room, for a part that stands behind its pads. */
+  shift?: [number, number]
 }
+
+/** How far a part may reach beyond the outermost grid points, in grid steps. That is just over the edge, and still clear of the battery. */
+const EDGE = 1.4
 
 const inLine = (steps: number, across: number): Footprint => ({ pads: [[0, 0], [steps, 0]], room: [steps / 2 + 0.45, across] })
 
@@ -232,6 +238,8 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   capacitor: inLine(4, 0.7),
   // The leg in the middle, the base, is bent forward to make room for lines between the pads.
   transistor: { pads: [[0, 0], [2, 1], [4, 0]], room: [2.45, 1.3] },
+  // The knob stands behind the ends of the resistor, so the pad of its contact stays free.
+  potentiometer: { pads: [[0, 0], [2, 1], [4, 0]], room: [2.45, 1.9], shift: [0, -0.95] },
   relay: { pads: [[0, 0], [4, 0], [0, -4], [4, -4], [4, -2]], room: [2.45, 2.45] },
 }
 
@@ -255,21 +263,30 @@ export function turnOf(b: Pcb, pads: number[]): Rotation {
   return dx > 0 ? 0 : dy > 0 ? 90 : dx < 0 ? 180 : 270
 }
 
-/** The middle of the pads. Those of a relay form a square with an extra one on its edge, those of a transistor a flat triangle. */
+/** The middle of the pads. Those of a relay form a square with an extra one on its edge, three pads a flat triangle. */
 export function middleOf(b: Pcb, pads: number[]): Point {
   const spots = (pads.length === 3 ? [pads[0], pads[1], pads[1], pads[2]] : pads.slice(0, 4)).map((p) => positionOf(b, p))
   return { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, y: spots.reduce((s, p) => s + p.y, 0) / spots.length }
 }
 
 function roomOf(b: Pcb, type: PartType, pads: number[]) {
-  const [along, across] = FOOTPRINTS[type]!.room
-  const upright = turnOf(b, pads) % 180 === 90
-  return { ...middleOf(b, pads), w: (upright ? across : along) * PITCH, h: (upright ? along : across) * PITCH }
+  const { room: [along, across], shift = [0, 0] } = FOOTPRINTS[type]!
+  const turn = turnOf(b, pads)
+  const upright = turn % 180 === 90
+  const middle = middleOf(b, pads)
+  const [dx, dy] = quarter(shift, turn / 90)
+  return { x: middle.x + dx * PITCH, y: middle.y + dy * PITCH, w: (upright ? across : along) * PITCH, h: (upright ? along : across) * PITCH }
 }
 
 function overlaps(b: Pcb, type: PartType, pads: number[], other: Part): boolean {
   const [p, q] = [roomOf(b, type, pads), roomOf(b, other.type, other.pads!)]
   return Math.abs(p.x - q.x) < p.w + q.w && Math.abs(p.y - q.y) < p.h + q.h
+}
+
+/** Whether a part would stand too far over the edge of the board. */
+function overhangs(b: Pcb, type: PartType, pads: number[]): boolean {
+  const { x, y, w, h } = roomOf(b, type, pads)
+  return Math.abs(x) + w > ((b.cols - 1) / 2 + EDGE) * PITCH || Math.abs(y) + h > ((b.rows - 1) / 2 + EDGE) * PITCH
 }
 
 /** Whether saved pads really form this part. */
@@ -291,7 +308,7 @@ function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < b.cols; col++) {
       const pads = padsAt(b, type, col, row, turn)
-      if (!pads || others.some((p) => overlaps(b, type, pads, p))) continue
+      if (!pads || overhangs(b, type, pads) || others.some((p) => overlaps(b, type, pads, p))) continue
       const middle = middleOf(b, pads)
       const distance = Math.hypot(middle.x - at.x, middle.y - at.y)
       if (distance < bestDistance) {
@@ -396,9 +413,8 @@ export const validTips = (part: Part, parts: Part[]): boolean => {
 /** Pads without a line or a probe, and probes that touch nothing. */
 export function looseOnPcb(c: Circuit): Terminal[] {
   const met = new Set([...runsOf(c).flatMap((r) => [r.points[0], r.points[r.points.length - 1]]), ...c.parts.flatMap((p) => p.tips ?? [])])
-  // A relay may well have spare contacts.
-  return c.parts.filter((p) => p.type !== 'relay').flatMap((p) =>
-    (p.pads ?? p.tips ?? []).flatMap((point, pin) => ((p.tips ? point < 0 : !met.has(point)) ? [{ part: p.id, pin }] : [])))
+  return needed(c, c.parts.flatMap((p) =>
+    (p.pads ?? p.tips ?? []).flatMap((point, pin) => ((p.tips ? point < 0 : !met.has(point)) ? [{ part: p.id, pin }] : []))))
 }
 
 // Comparing the board with its schematic

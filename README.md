@@ -14,6 +14,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A push button held down: the motor turns right and the LED next to it is lit](docs/motor.png)
 
+![A knob turned to the right: the right lamp is bright and the left lamp is weak](docs/knob.png)
+
 ![A button held down: a small current into the base of the transistor turns on the lamp](docs/transistor.png)
 
 ![A finished circuit board that makes a lamp blink, with every connection in the color it has in the schematic](docs/pcb.png)
@@ -22,11 +24,12 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ## What works today
 
-- **72 levels in 18 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, transistors, the breadboard, building on it from a schematic, measuring on it, circuit boards, repairing them, and designing them. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
-- **A free bench** with batteries, lamps, switches, push buttons, resistors, LEDs, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **76 levels in 19 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, transistors, the breadboard, building on it from a schematic, measuring on it, circuit boards, repairing them, and designing them. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, LEDs, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
+- **A knob that changes the light.** The knob of a potentiometer moves a contact along a resistor. Drag it, tap where it should point, or use the slider below the circuit. Lamps and motors follow while it turns. The contact splits the voltage of the battery, so one knob can also fade from one lamp to another.
 - **Transistors that open and close.** A small current into the base opens a gate in the picture, and the large current passes from collector to emitter. A missing base resistor destroys the transistor, and swapped legs are pointed out. In free play, two transistors can remember which button was pressed last, or blink by themselves.
 - **A multimeter that behaves like a real one.** On V it goes across a part, on A into the path. Swapped wires give a minus sign, V in the path stops the current, and A across the battery is a short circuit. On Ω it sends its own small current, so the battery must be disconnected first, and it shows OL when there is no path. It finds what cannot be seen, such as an empty battery, a broken bulb or a wire that is broken inside. It also works on the breadboard, where its two probes fit into any hole, and on circuit boards, where they touch the pads.
 - **A card for every part**: what it is and how it works in a few plain sentences, a live circuit with one thing to try, the picture next to its symbol, and more details on request. A new part introduces itself the first time it appears.

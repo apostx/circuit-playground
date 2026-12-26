@@ -1,6 +1,6 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
-import { DEFAULT_OHMS, DEFAULT_UF, RELAY, TRANSISTOR, type Circuit, type Part } from './types'
+import { DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, POTENTIOMETER, RELAY, TRANSISTOR, type Circuit, type Part } from './types'
 
 export const BATTERY_VOLTS = 4.5
 export const BATTERY_OHMS = 0.1
@@ -10,6 +10,8 @@ export const MOTOR_OHMS = 30
 /** Wires keep a tiny resistance so the current in every single wire is defined. */
 export const WIRE_OHMS = 0.001
 const CONTACT_OHMS = 0.001
+// What is left when the contact of a potentiometer stands at the very end of the resistor.
+const END_OHMS = 0.1
 // An empty battery still shows a little voltage, but it cannot push any current worth mentioning.
 const EMPTY_VOLTS = 0.5
 const EMPTY_OHMS = 50
@@ -58,13 +60,13 @@ export interface Memory {
 }
 
 export interface PartReading {
-  /** Current from pin 0 to pin 1, in amperes. For a relay, the current through its coil. For a transistor, into its collector. */
+  /** Current from pin 0 to pin 1, in amperes. For a relay, the current through its coil. For a part with three legs, into the first one. */
   current: number
   volts: number
   /** Relays only: current from the lever into the contact it touches. */
   contact?: number
-  /** Transistors only: current into the base. Together with the collector current it leaves through the emitter. */
-  base?: number
+  /** Parts with three legs: current into the middle one. Together with the first current it leaves through the last leg. */
+  middle?: number
   /** Multimeters on Ω only: infinite without a path, not a number when something else pushes current. */
   ohms?: number
 }
@@ -88,6 +90,10 @@ interface Conductor {
 
 const batteryOf = (p: Part) => (p.fault ? { volts: EMPTY_VOLTS, ohms: EMPTY_OHMS } : { volts: BATTERY_VOLTS, ohms: BATTERY_OHMS })
 const meterOhms = (p: Part) => (p.mode === 'A' ? AMMETER_OHMS : VOLTMETER_OHMS)
+/** The two parts into which the contact of a potentiometer divides its resistor. */
+function sidesOf({ ohms = DEFAULT_POTENTIOMETER_OHMS, knob = 0.5 }: Part): [first: number, last: number] {
+  return [Math.max(END_OHMS, ohms * knob), Math.max(END_OHMS, ohms * (1 - knob))]
+}
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
 const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
 
@@ -221,6 +227,10 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'relay') {
       add(a, b, 1 / COIL_OHMS)
       add(pin(p, RELAY.lever), pin(p, contactPin(p)), 1 / CONTACT_OHMS)
+    } else if (p.type === 'potentiometer') {
+      const [first, last] = sidesOf(p)
+      add(a, b, 1 / first)
+      add(b, pin(p, POTENTIOMETER.last), 1 / last)
     } else if (p.type === 'led') {
       const mid = n++
       add(a, mid, 1 / LED_SERIES_OHMS)
@@ -341,6 +351,12 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'relay') {
       reading.current = v / COIL_OHMS
       reading.contact = (volts[pin(p, RELAY.lever)] - volts[pin(p, contactPin(p))]) / CONTACT_OHMS
+    } else if (p.type === 'potentiometer') {
+      const [first, last] = sidesOf(p)
+      const end = volts[pin(p, POTENTIOMETER.last)]
+      reading.current = v / first
+      reading.middle = (volts[pin(p, POTENTIOMETER.contact)] - end) / last - v / first
+      reading.volts = volts[pin(p, POTENTIOMETER.first)] - end
     }
     parts[p.id] = reading
   }
@@ -352,7 +368,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     parts[p.id] = {
       volts: volts[collector] - volts[emitter],
       current: forward - backward - bc.share * backward - bc.leak * bc.v,
-      base: (volts[pin(p, TRANSISTOR.base)] - volts[inner]) / BASE_OHMS,
+      middle: (volts[pin(p, TRANSISTOR.base)] - volts[inner]) / BASE_OHMS,
     }
   }
 

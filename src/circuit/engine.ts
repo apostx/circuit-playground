@@ -152,7 +152,7 @@ export class Engine {
         now.speed = follow(was.speed, now.speed, MOTOR_LAG)
         now.current = follow(was.current, now.current, CURRENT_LAG)
         now.contact = follow(was.contact, now.contact, CURRENT_LAG)
-        now.base = follow(was.base, now.base, CURRENT_LAG)
+        now.middle = follow(was.middle, now.middle, CURRENT_LAG)
       }
       this.shown[p.id] = now
     }
