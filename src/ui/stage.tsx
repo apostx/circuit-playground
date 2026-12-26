@@ -65,6 +65,10 @@ export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, max
   return { scale, area, free, viewBox }
 }
 
+/** On small phones the bench gets as high as a board that fills the width needs, and the page scrolls. */
+export const roomFor = ({ width, height }: Box, timed: boolean, measures: boolean) =>
+  ({ '--room': `calc(${(100 * height / width).toFixed(1)}vw + ${74 + (timed ? 48 : 0) + (measures ? 58 : 0)}px)` }) as React.CSSProperties
+
 /** Follows the size of the bench on screen. */
 export function useSize(box: RefObject<HTMLDivElement | null>): Size {
   const [size, setSize] = useState<Size>({ w: 800, h: 560, inset: 0, bar: 0 })

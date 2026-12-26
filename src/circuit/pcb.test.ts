@@ -79,6 +79,18 @@ describe('parts on a board', () => {
     expect(takeOff(loop, 'l1')).toMatchObject({ parts: [{ id: 'b1' }], wires: [] })
   })
 
+  it('leave a line behind that runs straight on under a pad', () => {
+    // The lamp first stands beside the line, then on it, and then beside it again.
+    const line = lines(pcb([11, 9], [battery, lamp], ['3 0', '3 6']), '1,3 9,3', '3,3 3,5')
+    const on = moveOnPcb(line, 'l1', 0, -60)
+    expect(on.parts[1].pads).toEqual([3, 7].map((col) => pointAt(line.pcb!, col, 3)))
+    const off = moveOnPcb(on, 'l1', 0, 60)
+    expect(off.parts[1].pads).toEqual(line.parts[1].pads)
+    // Only the line that ended at the pad is gone.
+    expect(off.pcb!.copper).toEqual(lines(pcb([11, 9], [battery, lamp], ['3 0', '3 6']), '1,3 9,3').pcb!.copper)
+    expect(takeOff(on, 'l1').pcb!.copper).toEqual(off.pcb!.copper)
+  })
+
   it('come from the plan, in a place of their own', () => {
     const c = addToPcb(takeOff(bare, 'l1'), 'lamp', { x: 0, y: -1000 }, plan)
     expect(c.parts[1]).toMatchObject({ id: 'l1', x: 200, y: 0, rot: 90 })

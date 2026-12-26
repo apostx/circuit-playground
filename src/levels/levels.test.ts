@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addPart, flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, turnKnob, updatePart } from '../circuit/edit'
-import { addToBoard, plug, schematicOf } from '../circuit/board'
+import { addToBoard, plug, schematicOf, turnOnBoard } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
 import { readingOf } from '../circuit/meter'
@@ -299,6 +299,43 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     pcb(
       [13, 11, 2], l.plan!.parts, ['4 0', '4 7', '10 3 90', '12 5 90', '8 9 180'],
       '4,0 4,3', '8,3 10,3', '8,7 10,7', '8,7 8,9', '4,7 4,9', '4,9 4,10 12,10 12,9', '8,0 11,0 11,10', '_8,5 12,5',
+    ),
+  ],
+  'board-knob': (l) => [
+    plug(l.start, { wire: 'w2', end: 'a' }, hole('a6')),
+    // The free end of the resistor may be connected to the knob as well.
+    { ...l.start, wires: jumpers('+8 a8', 'a6 a10', '-13 a13', 'b4 b6') },
+  ],
+  'board-reversed': (l) => [
+    turnOnBoard(l.start, 't1'),
+    { ...l.start, wires: jumpers('+2 a2', '+13 a13', '-8 a8', 'e8 f10', 'e9 f9', 'e10 f8') },
+  ],
+  'board-weak-knob': (l) => {
+    const parts = [...l.start.parts, l.plan!.parts.find((p) => p.id === 't1')!]
+    return [
+      board(parts, ['+1 -1', 'e4 e6 e8', 'c10 c13', 'd8 d9 d10'], '-4 a4', '+8 a8', 'a6 a9', '-13 a13'),
+      board(parts, ['+1 -1', 'e4 e6 e8', 'c10 c13', 'i8 i9 i10'], '-4 a4', '+8 a8', 'a6 f9', '-13 a13', 'b8 f8', 'e10 f10'),
+    ]
+  },
+  'board-stairway': (l) => [
+    board(l.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'i10 i9 i8', 'c10 c13', 'e5 -5'], '+2 a2', '+13 a13', '-8 a8', 'e8 f8', 'e9 f9', 'e10 f10'),
+  ],
+  'pcb-fader': (l) => [lines(l.start, '4,0 4,2 6,2 6,4', '4,5 3,5 3,3 1,3', '8,5 9,5 9,3 11,3')],
+  'pcb-reversed': (l) => [
+    lines(turnOnPcb(turnOnPcb(l.start, 't1'), 't1'), '10,5 10,6', '7,8 9,8', '10,10 12,10 12,0 8,0'),
+  ],
+  'pcb-alarm': (l) => [
+    pcb(
+      [13, 11, 2], l.plan!.parts, ['4 0', '2 2 90', '3 10', '11 6 90', '11 1 90'],
+      '4,0 4,1 2,1 2,2', '4,1 11,1', '2,6 2,8 10,8', '3,10 3,8', '7,10 11,10', '11,5 11,6', '8,0 12,0 12,10 11,10',
+    ),
+  ],
+  'pcb-turns': (l) => [
+    // The capacitors stand on the lines from the lamps to the transistors.
+    pcb(
+      [15, 12, 2], l.plan!.parts, ['5 0', '5 1 90', '2 1 90', '9 1 90', '12 1 90', '2 7', '12 7 180', '2 9', '12 10 180'],
+      '5,0 5,1 2,1', '5,1 9,1', '9,1 12,1', '2,5 2,7', '2,7 2,9', '12,5 12,7', '12,7 12,10', '6,9 6,11 14,11 14,0 9,0', '8,10 8,11',
+      '5,5 5,8 4,8 4,10', '9,5 9,8 10,8 10,9', '6,7 6,6 9,6', '8,7 8,8 5,8',
     ),
   ],
 }
@@ -650,6 +687,40 @@ describe('evaluator feedback', () => {
     // With the lamp behind the emitter, the base gets too little of the voltage.
     const behind = make(small, [], 'b1.0 p1.0', 'p1.1 r1.0', 'r1.1 t1.1', 'b1.0 t1.0', 't1.2 l1.0', 'l1.1 b1.1')
     expect(run(small, behind).failure).toEqual({ ...row, reason: 'tooDim' })
+  })
+
+  it('explains knobs and transistors on both kinds of boards', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason ?? null
+    const three = build('board-knob')
+    expect(run(three, three.start).failure).toEqual({ row: 1, reason: 'tooDim' })
+    // Turned around, the knob works, but it dims the lamp on the wrong side.
+    expect(at(three, plug(turnOnBoard(three.start, 'v1'), { wire: 'w2', end: 'a' }, hole('a6')))).toBe('tooBright')
+    const swapped = build('board-reversed')
+    expect(run(swapped, swapped.start).failure).toEqual({ row: 1, reason: 'crossed' })
+    const weak = build('board-weak-knob')
+    expect(run(weak, weak.start).failure).toEqual({ row: 1, reason: 'tooDim' })
+    // As a switch between the lamp and −, the transistor opens all the way at once and burns at the end of the turn.
+    const parts = solutions['board-weak-knob'](weak)[0].parts
+    const asSwitch = board(parts, ['+1 -1', 'e4 e6 e8', 'c10 c13', 'd13 d12 d11'], '-4 a4', '+8 a8', '+10 a10', 'a6 a12', '-11 a11')
+    expect(run(weak, asSwitch).rows[1].reason).toBe('tooBright')
+    expect(run(weak, asSwitch).safe).toBe('fail')
+    const stairway = build('board-stairway')
+    const lasting = solutions['board-stairway'](stairway)[0]
+    expect(at(stairway, removePart(lasting, 'c1'))).toBe('tooShort')
+    expect(at(stairway, flipPart(lasting, 'c1'))).toBe('polarity')
+
+    const turned = build('pcb-reversed')
+    expect(at(turned, turned.start)).toBe('touching')
+    expect(at(turned, turnOnPcb(turnOnPcb(turned.start, 't1'), 't1'))).toBe('unconnected')
+    const fader = build('pcb-fader')
+    expect(at(fader, fader.start)).toBe('unconnected')
+    // One lamp at the wrong end of the resistor.
+    expect(checkPcb(lines(fader.start, '4,5 4,6 9,6 9,3 11,3'), fader.plan!).bridges.length).toBeGreaterThan(0)
+    const turns = build('pcb-turns')
+    const flasher = solutions['pcb-turns'](turns)[0]
+    expect(at(turns, turns.start)).toBe('missing')
+    expect(at(turns, takeOff(flasher, 'c1'))).toBe('missing')
+    expect(at(turns, cut(flasher, lineAt(flasher, '5,8')))).toBe('unconnected')
   })
 
   it('tells doors that open together from doors that open one at a time', () => {

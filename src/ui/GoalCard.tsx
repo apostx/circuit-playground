@@ -66,10 +66,10 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
               {motors.map((turn, m) => <span key={`e${m}`} className="output"><Mini tight type="motor" view={view} turn={turn} /></span>)}
-              {outputs.map((o) => (
+              {outputs.map((o, at) => (
                 <span key={`${o.type}${o.n}`} className="output">
-                  <Mini tight type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} />
-                  <MiniStrip light={o.light!} />
+                  <Mini tight type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} second={row.alternate && at === 1} />
+                  <MiniStrip light={o.light!} second={!!row.alternate && at === 1} />
                 </span>
               ))}
               {meters.map((reading, m) => (

@@ -9,8 +9,9 @@ export interface TrayItem {
   type: PartType
   /** Pieces left. Leave out for an endless supply. */
   left?: number
-  /** The value of the next resistor, when a plan asks for one. */
+  /** The value of the next resistor or capacitor, when a plan asks for one. */
   ohms?: number
+  uf?: number
   unmarked?: boolean
 }
 
@@ -77,7 +78,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
 
   return (
     <div className="tray" role="group" aria-label={ui.tray}>
-      {items.map(({ type, left, ohms, unmarked }) => {
+      {items.map(({ type, left, ohms, uf, unmarked }) => {
         const name = partText[type].name
         const empty = left !== undefined && left <= 0
         return (
@@ -88,7 +89,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
               // Pointers are handled above; a click without one comes from the keyboard.
               onClick={(e) => e.detail === 0 && onAdd(type)}
             >
-              <Mini type={type} view={view} ohms={ohms} unmarked={unmarked} light={type === 'lamp' || type === 'led' ? 'bright' : 'dark'} />
+              <Mini type={type} view={view} ohms={ohms} uf={uf} unmarked={unmarked} light={type === 'lamp' || type === 'led' ? 'bright' : 'dark'} />
               <span className={name.length > 11 ? 'long' : undefined}>{name}</span>
               {left !== undefined && left > 1 && <b className="count" translate="no">{`${left}×`}</b>}
             </button>

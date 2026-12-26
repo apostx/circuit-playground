@@ -147,6 +147,39 @@ const BLINKER: Circuit = {
   ],
   wires: wires('b1.0 k1.2', 'k1.3 r1.0', 'r1.1 k1.1', 'k1.0 b1.1', 'k1.4 l1.0', 'l1.1 b1.1', 'k1.1 c1.0', 'c1.1 k1.0'),
 }
+const FADER: Circuit = {
+  parts: [
+    battery, part('v1', 'potentiometer', 40, -100, 180, { ohms: 50, knob: 0.5 }), part('l1', 'lamp', -60, 40, 90), part('l2', 'lamp', 140, 40, 90),
+  ],
+  wires: wires('b1.0 v1.1', 'v1.2 l1.0', 'v1.0 l2.0', 'l1.1 b1.1', 'l2.1 l1.1'),
+}
+const DRIVER: Circuit = {
+  parts: [
+    part('b1', 'battery', -240, 0, 90), part('p1', 'button', -100, -120), part('r1', 'resistor', -20, 20, 0, { ohms: 1000 }),
+    part('t1', 'transistor', 140, 20), part('l1', 'lamp', 160, -120, 90),
+  ],
+  wires: wires('b1.0 p1.0', 'p1.1 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+}
+const ALARM: Circuit = {
+  parts: [
+    part('b1', 'battery', -240, 0, 90), part('r1', 'resistor', -80, -40, 0, { ohms: 1000 }), part('s1', 'switch', 20, 40, 90, { closed: true }),
+    part('t1', 'transistor', 140, -40), part('l1', 'lamp', 160, -180, 90),
+  ],
+  wires: wires('b1.0 r1.0', 'r1.1 t1.1', 'r1.1 s1.0', 's1.1 b1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 s1.1'),
+}
+/** Two transistors that switch each other off, over and over. */
+const TURNS: Circuit = {
+  parts: [
+    part('b1', 'battery', -360, 0, 90), part('r1', 'resistor', -220, -140, 90, { ohms: 1000 }), part('l1', 'lamp', -120, -140, 90),
+    part('r2', 'resistor', 60, -140, 90, { ohms: 1000 }), part('l2', 'lamp', 160, -140, 90),
+    part('c1', 'capacitor', -40, -20, 0, { uf: 470 }), part('c2', 'capacitor', -40, 60, 180, { uf: 470 }),
+    part('t1', 'transistor', -140, 140), part('t2', 'transistor', 140, 140),
+  ],
+  wires: wires(
+    'b1.0 r1.0', 'r1.0 l1.0', 'l1.0 r2.0', 'r2.0 l2.0', 'r1.1 t1.1', 'l1.1 t1.0', 'r2.1 t2.1', 'l2.1 t2.0',
+    't1.0 c1.0', 'c1.1 t2.1', 't2.0 c2.0', 'c2.1 t1.1', 't1.2 b1.1', 't2.2 t1.2',
+  ),
+}
 
 export const chapters: Chapter[] = [
   {
@@ -1130,6 +1163,75 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Breadboard controls',
+    levels: [
+      {
+        id: 'board-knob',
+        title: 'Three legs',
+        task: 'The knob does nothing. Repair the circuit.',
+        learned: 'The middle leg belongs to the knob. The outer legs are the two ends of the resistor.',
+        start: board(
+          [battery, part('v1', 'potentiometer', 0, -140, 0, { ohms: 50, knob: 0.5 }), lampRight],
+          ['+1 -1', 'e4 e6 e8', 'c10 c13'], '+8 a8', 'a4 a10', '-13 a13',
+        ),
+        stock: { battery: 1, potentiometer: 1, lamp: 1 },
+        rows: [
+          { knobs: [0], lamps: ['dim'] },
+          { knobs: [1], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'board-reversed',
+        title: 'Swapped legs',
+        task: 'The button must turn on the lamp.',
+        learned: 'A transistor works only one way around. The current has to go in at C and out at E.',
+        start: board(DRIVER.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'i8 i9 i10', 'c10 c13'], '+2 a2', '+13 a13', '-8 a8', 'e8 f8', 'e9 f9', 'e10 f10'),
+        stock: { battery: 1, button: 1, resistor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'board-weak-knob',
+        title: 'Weak knob',
+        task: 'Add the transistor, so that the knob can dim the lamp.',
+        learned: 'The knob only controls the small current into B. The large current for the lamp goes through the transistor.',
+        start: board(
+          [battery, part('v1', 'potentiometer', -40, 0, 270, { ohms: 1000, knob: 0.5 }), part('l1', 'lamp', 160, 100, 90)],
+          ['+1 -1', 'e4 e6 e8', 'c10 c13'], '-4 a4', '+8 a8', 'a6 a10', '-13 a13',
+        ),
+        plan: {
+          parts: [battery, part('v1', 'potentiometer', -40, 0, 270, { ohms: 1000, knob: 0.5 }), part('t1', 'transistor', 140, -40), part('l1', 'lamp', 160, 100, 90)],
+          wires: wires('b1.0 v1.2', 'v1.0 b1.1', 'v1.1 t1.1', 'b1.0 t1.0', 't1.2 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, potentiometer: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { knobs: [0], lamps: ['dark'] },
+          { knobs: [0.5], lamps: ['dim'] },
+          { knobs: [1], lamps: ['lit'] },
+        ],
+      },
+      {
+        id: 'board-stairway',
+        title: 'Breadboard stairway',
+        task: 'Build a light that goes out by itself.',
+        learned: 'You built a stairway light that you could really use!',
+        start: board([DRIVER.parts[0]], ['+1 -1']),
+        plan: {
+          parts: [...DRIVER.parts, part('c1', 'capacitor', -120, 80, 90, { uf: 2200 })],
+          wires: [...DRIVER.wires, ...wires('p1.1 c1.0', 'c1.1 b1.1').map((w, i) => ({ ...w, id: `w${i + 7}` }))],
+        },
+        stock: { battery: 1, button: 1, resistor: 1, transistor: 1, lamp: 1, capacitor: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['bright'] },
+          { buttons: [false], lamps: ['fading'], glow: 2 },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Circuit boards',
     levels: [
       {
@@ -1287,6 +1389,66 @@ export const chapters: Chapter[] = [
         plan: BLINKER,
         stock: { battery: 1, relay: 1, resistor: 1, lamp: 1, capacitor: 1 },
         rows: [{ lamps: ['blink'] }],
+      },
+    ],
+  },
+  {
+    title: 'Circuit board controls',
+    levels: [
+      {
+        id: 'pcb-fader',
+        title: 'Three pads',
+        task: 'Connect the knob to the battery and to both lamps.',
+        learned: 'The pad in the middle belongs to the knob. The other two pads are the ends of the resistor.',
+        start: pcb([13, 9], FADER.parts, ['4 0', '8 5 180', '1 3 90', '11 3 90'], '1,7 1,8 11,8 11,7', '11,8 12,8 12,0 8,0'),
+        plan: FADER,
+        stock: { battery: 1, potentiometer: 1, lamp: 2 },
+        rows: [
+          { knobs: [0], lamps: ['bright', 'dim'] },
+          { knobs: [1], lamps: ['dim', 'bright'] },
+        ],
+      },
+      {
+        id: 'pcb-reversed',
+        title: 'Turned around',
+        task: 'The lamp stays dark. Repair the board.',
+        learned: 'C and E were swapped. On a board, every pad has its own job.',
+        start: pcb(
+          [13, 11], DRIVER.parts, ['4 0', '1 2 90', '3 8', '10 10 270', '10 1 90'],
+          '4,0 4,1 1,1 1,2', '4,1 10,1', '1,6 1,8 3,8', '7,8 11,8', '10,5 10,6', '10,10 12,10 12,0 8,0',
+        ),
+        plan: DRIVER,
+        stock: { battery: 1, button: 1, resistor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'pcb-alarm',
+        title: 'Alarm board',
+        task: 'The switch is a door. Light the lamp when it opens.',
+        learned: 'You designed an alarm that a door can set off!',
+        start: pcb([13, 11, 2], [ALARM.parts[0]], ['4 0']),
+        plan: ALARM,
+        stock: { battery: 1, switch: 1, resistor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { switches: [true], lamps: ['dark'] },
+          { switches: [false], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'pcb-turns',
+        title: 'Taking turns',
+        task: 'Make the two lamps blink in turn.',
+        learned: 'Each transistor switches the other one off. You designed a flasher without any moving part!',
+        start: pcb(
+          [15, 12, 2], ['b1', 't1', 't2', 'l1', 'l2'].map((id) => TURNS.parts.find((p) => p.id === id)!), ['5 0', '2 9', '12 10 180', '2 1 90', '12 1 90'],
+          '5,0 5,1 2,1', '5,1 12,1', '2,5 2,9', '12,5 12,10', '6,9 6,11 14,11 14,0 9,0', '8,10 8,11',
+        ),
+        plan: TURNS,
+        stock: { battery: 1, transistor: 2, lamp: 2, resistor: 2, capacitor: 2 },
+        rows: [{ lamps: ['blink', 'blink'], alternate: true }],
       },
     ],
   },

@@ -33,12 +33,6 @@ function fitBoard(b: Pcb, size: Size, timed?: boolean, measures?: boolean) {
   return below.scale > right.scale ? below : right
 }
 
-/** On small phones the bench gets as high as a board that fills the width needs, and the page scrolls. */
-export const roomFor = (b: Pcb, timed: boolean, measures: boolean) => {
-  const { width, height } = regionOf(b, measures ? 'below' : undefined)
-  return { '--room': `calc(${(100 * height / width).toFixed(1)}vw + ${74 + (timed ? 48 : 0) + (measures ? 58 : 0)}px)` } as React.CSSProperties
-}
-
 /** A line between two taps goes around everything in its way if there is any way at all. */
 const FAR = 60
 
