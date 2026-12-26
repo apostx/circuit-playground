@@ -39,6 +39,7 @@ const SHAPES: Record<PartType, Shape> = {
     body: { x: 52, y: 52 },
     reach: { x: 60, y: 60 },
   },
+  sensor: TWO_PINS,
   led: TWO_PINS,
   motor: TWO_PINS,
   capacitor: TWO_PINS,

@@ -2,7 +2,7 @@ import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, typ
 import {
   addToBoard, canPlug, isBeside, jump, leadHole, looseHoles, moveOnBoard, nearestHole, plug, turnOnBoard,
 } from '../circuit/board'
-import { removePart, removeWire, toggleSwitch } from '../circuit/edit'
+import { removePart, removeWire, tap } from '../circuit/edit'
 import { distanceToPath, type Box } from '../circuit/geometry'
 import { COLS, colOf, hole, holeAt, holeName, holePosition, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
@@ -248,13 +248,14 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   }
 
   const typeOf = (id: string) => circuit.parts.find((p) => p.id === id)?.type
-  // These are meant to be pressed quickly, so two taps never remove them.
-  const isOperated = (id: string) => typeOf(id) === 'switch' || typeOf(id) === 'button'
+  // These are operated with taps, often quickly one after the other, so two taps never remove them.
+  const isOperated = (id: string) => ['switch', 'button', 'sensor'].includes(typeOf(id)!)
 
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
-    if (typeOf(id) === 'switch') onOperate?.(toggleSwitch(circuit, id))
+    const next = tap(circuit, id)
+    if (next) onOperate?.(next)
     else if (!isOperated(id) && isSecondTap(id)) remove(id)
   }
 

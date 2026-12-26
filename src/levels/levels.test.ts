@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPart, flipPart, removePart, removeWire, rotatePart, setMode, stepValue, toggleSwitch, turnKnob, updatePart } from '../circuit/edit'
+import { addPart, flipPart, removePart, removeWire, rotatePart, setMode, setShine, stepValue, toggleSwitch, turnKnob, updatePart } from '../circuit/edit'
 import { addToBoard, plug, schematicOf, turnOnBoard } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
@@ -250,6 +250,26 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     ...[1000, 2200, 4700, 10000].map((uf) => more(l.start, [extra('c1', 'capacitor', { uf })], 'r1.0 c1.0', 'c1.1 b1.1')),
     more(l.start, [extra('c1', 'capacitor', { uf: 4700 })], 'p1.1 c1.0', 'c1.1 t1.2'),
   ],
+  sunlight: (l) => [more(l.start, [], 'o1.1 d1.0'), make(l, [], 'b1.0 d1.0', 'd1.1 o1.0', 'o1.1 b1.1')],
+  'only-dark': (l) => {
+    const o1 = extra('o1', 'sensor', { shine: 1 })
+    return [
+      more(l.start, [o1], 'd1.0 o1.0', 'o1.1 d1.1'),
+      make(l, [o1], 'b1.0 d1.0', 'd1.1 r1.0', 'r1.1 b1.1', 'd1.0 o1.1', 'o1.0 r1.0'),
+      ...[470, 1000].map((ohms) => {
+        const c = more(l.start, [o1], 'r1.1 o1.0', 'o1.1 b1.1')
+        return { ...c, parts: c.parts.map((p) => (p.id === 'r1' ? { ...p, ohms } : p)) }
+      }),
+    ]
+  },
+  'street-light': (l) => [
+    make(l, [], 'b1.0 r1.0', 'r1.1 t1.1', 't1.1 o1.0', 'o1.1 b1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+    make(l, [], 'b1.0 r1.1', 'r1.0 o1.1', 'o1.1 t1.1', 'o1.0 t1.2', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+  ],
+  'drawer-alarm': (l) => [
+    more(l.start, [], 'k1.2 t1.0', 'k1.4 t1.2'),
+    more(l.start, [], 'k1.4 k1.1', 'k1.2 b1.1'),
+  ],
   'motor-turn': (l) => [flipPart(l.start, 'e1'), flipPart(l.start, 'b1'), make(l, [], 'b1.0 e1.1', 'e1.0 b1.1')],
   'two-ways': (l) => {
     const b2 = extra('b2', 'battery')
@@ -368,9 +388,10 @@ describe('levels', () => {
       for (const design of designs) {
         expect(run(level, design)).toMatchObject({ passed: true, failure: null, safe: 'pass' })
         for (const p of design.parts) expect(stockLeft(level, design, p.type)).toBeGreaterThanOrEqual(0)
-        // The result does not depend on how the learner left the switches and knobs.
+        // The result does not depend on how the learner left the switches, the knobs and the light.
         for (const s of design.parts.filter((p) => p.type === 'switch')) expect(run(level, toggleSwitch(design, s.id)).passed).toBe(true)
         for (const v of design.parts.filter((p) => p.type === 'potentiometer')) expect(run(level, turnKnob(design, v.id, 0.8)).passed).toBe(true)
+        for (const o of design.parts.filter((p) => p.type === 'sensor')) expect(run(level, setShine(design, o.id, 0.3)).passed).toBe(true)
       }
     })
   }
@@ -622,7 +643,7 @@ describe('evaluator feedback', () => {
 
   it('tells a lamp that stays on from one that a finger must keep on', () => {
     const latch = build('latch')
-    expect(run(latch, latch.start).failure).toEqual({ row: 2, reason: 'gap' })
+    expect(run(latch, latch.start).failure).toEqual({ row: 2, reason: 'tooShort' })
     // Without the button in between, it is on before anyone presses it.
     expect(run(latch, more(latch.start, [], 'b1.0 k1.0')).failure).toEqual({ row: 0, reason: 'bypass' })
   })
@@ -687,6 +708,26 @@ describe('evaluator feedback', () => {
     // With the lamp behind the emitter, the base gets too little of the voltage.
     const behind = make(small, [], 'b1.0 p1.0', 'p1.1 r1.0', 'r1.1 t1.1', 'b1.0 t1.0', 't1.2 l1.0', 'l1.1 b1.1')
     expect(run(small, behind).failure).toEqual({ ...row, reason: 'tooDim' })
+  })
+
+  it('knows what goes wrong with a light sensor', () => {
+    const o1 = extra('o1', 'sensor', { shine: 1 })
+    const sun = build('sunlight')
+    expect(run(sun, sun.start).failure).toEqual({ row: 0, reason: 'gap' })
+    expect(run(sun, more(sun.start, [], 'o1.0 d1.0')).safe).toBe('fail')
+    const night = build('only-dark')
+    // In the path of the LED, the sensor does the opposite.
+    const inPath = make(night, [o1], 'b1.0 r1.0', 'r1.1 o1.0', 'o1.1 d1.0', 'd1.1 b1.1')
+    expect(run(night, inPath).failure).toEqual({ row: 0, reason: 'bypass' })
+    const street = build('street-light')
+    expect(run(street, street.start).failure).toEqual({ row: 0, reason: 'bypass' })
+    // Without the resistor, the sensor shorts nothing, but the base gets no current at all.
+    const noWay = make(street, [], 't1.1 o1.0', 'o1.1 b1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1')
+    expect(run(street, noWay).failure).toEqual({ row: 1, reason: 'gap' })
+    const drawer = build('drawer-alarm')
+    expect(run(drawer, drawer.start).failure).toEqual({ row: 2, reason: 'tooShort' })
+    // The upper contact keeps the lamp on even before any light falls in.
+    expect(run(drawer, more(drawer.start, [], 'k1.2 t1.0', 'k1.3 t1.2')).failure?.row).toBe(0)
   })
 
   it('explains knobs and transistors on both kinds of boards', () => {

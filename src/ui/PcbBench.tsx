@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { toggleSwitch } from '../circuit/edit'
+import { tap } from '../circuit/edit'
 import {
   addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runThrough,
   takeOff, touch, turnOnPcb,
@@ -318,8 +318,9 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     setPen(null)
     setPending(null)
     setSelected(id)
-    // Switches and buttons are meant to be pressed quickly, so two taps never remove them.
-    if (typeOf(id) === 'switch') onOperate?.(toggleSwitch(circuit, id))
+    // What is operated with taps is meant to be tapped quickly, so two taps never remove it.
+    const next = tap(circuit, id)
+    if (next) onOperate?.(next)
     else if (typeOf(id) !== 'button' && isSecondTap(id)) remove(id)
   }
 

@@ -46,6 +46,9 @@ export const Palette = icon(<path d="M12 3a9 9 0 0 0 0 18c1.6 0 2.2-1 1.9-2.1-.5
 export const Ring = icon(<circle cx="12" cy="12" r="8" />)
 export const BrokenRing = icon(<path d="M15 4.6A8 8 0 1 0 19.4 9M14.5 1.5l1.5 4M22 8.5l-4-.5" />)
 
+export const Sun = icon(<><circle cx="12" cy="12" r="4.5" fill="currentColor" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>)
+export const Moon = icon(<path d="M14.5 3.5A8.8 8.8 0 1 0 20.5 14.5 7.2 7.2 0 0 1 14.5 3.5z" fill="currentColor" />)
+
 export const Hand = () => (
   <path
     d="M-6 0C-6-6 3-6 3 0V13C3 9 11 9 11 14 11 11 18 11 18 16 18 13 25 14 25 19V30C25 40 19 46 9 46 0 46-4 42-9 34L-17 22C-20 17-14 13-10 17L-6 21Z"

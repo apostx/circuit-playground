@@ -1,7 +1,7 @@
 import { useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import { addToBoard } from '../circuit/board'
 import {
-  addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, toggleSwitch,
+  addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, tap,
 } from '../circuit/edit'
 import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, toPart, type Box } from '../circuit/geometry'
 import { addToPcb, takeOff } from '../circuit/pcb'
@@ -247,8 +247,9 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   function tapPart(id: string) {
     setPending(null)
     setSelected(id)
-    // Switches and buttons are meant to be pressed quickly, so two taps never remove them.
-    if (typeOf(id) === 'switch') onOperate?.(toggleSwitch(source, id))
+    // What is operated with taps is meant to be tapped quickly, so two taps never remove it.
+    const next = tap(source, id)
+    if (next) onOperate?.(next)
     else if (typeOf(id) !== 'button' && isSecondTap(id)) remove(id)
   }
 

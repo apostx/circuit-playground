@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
-import { flipPart, setMode, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { flipPart, setMode, setShine, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
@@ -7,7 +7,7 @@ import { partSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part } from '../circuit/types'
 import { ui } from '../texts'
 import { formatValue, type View } from '../parts/art'
-import { Flip, Minus, Plus, Unscrew } from './Icons'
+import { Flip, Minus, Moon, Plus, Sun, Unscrew } from './Icons'
 
 const MAX_SCALE = 1.7
 
@@ -111,22 +111,30 @@ export function Backdrop({ box, view }: { box: Box; view: View }) {
 export function stateOf(part: Part, sim: Sim): string {
   if (part.type === 'switch' || part.type === 'button') return part.closed ? '●' : '○'
   if (part.type === 'meter') return readingOf(part, partSim(sim, part.id))
-  return part.type === 'potentiometer' ? `${formatValue(part)} ${percent(part.knob!)}` : formatValue(part)
+  const share = part.type === 'potentiometer' ? part.knob : part.shine
+  return share === undefined ? formatValue(part) : `${formatValue(part)} ${percent(share)}`
 }
 
-const percent = (knob: number) => `${Math.round(100 * knob)} %`
+const percent = (share: number) => `${Math.round(100 * share)} %`
 
-/** For the keyboard, and for everyone who finds the knob itself too small. */
-export function KnobSlider({ part, onTurn }: { part: Part; onTurn: (knob: number) => void }) {
+function Slider({ value, label, onSlide }: { value: number; label: string; onSlide: (to: number) => void }) {
   return (
     <input
-      type="range" className="knob-slider" min="0" max="100" value={Math.round(100 * part.knob!)} aria-label={ui.turnKnob} aria-valuetext={percent(part.knob!)}
-      onChange={(e) => onTurn(Number(e.target.value) / 100)}
+      type="range" className="slider" min="0" max="100" value={Math.round(100 * value)} aria-label={label} aria-valuetext={percent(value)}
+      onChange={(e) => onSlide(Number(e.target.value) / 100)}
       // On the bench the arrow keys move parts.
       onKeyDown={(e) => e.key.startsWith('Arrow') && e.stopPropagation()}
     />
   )
 }
+
+/** For the keyboard, and for everyone who finds the knob itself too small. */
+export const KnobSlider = ({ part, onTurn }: { part: Part; onTurn: (knob: number) => void }) =>
+  <Slider value={part.knob!} label={ui.turnKnob} onSlide={onTurn} />
+
+/** A tap on a light sensor changes between dark and bright. This is for everything in between. */
+export const ShineSlider = ({ part, onShine }: { part: Part; onShine: (shine: number) => void }) =>
+  <span className="shine"><Moon /><Slider value={part.shine!} label={ui.shine} onSlide={onShine} /><Sun /></span>
 
 /** Everything one can change on the part itself, the same on every kind of bench. */
 export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circuit; part: Part; onEdit: (c: Circuit) => void; onOperate?: (c: Circuit) => void }) {
@@ -141,6 +149,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
         </>
       )}
       {part.type === 'potentiometer' && <KnobSlider part={part} onTurn={(knob) => onOperate?.(turnKnob(circuit, part.id, knob))} />}
+      {part.type === 'sensor' && <ShineSlider part={part} onShine={(shine) => onOperate?.(setShine(circuit, part.id, shine))} />}
       {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}

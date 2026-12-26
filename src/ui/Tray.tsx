@@ -90,7 +90,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
               onClick={(e) => e.detail === 0 && onAdd(type)}
             >
               <Mini type={type} view={view} ohms={ohms} uf={uf} unmarked={unmarked} light={type === 'lamp' || type === 'led' ? 'bright' : 'dark'} />
-              <span className={name.length > 11 ? 'long' : undefined}>{name}</span>
+              <span className={name.length > 10 ? 'long' : undefined}>{name}</span>
               {left !== undefined && left > 1 && <b className="count" translate="no">{`${left}×`}</b>}
             </button>
             <button type="button" className="ask" aria-label={`${name}: ${ui.about}`} title={ui.about} onClick={() => onInfo(type)}>

@@ -8,7 +8,7 @@ import {
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -25,6 +25,7 @@ export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   if (type === 'switch') part.closed = false
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
   if (type === 'potentiometer') Object.assign(part, { ohms: DEFAULT_POTENTIOMETER_OHMS, knob: 0.5 })
+  if (type === 'sensor') part.shine = 1
   if (type === 'capacitor') part.uf = DEFAULT_UF
   if (type === 'meter') part.mode = 'V'
   return part
@@ -80,10 +81,23 @@ export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(rele
 
 export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(release(c), id, (p) => ({ ...p, out: !p.out }))
 
-/** Turns the knob of a potentiometer, in steps of one hundredth. */
-export function turnKnob(c: Circuit, id: string, to: number): Circuit {
-  const knob = Math.round(100 * Math.max(0, Math.min(1, to))) / 100
-  return c.parts.find((p) => p.id === id)?.knob === knob ? c : updatePart(release(c), id, (p) => ({ ...p, knob }))
+/** Sets something that goes from 0 to 1, in steps of one hundredth. */
+function slide(c: Circuit, id: string, what: 'knob' | 'shine', to: number): Circuit {
+  const value = Math.round(100 * Math.max(0, Math.min(1, to))) / 100
+  return c.parts.find((p) => p.id === id)?.[what] === value ? c : updatePart(release(c), id, (p) => ({ ...p, [what]: value }))
+}
+
+/** Turns the knob of a potentiometer. */
+export const turnKnob = (c: Circuit, id: string, to: number): Circuit => slide(c, id, 'knob', to)
+
+/** Changes how much light falls on a light sensor. */
+export const setShine = (c: Circuit, id: string, to: number): Circuit => slide(c, id, 'shine', to)
+
+/** What a tap on a part does, if it does anything: flips a switch, or makes it dark or bright around a light sensor. */
+export function tap(c: Circuit, id: string): Circuit | null {
+  const part = c.parts.find((p) => p.id === id)
+  if (part?.type === 'switch') return toggleSwitch(c, id)
+  return part?.type === 'sensor' ? setShine(c, id, part.shine! < 0.5 ? 1 : 0) : null
 }
 
 /** Turns the knob of a multimeter. */
@@ -122,6 +136,8 @@ export function connect(c: Circuit, a: Terminal, b: Terminal): Circuit {
   return { ...c, wires: [...c.wires, { id, a, b, color: (Number(id.slice(1)) - 1) % WIRE_COLORS }] }
 }
 
+const isShare = (value?: number) => Number.isFinite(value) && value! >= 0 && value! <= 1
+
 /** Rejects anything that is not a well-formed circuit, so damaged saved data can never break the page. */
 export function parseCircuit(value: unknown): Circuit | null {
   if (typeof value !== 'object' || value === null) return null
@@ -134,7 +150,8 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!p || typeof p.id !== 'string' || ids.has(p.id) || !PART_TYPES.includes(p.type)) return null
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
-    if (p.type === 'potentiometer' && !(POTENTIOMETER_VALUES.includes(p.ohms as number) && Number.isFinite(p.knob) && p.knob! >= 0 && p.knob! <= 1)) return null
+    if (p.type === 'potentiometer' && !(POTENTIOMETER_VALUES.includes(p.ohms as number) && isShare(p.knob))) return null
+    if (p.type === 'sensor' && !isShare(p.shine)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
     if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== shapeOf(p.type).pins.length || !p.holes.every(isHole) : p.holes) return null
@@ -170,7 +187,7 @@ export interface History {
 
 export type HistoryAction =
   | { type: 'edit'; circuit: Circuit }
-  /** Flipping a switch, turning a knob or unscrewing a bulb: operating the circuit is not an undo step. */
+  /** Flipping a switch, turning a knob, changing the light or unscrewing a bulb: operating the circuit is not an undo step. */
   | { type: 'operate'; circuit: Circuit }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -178,14 +195,17 @@ export type HistoryAction =
 
 const LIMIT = 60
 
-/** Undo restores the build but leaves switches, knobs and bulbs the way the learner last set them. */
+const OPERATED = ['closed', 'out', 'knob', 'shine'] as const
+
+/** Undo restores the build but leaves switches, knobs, bulbs and the light the way the learner last set them. */
 function keepOperated(target: Circuit, current: Circuit): Circuit {
   const now = new Map(release(current).parts.map((p) => [p.id, p]))
   return {
     ...target,
     parts: target.parts.map((p) => {
       const n = now.get(p.id)
-      return n && n.type === p.type && (n.closed !== p.closed || n.out !== p.out || n.knob !== p.knob) ? { ...p, closed: n.closed, out: n.out, knob: n.knob } : p
+      const changed = n?.type === p.type ? OPERATED.filter((key) => n[key] !== p[key]) : []
+      return changed.length > 0 ? { ...p, ...Object.fromEntries(changed.map((key) => [key, n![key]])) } : p
     }),
   }
 }

@@ -1,6 +1,6 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
-import { DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, POTENTIOMETER, RELAY, TRANSISTOR, type Circuit, type Part } from './types'
+import { DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, POTENTIOMETER, RELAY, TRANSISTOR, sensorOhms, type Circuit, type Part } from './types'
 
 export const BATTERY_VOLTS = 4.5
 export const BATTERY_OHMS = 0.1
@@ -22,7 +22,7 @@ const AMMETER_OHMS = 0.01
 const PROBE_VOLTS = 0.4
 const PROBE_OHMS = 50
 /** From here on the display shows that there is no path at all. */
-const OPEN_OHMS = 1e5
+const OPEN_OHMS = 5e5
 /** More than this between the two contacts comes from a battery and spoils the measurement. */
 const DISTURBING_VOLTS = 0.001
 
@@ -221,6 +221,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (sending?.has(p.id)) add(a, b, 1 / PROBE_OHMS, PROBE_VOLTS / PROBE_OHMS)
     else if (p.type === 'meter') add(a, b, 1 / meterOhms(p))
     else if (p.type === 'resistor') add(a, b, 1 / (p.ohms ?? DEFAULT_OHMS))
+    else if (p.type === 'sensor') add(a, b, 1 / sensorOhms(p))
     else if (p.type === 'motor') add(a, b, 1 / MOTOR_OHMS)
     else if (joins(p)) add(a, b, 1 / CONTACT_OHMS)
     else if (charging(p)) add(a, b, capacitance(p), capacitance(p) * (memory!.charge[p.id] ?? 0))
@@ -345,6 +346,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (sending?.has(p.id)) reading.current = (v - PROBE_VOLTS) / PROBE_OHMS
     else if (p.type === 'meter') reading.current = v / meterOhms(p)
     else if (p.type === 'resistor') reading.current = v / (p.ohms ?? DEFAULT_OHMS)
+    else if (p.type === 'sensor') reading.current = v / sensorOhms(p)
     else if (p.type === 'motor') reading.current = v / MOTOR_OHMS
     else if (joins(p)) reading.current = v / CONTACT_OHMS
     else if (charging(p)) reading.current = capacitance(p) * (v - (memory!.charge[p.id] ?? 0))
