@@ -175,6 +175,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
     : reason && AT_MOTOR.includes(reason) ? shown.parts.filter((p) => p.type === 'motor').map((p) => p.id)
+    : reason === 'crossed' ? shown.parts.filter((p) => p.type === 'transistor').map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)
     : reason === 'touching' ? checkPcb(shown, level.plan!).bridges
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)

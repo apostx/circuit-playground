@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { stripCurrents } from '../circuit/board'
+import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
-import { partSim, type PartSim, type Sim } from '../circuit/simulate'
+import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, LedBody, MeterBeside, MotorBody, ResistorBody, Smoke, SwitchBody } from '../parts/art'
+import { BatteryBody, Bulb, ButtonBody, CapacitorBody, formatValue, glow, LedBody, MeterBeside, MotorBody, ResistorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
 import { CABLES, Halos } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -53,7 +53,10 @@ export interface Placement {
   half: Point
   light: Point
   angle: number
-  leads: [Curve, Curve]
+  /** With two legs, along the current: from the first hole into the body and on to the second hole. With more, each from its hole to the body. */
+  leads: Curve[]
+  /** Transistors only: C is on the right. */
+  flip?: boolean
 }
 
 export const BATTERY_X = -184
@@ -117,7 +120,17 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
       ],
     }
   }
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const mid = middle(part.holes!)
+  if (part.type === 'transistor') {
+    const e = holePosition(part.holes![2])
+    const body = { x: mid.x, y: mid.y - 27 }
+    const flip = a.x > e.x
+    const side = flip ? 14 : -14
+    return {
+      body, half: { x: 19, y: 15 }, light: body, angle: -90, flip,
+      leads: [straight(a, { x: body.x + side, y: body.y + 6 }), straight(b, { x: body.x, y: body.y + 10 }), straight(e, { x: body.x - side, y: body.y + 6 })],
+    }
+  }
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
   if (part.type === 'lamp' || part.type === 'led') {
     // These stand upright, with the light above their legs.
@@ -230,13 +243,14 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
         const p = holePosition(h)
         return <circle key={h} className="tip" cx={p.x} cy={p.y} r="4.5" fill={color} />
       })}
-      {placed.map(({ part, own, body, half, light, angle, leads }) => {
+      {placed.map(({ part, own, body, half, light, angle, leads, flip }) => {
         const ring = selected === part.id || marked.includes(part.id)
         const label = formatValue(part)
         return (
           <g key={part.id} className={`part ${part.type}${marked.includes(part.id) ? ' marked' : ''}`}>
             {ring && <rect className="part-ring" x={body.x - half.x - 5} y={body.y - half.y - 5} width={2 * half.x + 10} height={2 * half.y + 10} rx="12" />}
-            <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} />
+            <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} flip={flip} />
+            {part.type === 'transistor' && part.holes!.map(holePosition).map((p, pin) => <text key={pin} className="leg-name" x={p.x + ((pin === 2) !== !!flip ? 10 : -10)} y={p.y + 4}>{'CBE'[pin]}</text>)}
             {(part.type === 'led' || part.type === 'capacitor' || part.type === 'motor') && <Plus lead={leads[0].points} />}
             {label && <text className="value on-board" x={body.x + (half.x < half.y ? half.x + 5 : 0)} y={body.y + (half.x < half.y ? 4 : half.y + 11)} style={half.x < half.y ? { textAnchor: 'start' } : undefined}>{label}</text>}
             {badges?.[part.id] !== undefined && (
@@ -260,25 +274,26 @@ function Plus({ lead }: { lead: Point[] }) {
   return <path className="plus" d={`M${p.x} ${p.y - 4}v8M${p.x - 4} ${p.y}h8`} />
 }
 
-export function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: [Curve, Curve] }) {
+export function Leads({ part, own, leads }: { part: Part; own: PartSim; leads: Curve[] }) {
   const cable = CABLE_COLORS[part.type]
+  const taken = intake(part, own)
   const colors = cable ?? ['var(--metal)', 'var(--metal)']
   return (
     <g className={`leads ${part.type}${cable ? ' cable' : ''}`}>
       {leads.map((lead, i) => (
         <g key={i}>
           <path className="lead-edge" d={lead.d} />
-          <path className="lead-core" d={lead.d} stroke={colors[i]} />
+          <path className="lead-core" d={lead.d} stroke={colors[i] ?? colors[0]} />
           {/* The handle of the probe, just above the hole. */}
           {part.type === 'meter' && <path className="probe" d={lead.d} stroke={colors[i]} pathLength={lead.length} strokeDasharray={`20 ${lead.length}`} strokeDashoffset={i === 0 ? -10 : 30 - lead.length} />}
-          {!(part.type === 'lamp' && part.out) && <Flow d={lead.d} length={lead.length} current={own.current} hot={own.over} />}
+          {!(part.type === 'lamp' && part.out) && <Flow d={lead.d} length={lead.length} current={leads.length === 2 ? own.current : taken[i]} hot={own.over} />}
         </g>
       ))}
     </g>
   )
 }
 
-export function Body({ part, own, at: p, angle, meters = 'right' }: { part: Part; own: PartSim; at: Point; angle: number; meters?: MeterSide }) {
+export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part: Part; own: PartSim; at: Point; angle: number; meters?: MeterSide; flip?: boolean }) {
   const upright = `rotate(${-angle})`
   const light = glow(own.light)
   let body: ReactNode
@@ -318,6 +333,9 @@ export function Body({ part, own, at: p, angle, meters = 'right' }: { part: Part
       break
     case 'motor':
       body = <MotorBody sim={own} upright={upright} />
+      break
+    case 'transistor':
+      body = <TransistorBody sim={own} flip={flip} />
   }
   const scale = part.type === 'battery' ? 1 : part.type === 'led' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
   return (

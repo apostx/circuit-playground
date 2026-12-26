@@ -8,7 +8,7 @@ import { readingOf } from '../circuit/meter'
 import { addToPcb, takeOff } from '../circuit/pcb'
 import { looseTerminals, partSim, type Sim } from '../circuit/simulate'
 import { sameTerminal, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
-import { partText, relayPins, ui, type InfoTopic } from '../texts'
+import { partText, pinNames, ui, type InfoTopic } from '../texts'
 import type { Hint } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
 import { CircuitLayers, useRoutes } from './CircuitView'
@@ -252,7 +252,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   const pinName = (t: Terminal) => {
     const part = circuit.parts.find((p) => p.id === t.part)!
     const polar = part.type === 'battery' || part.type === 'led' || part.type === 'capacitor' || part.type === 'motor' || part.type === 'meter'
-    const sign = part.type === 'relay' ? relayPins[t.pin] : polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1)
+    const sign = pinNames[part.type]?.[t.pin] ?? (polar ? (t.pin === 0 ? '+' : '−') : String(t.pin + 1))
     return `${partText[part.type].name} ${badges?.[part.id] ?? ''} ${sign} ${ui.pin}`
   }
 

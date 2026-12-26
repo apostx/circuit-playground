@@ -8,7 +8,7 @@ import { readingOf } from '../circuit/meter'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Pcb, Point } from '../circuit/types'
 import { formatValue } from '../parts/art'
-import { partText, ui } from '../texts'
+import { partText, pinNames, ui } from '../texts'
 import { FIRM, PullHand } from './Bench'
 import { Question, Rotate, Scissors, Trash } from './Icons'
 import type { MeterSide } from './BoardView'
@@ -104,7 +104,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
   const visible = useMemo<Sim>(() => {
     if (shown === circuit) return sim
     if (!isTimed(circuit)) return simulate(shown)
-    return dragged ? { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0 }])) } : sim
+    return dragged ? { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0, base: 0 }])) } : sim
   }, [shown, circuit, sim, dragged])
 
   const selectedPart = shown.parts.find((p) => p.id === selected)
@@ -343,7 +343,8 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
 
   const contents = (point: number) => {
     const part = circuit.parts.find((p) => p.pads?.includes(point))
-    if (part) return `${partText[part.type].name} ${part.pads!.indexOf(point) === 0 ? '+' : '−'}`
+    const pin = part?.pads!.indexOf(point) ?? 0
+    if (part) return `${partText[part.type].name} ${pinNames[part.type]?.[pin] ?? (pin === 0 ? '+' : '−')}`
     return hasMetal(circuit, side, point) ? partText.wire.name : ''
   }
   const nameOf = (point: number) => `${(point % b.cols) + 1}, ${Math.floor(point / b.cols) + 1}`

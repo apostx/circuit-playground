@@ -86,9 +86,10 @@ export const reasonText = {
   noBlink: 'The lamp does not blink.',
   tooFast: 'The lamp blinks too fast to see.',
   together: 'Both lamps are lit at the same time.',
-  sameStrip: 'Both legs are in one metal strip, so they touch.',
+  sameStrip: 'Two legs are in one metal strip, so they touch.',
   unconnected: 'Some pads are not connected yet.',
   touching: 'These copper lines must not touch.',
+  crossed: 'C and E of the transistor are swapped.',
   turning: 'The motor must stand still here.',
   wrongWay: 'The motor turns the wrong way.',
   tooSlow: 'The motor gets too little current.',
@@ -180,6 +181,12 @@ export const partText = {
     'Press the switch. Current flows through the coil, the lever moves, and the lamp lights up.',
     'The lever always touches one of two contacts. While there is current in the coil, it touches the lower contact. Without current, a spring moves it back to the upper contact.',
   ),
+  transistor: explain(
+    'Transistor',
+    'A transistor is a switch that is controlled by a small current. While this current flows into B, a much larger current can pass from C to E.',
+    'Press the switch. Only a small current flows through it, but the lamp gets a large one.',
+    'The legs are called collector (C), base (B) and emitter (E). The current into C can be 200 times the current into B. The base needs a resistor in its path. Without one, too much current flows and destroys the transistor. A computer chip contains billions of tiny transistors.',
+  ),
   meter: explain(
     'Multimeter',
     'A multimeter measures what you cannot see and shows it as a number. Its knob has three positions: V measures voltage, A measures current, Ω measures resistance.',
@@ -206,7 +213,10 @@ export const partText = {
   ),
 }
 
-/** Names of the relay's contacts, in pin order. */
-export const relayPins = ['coil 1', 'coil 2', 'lever', 'upper', 'lower']
+/** Names of the contacts of parts with more than two, in pin order. */
+export const pinNames: { [type: string]: string[] | undefined } = {
+  relay: ['coil 1', 'coil 2', 'lever', 'upper', 'lower'],
+  transistor: ['C', 'B', 'E'],
+}
 
 export type InfoTopic = keyof typeof partText

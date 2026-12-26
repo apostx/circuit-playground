@@ -548,14 +548,14 @@ describe('breadboard', () => {
     for (let i = 0; i < 400; i++) {
       const id = c.parts[random(c.parts.length)].id
       const kind = random(7)
-      if (kind === 0 && c.parts.length < 14) c = addToBoard(c, BOARD_PARTS[1 + random(6)], random(2) ? undefined : { x: random(300) - 150, y: random(300) - 150 })
+      if (kind === 0 && c.parts.length < 14) c = addToBoard(c, BOARD_PARTS[1 + random(BOARD_PARTS.length - 1)], random(2) ? undefined : { x: random(300) - 150, y: random(300) - 150 })
       else if (kind === 1) c = moveOnBoard(c, id, random(300) - 150, random(300) - 150)
       else if (kind === 2) c = turnOnBoard(c, id)
       else if (kind === 3) c = flipPart(c, id)
       else if (kind === 4) c = plug(c, { part: id, pin: random(2) }, random(HOLES))
       else if (kind === 5 && c.wires.length < 14) c = jump(c, random(HOLES), random(HOLES))
       else if (kind === 6 && c.parts.length > 4) c = removePart(c, id)
-      expect(plugged(c).size, `step ${i}`).toBe(2 * (c.parts.length + c.wires.length))
+      expect(plugged(c).size, `step ${i}`).toBe(c.parts.flatMap(pinsOf).length + 2 * c.wires.length)
       expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
       // The schematic is the same circuit: same currents, whatever it looks like.
       const [onBoard, drawn] = [simulate(c), simulate(schematicOf(c))]
@@ -572,15 +572,19 @@ describe('breadboard', () => {
   })
 
   it('puts new parts where they touch and cover nothing', () => {
-    let c: Circuit = working
-    for (const type of BOARD_PARTS.slice(1)) {
-      const before = simulate(c)
-      c = addToBoard(c, type)
-      const { holes } = c.parts.at(-1)!
-      expect(looseHoles(c)).toEqual(expect.arrayContaining(holes!))
-      expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
+    // All of them together would fill the board, so half of them at a time.
+    const types = BOARD_PARTS.slice(1)
+    for (const half of [types.slice(0, 5), types.slice(5)]) {
+      let c: Circuit = working
+      for (const type of half) {
+        const before = simulate(c)
+        c = addToBoard(c, type)
+        const { holes } = c.parts.at(-1)!
+        expect(looseHoles(c), type).toEqual(expect.arrayContaining(holes!))
+        expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
+      }
+      expect(c.parts).toHaveLength(working.parts.length + half.length)
     }
-    expect(c.parts).toHaveLength(working.parts.length + BOARD_PARTS.length - 1)
   })
 
   it('has room for two multimeters beside it, with cables for every hole', () => {

@@ -5,15 +5,15 @@ import {
   COLS, colOf, end, endNode, holeAt, holePosition, HOLES, PITCH, pinNode, plugged, ROWS, rowOf, STRIPS, stripOf, type Lead,
 } from './holes'
 import { looseOnPcb } from './pcb'
-import { looseTerminals, partSim, readWire, type Sim } from './simulate'
-import { key, RELAY, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
+import { intake, looseTerminals, partSim, readWire, type Sim } from './simulate'
+import { key, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
 /** Batteries and multimeters stand beside the board, where there is room for two of each. */
 const MAX_BESIDE = 2
 export const isBeside = (type: PartType) => type === 'battery' || type === 'meter'
 export const noRoom = (c: Circuit, type: PartType) => isBeside(type) && c.parts.filter((p) => p.type === type).length >= MAX_BESIDE
 
-/** How far apart the legs start, and how far they can be bent, in holes. Batteries and multimeters have long cables. */
+/** How far apart the first and the last leg start, and how far legs can be bent, in holes. Batteries and multimeters have long cables. */
 const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   lamp: { span: 3, reach: 7 },
   switch: { span: 3, reach: 6 },
@@ -22,15 +22,21 @@ const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   led: { span: 2, reach: 6 },
   motor: { span: 3, reach: 7 },
   capacitor: { span: 3, reach: 6 },
+  transistor: { span: 2, reach: 4 },
   meter: { span: 3, reach: Infinity },
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-function reaches(type: PartType, [a, b]: number[]): boolean {
-  const legs = LEGS[type]
-  return a !== b && (!legs || distance(holePosition(a), holePosition(b)) <= legs.reach * PITCH)
+function reaches(type: PartType, holes: number[]): boolean {
+  const reach = (LEGS[type]?.reach ?? Infinity) * PITCH
+  return holes.every((a, i) => holes.slice(i + 1).every((b) => a !== b && distance(holePosition(a), holePosition(b)) <= reach))
 }
+
+/** Where every leg is as seen from the first one, in rows and columns. */
+type Offset = [rows: number, cols: number]
+const offsetsOf = ([first, ...rest]: number[]) => rest.map((h): Offset => [rowOf(h) - rowOf(first), colOf(h) - colOf(first)])
+const offsetsFor = (type: PartType): Offset[] => (type === 'transistor' ? [[0, 1], [0, 2]] : [[0, LEGS[type]!.span]])
 
 export const leadHole = (c: Circuit, lead: Lead): number | undefined => {
   if ('part' in lead) return c.parts.find((p) => p.id === lead.part)?.holes?.[lead.pin]
@@ -69,14 +75,14 @@ export function jump(c: Circuit, a: number, b: number): Circuit {
   return a === b || used.has(a) || used.has(b) ? c : connect(c, end(a), end(b))
 }
 
-/** Every way to put two legs with the given offset into free holes. */
-function* seats(c: Circuit, type: PartType, rows: number, cols: number): Generator<number[]> {
+/** Every way to put legs with the given offsets into free holes. */
+function* seats(c: Circuit, type: PartType, offsets: Offset[]): Generator<number[]> {
   const used = plugged(c)
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
-      const [r, k] = [row + rows, col + cols]
-      if (r < 0 || r >= ROWS || k < 0 || k >= COLS) continue
-      const holes = [holeAt(row, col), holeAt(r, k)]
+      const legs = [[row, col], ...offsets.map(([rows, cols]) => [row + rows, col + cols])]
+      if (!legs.every(([r, k]) => r >= 0 && r < ROWS && k >= 0 && k < COLS)) continue
+      const holes = legs.map(([r, k]) => holeAt(r, k))
       if (!holes.some((h) => used.has(h)) && reaches(type, holes)) yield holes
     }
   }
@@ -95,9 +101,9 @@ function best(options: Iterable<number[]>, cost: (holes: number[]) => number): n
   return result
 }
 
-const middle = ([a, b]: number[]): Point => {
-  const [p, q] = [holePosition(a), holePosition(b)]
-  return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+export const middle = (holes: number[]): Point => {
+  const spots = holes.map(holePosition)
+  return { x: spots.reduce((sum, p) => sum + p.x, 0) / holes.length, y: spots.reduce((sum, p) => sum + p.y, 0) / holes.length }
 }
 
 const without = (c: Circuit, id: string): Circuit => ({ ...c, parts: c.parts.filter((p) => p.id !== id) })
@@ -129,7 +135,7 @@ export function addToBoard(c: Circuit, type: PartType, at?: Point, plan?: Circui
     const busy = new Set([...used.keys()].map(stripOf))
     const target = at ?? { x: 0, y: -30 }
     const bodies = c.parts.filter((p) => !isBeside(p.type)).map((p) => middle(p.holes!))
-    holes = best(seats(c, type, 0, LEGS[type]!.span), (option) => {
+    holes = best(seats(c, type, offsetsFor(type)), (option) => {
       const crowded = at ? 0 : option.filter((h) => busy.has(stripOf(h)) || rowOf(h) < 2).length
       // A body must not hide other bodies, and a probe must not end up under one, where nobody can grab it.
       const covered = type === 'meter' ? (option.some((h) => bodies.some((p) => distance(p, holePosition(h)) < 45)) ? 0.5 : 0)
@@ -142,27 +148,26 @@ export function addToBoard(c: Circuit, type: PartType, at?: Point, plan?: Circui
   return { ...c, parts: [...c.parts, { ...part, x, y, rot, holes }] }
 }
 
-/** Moves a part with both legs, keeping their distance. What stands beside the board stays there. */
+/** Moves a part with all its legs, keeping their distance. What stands beside the board stays there. */
 export function moveOnBoard(c: Circuit, id: string, dx: number, dy: number): Circuit {
   const part = c.parts.find((p) => p.id === id)
   if (!part?.holes || isBeside(part.type)) return c
-  const [a, b] = part.holes
+  const [a] = part.holes
   const from = holePosition(a)
-  const holes = best(seats(without(c, id), part.type, rowOf(b) - rowOf(a), colOf(b) - colOf(a)), ([h]) =>
+  const holes = best(seats(without(c, id), part.type, offsetsOf(part.holes)), ([h]) =>
     distance(holePosition(h), { x: from.x + dx, y: from.y + dy }))
   return holes && holes[0] !== a ? updatePart(c, id, (p) => ({ ...p, holes })) : c
 }
 
-/** A quarter turn, to the nearest place with room for it. */
+/** A quarter turn, to the nearest place with room for it. The legs of a transistor are so close that they would share one strip, so it makes a half turn. */
 export function turnOnBoard(c: Circuit, id: string): Circuit {
   const part = c.parts.find((p) => p.id === id)
   if (!part?.holes || isBeside(part.type)) return c
   const centre = middle(part.holes)
-  const [a, b] = part.holes
-  let [rows, cols] = [rowOf(b) - rowOf(a), colOf(b) - colOf(a)]
+  let offsets = offsetsOf(part.holes)
   for (let turn = 0; turn < 3; turn++) {
-    ;[rows, cols] = [cols, -rows]
-    const holes = best(seats(without(c, id), part.type, rows, cols), (option) => distance(middle(option), centre))
+    offsets = offsets.map(([rows, cols]) => (part.type === 'transistor' ? [-rows, -cols] : [cols, -rows]))
+    const holes = best(seats(without(c, id), part.type, offsets), (option) => distance(middle(option), centre))
     if (holes) return updatePart(c, id, (p) => ({ ...p, holes }))
   }
   return c
@@ -170,7 +175,7 @@ export function turnOnBoard(c: Circuit, id: string): Circuit {
 
 /** Parts whose legs share a strip: the metal connects them, so no current needs to go through the part. */
 export const selfShorted = (c: Circuit): string[] =>
-  c.parts.filter((p) => p.holes && stripOf(p.holes[0]) === stripOf(p.holes[1])).map((p) => p.id)
+  c.parts.filter((p) => p.holes && new Set(p.holes.map(stripOf)).size < p.holes.length).map((p) => p.id)
 
 /** Holes of legs that touch nothing else. */
 export function looseHoles(c: Circuit): number[] {
@@ -197,10 +202,8 @@ export interface Segment {
 export function stripCurrents(c: Circuit, sim: Sim): Segment[] {
   const inflow = new Map<number, number>()
   for (const p of c.parts) {
-    if (!p.holes) continue
-    const { current } = partSim(sim, p.id)
-    inflow.set(p.holes[0], -current)
-    inflow.set(p.holes[1], current)
+    const taken = intake(p, partSim(sim, p.id))
+    p.holes?.forEach((h, pin) => inflow.set(h, -taken[pin]))
   }
   for (const w of c.wires) {
     const { current = 0 } = sim.wires[w.id] ?? {}
@@ -260,14 +263,7 @@ export function schematicOf(c: Circuit): Circuit {
 /** Adds the currents of its wires to such a schematic: whatever enters the pins on one side of a wire crosses it. */
 export function schematicSim(drawn: Circuit, sim: Sim): Sim {
   const inflow = new Map<string, number>()
-  for (const p of drawn.parts) {
-    const { current, contact, pulled } = partSim(sim, p.id)
-    inflow.set(`${p.id}.0`, -current)
-    inflow.set(`${p.id}.1`, current)
-    if (p.type !== 'relay') continue
-    inflow.set(`${p.id}.${RELAY.lever}`, -contact)
-    inflow.set(`${p.id}.${pulled ? RELAY.pulled : RELAY.resting}`, contact)
-  }
+  for (const p of drawn.parts) intake(p, partSim(sim, p.id)).forEach((taken, pin) => inflow.set(`${p.id}.${pin}`, -taken))
   const wires: Sim['wires'] = {}
   const left = drawn.wires.map((w) => ({ id: w.id, a: key(w.a), b: key(w.b) }))
   const isEnd = (pin: string) => left.filter((w) => w.a === pin || w.b === pin).length === 1

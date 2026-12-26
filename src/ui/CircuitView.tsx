@@ -125,6 +125,15 @@ export const relayFlow = (own: PartSim, picture: boolean) => (
   </>
 )
 
+/** The small current joins the large one on its way out. */
+const transistorFlow = (own: PartSim, picture: boolean) => (
+  <>
+    <Flow d={picture ? 'M20-60V6' : 'M20-60V-24L-6-9V9'} length={picture ? 66 : 84} current={own.current} hot={own.over} />
+    <Flow d={picture ? 'M-60 0H-8' : 'M-60 0H-6'} length={53} current={own.base} hot={own.over} />
+    <Flow d={picture ? 'M20 6V60' : 'M-6 9L20 24V60'} length={picture ? 54 : 66} current={own.current + own.base} hot={own.over} />
+  </>
+)
+
 function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; sim: Sim; view: View; selected: boolean; marked: boolean; badge?: number }) {
   const own = partSim(sim, part.id)
   const flowing = part.type !== 'battery' && !(part.type === 'lamp' && part.out)
@@ -132,10 +141,13 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
   const relay = part.type === 'relay'
   const { body } = shapeOf(part.type)
   const meter = part.type === 'meter'
-  const [w, h] = relay ? [140, 124] : meter ? [128, 128] : [100, part.type === 'battery' ? 52 : 68]
+  const transistor = part.type === 'transistor'
+  const [w, h] = relay ? [140, 124] : transistor ? [100, 100] : meter ? [128, 128] : [100, part.type === 'battery' ? 52 : 68]
   let flow = undefined
   if (relay) {
     flow = relayFlow(own, picture)
+  } else if (transistor) {
+    flow = transistorFlow(own, picture)
   } else if (flowing) {
     // Charge gathers on the plates of a capacitor. Nothing crosses the gap.
     const [d, length] = meter ? (picture ? ['M-80 0H-64M64 0H80', 32] : ['M-80 0H-30M30 0H80', 100])

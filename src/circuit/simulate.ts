@@ -1,6 +1,6 @@
 import { pinsOf } from './geometry'
 import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
-import { key, type Circuit, type Part, type Terminal } from './types'
+import { key, RELAY, type Circuit, type Part, type Terminal } from './types'
 
 /**
  * `blocked`: the loop may be complete, but an LED facing the wrong way stops the current.
@@ -22,14 +22,17 @@ export interface PartSim {
   halo: number
   /** Motors: 1 on one fresh battery, negative when turning left. */
   speed: number
-  /** Too much for this part: a smoking LED, lamp, motor or capacitor, or a shorted battery. */
+  /** Too much for this part: a smoking LED, lamp, motor, transistor or capacitor, or a shorted battery. */
   over: boolean
-  /** LED or capacitor facing the wrong way while a voltage pushes against it. */
+  /** LED, capacitor or transistor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
   /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. */
   contact: number
   pulled: boolean
   rattling: boolean
+  /** Transistors: current into the base, and how far it opens the way for the large current, from 0 to 1. */
+  base: number
+  open: number
   /** Multimeters on Ω: infinite without a path, not a number when something else pushes current. */
   ohms: number
 }
@@ -52,19 +55,25 @@ const LED_MAX_AMPS = 0.04
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
 const LAMP_MAX_LIGHT = 6
 const MOTOR_MAX_SPEED = 2.5
+const BASE_MAX_AMPS = 0.1
+const COLLECTOR_MAX_AMPS = 1
+const TRANSISTOR_MAX_WATTS = 1.5
+/** With this base current a transistor passes enough for a lamp. */
+const BASE_FULL_AMPS = 0.0015
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, ohms: Infinity }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, base: 0, open: 0, ohms: Infinity }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
 export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
 
-/** Parts that behave differently from one moment to the next. Everything else settles at once. */
-export const isTimed = (c: Circuit) => c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay')
+/** Circuits that depend on what happened before. Two transistors can hold each other in one of two states. Everything else settles at once. */
+export const isTimed = (c: Circuit) =>
+  c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay') || c.parts.filter((p) => p.type === 'transistor').length > 1
 
-export function readPart(part: Part, { current, volts, contact = 0, ohms = Infinity }: PartReading): PartSim {
+export function readPart(part: Part, { current, volts, contact = 0, base: input = 0, ohms = Infinity }: PartReading): PartSim {
   const amps = Math.abs(current)
-  const base = { ...IDLE, current, volts, contact, ohms }
+  const base = { ...IDLE, current, volts, contact, base: input, ohms }
   switch (part.type) {
     case 'lamp': {
       const light = (amps * amps * LAMP_OHMS) / LAMP_FULL_WATTS
@@ -78,6 +87,10 @@ export function readPart(part: Part, { current, volts, contact = 0, ohms = Infin
       const speed = volts / BATTERY_VOLTS
       return { ...base, speed, over: Math.abs(speed) > MOTOR_MAX_SPEED }
     }
+    case 'transistor': {
+      const over = Math.abs(input) > BASE_MAX_AMPS || amps > COLLECTOR_MAX_AMPS || amps * Math.abs(volts) > TRANSISTOR_MAX_WATTS
+      return { ...base, open: Math.max(0, Math.min(1, input / BASE_FULL_AMPS)), over, reversed: volts < -0.5 }
+    }
     case 'capacitor':
       return { ...base, over: volts < -0.5, reversed: volts < -0.5 }
     case 'battery':
@@ -89,6 +102,15 @@ export function readPart(part: Part, { current, volts, contact = 0, ohms = Infin
 
 /** A part that gets too much goes dark or stops, whatever its current says. */
 export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0, speed: 0 } : p)
+
+/** What each pin of a part takes from whatever it is connected to, in amperes. */
+export function intake(part: Part, { current, contact, pulled, base }: PartSim): number[] {
+  if (part.type === 'transistor') return [current, base, -current - base]
+  if (part.type !== 'relay') return [current, -current]
+  const pins = [current, -current, contact, 0, 0]
+  pins[pulled ? RELAY.pulled : RELAY.resting] = -contact
+  return pins
+}
 
 export const readWire = (current: number): WireSim => ({ current, hot: Math.abs(current) > SHORT_AMPS / 2 })
 
