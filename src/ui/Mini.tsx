@@ -43,6 +43,7 @@ const CROP: Record<PartType, string> = {
   potentiometer: '-50 -48 100 78',
   sensor: '-50 -50 78 74',
   led: '-54 -58 108 94',
+  buzzer: '-50 -33 100 66',
   motor: '-35 -35 70 70',
   capacitor: '-54 -42 108 88',
   relay: '-92 -78 184 156',
@@ -58,7 +59,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
   const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, unmarked, knob, shine: type === 'sensor' ? shine : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
-  const amount = LIGHT[light]
+  const amount = type === 'buzzer' && light === 'dim' ? 0.4 : LIGHT[light]
   const rays = amount > 0 && (type === 'lamp' || type === 'led') ? (light === 'dim' ? 4 : 8) : 0
   return (
     <svg className={`mini notranslate ${view} ${type}${tight ? ' tight' : ''}${changing ? ` ${light}` : ''}${second ? ' second' : ''}`} viewBox={tight ? CROP[type] : WIDE[type] ?? '-66 -58 132 112'} aria-hidden="true">

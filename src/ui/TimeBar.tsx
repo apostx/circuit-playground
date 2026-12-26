@@ -16,7 +16,7 @@ interface Props {
   onPace: (pace: Pace) => void
 }
 
-/** Records the light of every lamp, like paper running under a pen, next to the controls for time itself. */
+/** Records every light and every buzzer, like paper running under a pen, next to the controls for time itself. */
 export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
   const { samples, lights, time } = engine
   const x = (t: number) => ((WIDTH * (t - time)) / TAPE_SECONDS + WIDTH).toFixed(1)
@@ -28,7 +28,7 @@ export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
           {lights.map((id, i) => {
             const seen = samples.filter((s) => s.t >= time - TAPE_SECONDS)
             const top = seen.map((s) => `L${x(s.t)} ${(HEIGHT - 2 - Math.min(1, glow(s.light[i] ?? 0)) * (HEIGHT - 5)).toFixed(1)}`).join('')
-            const led = circuit.parts.find((p) => p.id === id)?.type === 'led'
+            const type = circuit.parts.find((p) => p.id === id)?.type
             return (
               <div key={id} className="tape">
                 {badges?.[id] !== undefined && <b translate="no">{badges[id]}</b>}
@@ -36,7 +36,7 @@ export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
                   {Array.from({ length: TAPE_SECONDS + 1 }, (_, n) => (
                     <path key={n} className="second" d={`M${x(Math.floor(time) - n)} 0V${HEIGHT}`} />
                   ))}
-                  {seen.length > 1 && <path className={led ? 'light led' : 'light'} d={`M${x(seen[0].t)} ${HEIGHT - 2}${top}V${HEIGHT - 2}Z`} />}
+                  {seen.length > 1 && <path className={`light ${type}`} d={`M${x(seen[0].t)} ${HEIGHT - 2}${top}V${HEIGHT - 2}Z`} />}
                 </svg>
               </div>
             )

@@ -266,6 +266,19 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     make(l, [], 'b1.0 r1.0', 'r1.1 t1.1', 't1.1 o1.0', 'o1.1 b1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
     make(l, [], 'b1.0 r1.1', 'r1.0 o1.1', 'o1.1 t1.1', 'o1.0 t1.2', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
   ],
+  'silent-doorbell': (l) => [flipPart(l.start, 'z1'), make(l, [], 'b1.0 z1.0', 'z1.1 p1.0', 'p1.1 b1.1')],
+  'bell-light': (l) => [
+    make(l, [], 'b1.0 p1.0', 'p1.1 l1.0', 'l1.1 b1.1', 'p1.1 z1.0', 'z1.1 b1.1'),
+    make(l, [], 'b1.0 l1.1', 'b1.0 z1.0', 'l1.0 p1.0', 'z1.1 p1.0', 'p1.1 b1.1'),
+  ],
+  'two-doors': (l) => [
+    ...[220, 470, 1000].map((ohms) => more(l.start, [p2, extra('r1', 'resistor', { ohms })], 'b1.0 p2.0', 'p2.1 r1.0', 'r1.1 z1.0')),
+    more(l.start, [p2, extra('r1', 'resistor', { ohms: 220 })], 'b1.0 r1.0', 'r1.1 p2.0', 'p2.1 p1.1'),
+  ],
+  'fridge-alarm': (l) => [
+    more(l.start, [extra('c1', 'capacitor', { uf: 10000 })], 't1.1 c1.0', 'c1.1 b1.1'),
+    more(l.start, [extra('c1', 'capacitor', { uf: 10000 })], 'r2.0 c1.0', 'c1.1 t1.2'),
+  ],
   'drawer-alarm': (l) => [
     more(l.start, [], 'k1.2 t1.0', 'k1.4 t1.2'),
     more(l.start, [], 'k1.4 k1.1', 'k1.2 b1.1'),
@@ -791,6 +804,27 @@ describe('evaluator feedback', () => {
     // Whichever half of the resistor the learner uses, there is room to find the right place by hand.
     const good = Array.from({ length: 101 }, (_, i) => at(i / 100).passed)
     expect(good.filter(Boolean).length).toBeGreaterThanOrEqual(12)
+  })
+
+  it('knows what goes wrong with a buzzer', () => {
+    const doorbell = build('silent-doorbell')
+    expect(run(doorbell, doorbell.start).failure).toEqual({ row: 1, reason: 'backwards' })
+    // In one path with the buzzer, the lamp gets far too little.
+    const both = build('bell-light')
+    expect(run(both, both.start).failure).toEqual({ row: 1, reason: 'tooDim' })
+    const doors = build('two-doors')
+    expect(run(doors, doors.start).failure).toEqual({ row: 0, reason: 'missing' })
+    const doorsWith = (parts: Part[], ...list: string[]) => run(doors, more(doors.start, parts, ...list)).failure
+    expect(doorsWith([p2], 'b1.0 p2.0', 'p2.1 z1.0')).toEqual({ row: 2, reason: 'tooLoud' })
+    const shared = make(doors, [p2, extra('r1', 'resistor', { ohms: 220 })], 'b1.0 p1.0', 'b1.0 p2.0', 'p1.1 r1.0', 'p2.1 r1.0', 'r1.1 z1.0', 'z1.1 b1.1')
+    expect(run(doors, shared).failure).toEqual({ row: 1, reason: 'tooQuiet' })
+    const fridge = build('fridge-alarm')
+    expect(run(fridge, fridge.start).failure).toEqual({ row: 1, reason: 'tooSoon' })
+    const waits = (uf: number, at: string) => run(fridge, more(fridge.start, [extra('c1', 'capacitor', { uf })], `${at} c1.0`, 'c1.1 b1.1')).failure
+    expect(waits(4700, 't1.1')).toEqual({ row: 1, reason: 'tooSoon' })
+    // Next to the sensor, the capacitor is full at once.
+    expect(waits(10000, 'o1.1')).toEqual({ row: 1, reason: 'tooSoon' })
+    expect(run(fridge, removeWire(fridge.start, 'w3')).failure).toEqual({ row: 2, reason: 'gap' })
   })
 
   it('knows what goes wrong with a light sensor on a circuit board', () => {

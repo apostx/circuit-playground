@@ -9,9 +9,11 @@ import { formatValue, type View } from '../parts/art'
 import { turnTowards } from '../parts/knob'
 import { BoardLayers } from './BoardView'
 import { CircuitLayers, pathData, useRoutes } from './CircuitView'
+import { SoundButton } from './Extras'
 import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
 import { Mini, MiniTopic } from './Mini'
 import { PcbLayers, regionOf } from './PcbView'
+import { useSound } from './sound'
 import { KnobSlider, ShineSlider } from './stage'
 import { usePress } from './usePress'
 import { useSim } from './useSim'
@@ -33,6 +35,10 @@ const DEMO: Record<InfoTopic, Circuit> = {
   button: {
     parts: [battery, part('p1', 'button', 0, -120), lamp],
     wires: wires('b1.0 p1.0', 'p1.1 l1.0', 'l1.1 b1.1'),
+  },
+  buzzer: {
+    parts: [battery, part('s1', 'switch', 0, -120, 0, { closed: false }), part('z1', 'buzzer', 120, 0, 90)],
+    wires: wires('b1.0 s1.0', 's1.1 z1.0', 'z1.1 b1.1'),
   },
   motor: { parts: [battery, part('e1', 'motor', 120, 0, 90)], wires: wires('b1.0 e1.0', 'e1.1 b1.1') },
   resistor: {
@@ -106,6 +112,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   const [look, setLook] = useState(view)
   const [xray, setXray] = useState(true)
   const { sim } = useSim(circuit)
+  useSound(circuit, sim)
   const mounted = !!circuit.board || !!circuit.pcb
   const drawn = mounted ? schematicOf(circuit) : circuit
   const routes = useRoutes(drawn)
@@ -184,6 +191,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
         <Mini type="button" view={look} closed />
       </button>
     ),
+    buzzer: <>{flick}{flip('z1')}<SoundButton className="chunky" /></>,
     motor: flip('e1'),
     resistor: stepper('r1'),
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,

@@ -22,6 +22,7 @@ const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   potentiometer: { span: 4, reach: 5 },
   sensor: { span: 3, reach: 6 },
   led: { span: 2, reach: 6 },
+  buzzer: { span: 3, reach: 6 },
   motor: { span: 3, reach: 7 },
   capacitor: { span: 3, reach: 6 },
   transistor: { span: 2, reach: 4 },

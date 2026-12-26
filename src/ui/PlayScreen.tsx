@@ -10,6 +10,7 @@ import type { BenchHandle } from './Bench'
 import { HistoryButtons, StatusChip } from './Extras'
 import { Copper, Holes, Table } from './Icons'
 import type { ScreenProps } from './LevelScreen'
+import { isAudible, useSound } from './sound'
 import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
 import { Tray } from './Tray'
@@ -57,6 +58,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
   const [pace, setPace] = useState<Pace>('normal')
   const [side, setSide] = useState<Side>(0)
   const { sim, rate, engine } = useSim(circuit, pace)
+  useSound(circuit, sim, pace === 'paused')
   const bench = useRef<BenchHandle>(null)
   useEffect(() => saveCircuit(place, circuit), [place, circuit])
   const undo = () => dispatch({ type: 'undo' })
@@ -83,7 +85,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         <HistoryButtons
-          canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo} empties
+          canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo} empties audible={isAudible(circuit)}
           onReset={() => circuit.parts.length > 0 && dispatch({ type: 'edit', circuit: empty })}
         />
       </section>

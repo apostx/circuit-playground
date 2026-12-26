@@ -433,6 +433,50 @@ export function LedBody({ light, over }: { light: number; over: boolean }) {
   )
 }
 
+function BuzzerPicture({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H50" stroke={METAL} strokeWidth="5" />
+        {flow}
+      </Plate>
+      <path d="M-43-31V-19M-49-25H-37" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+      <BuzzerBody sim={sim} upright={upright} />
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+/** Seen from above: a round can with a hole that the sound comes out of. */
+export function BuzzerBody({ sim, upright }: { sim: PartSim; upright: string }) {
+  const [left, right] = [180, 0].map((turn) => <g key={turn} transform={`rotate(${turn})`}><Waves loudness={sim.light} radii={[33, 42]} /></g>)
+  return (
+    <>
+      <g transform={upright}>{left}{right}</g>
+      <g className={sim.light > 0.03 ? 'buzzing' : undefined}>
+        <circle r="25" fill={sim.over ? '#59605f' : v('chip')} />
+        <circle r="25" fill={SHADE} />
+        <circle r="16.5" fill="none" stroke="#fff" strokeWidth="2" opacity=".28" />
+        <circle r="6.5" fill="#0b0d14" />
+        <circle r="6.5" fill="none" stroke="#fff" strokeWidth="2" opacity=".45" />
+      </g>
+    </>
+  )
+}
+
+/** Sound going to the right: one arc when it is quiet, two when it is loud. */
+function Waves({ loudness, radii }: { loudness: number; radii: [number, number] }) {
+  const seen = [6 * loudness, 2.5 * (loudness - 0.45)].map((share) => Math.max(0, Math.min(1, share)))
+  return (
+    <g className="waves">
+      {radii.map((r, i) => {
+        const [x, y] = [r * Math.cos(0.42), r * Math.sin(0.42)].map((n) => Number(n.toFixed(1)))
+        return seen[i] > 0 && <path key={r} d={`M${x} ${-y}A${r} ${r} 0 0 1 ${x} ${y}`} opacity={seen[i]} />
+      })}
+    </g>
+  )
+}
+
 function CapacitorPicture({ part, sim, upright, flow }: Inner) {
   return (
     <>
@@ -734,6 +778,21 @@ function LedSymbol({ sim, upright, flow }: Inner) {
   )
 }
 
+function BuzzerSymbol({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path d="M-60 0H-38V20H-11V4M11 4V20H38V0H60" />
+        <path d="M-24 4A24 24 0 0 1 24 4Z" fill={PAPER} />
+        <path d="M-50-21V-9M-56-15H-44" strokeWidth="2.5" />
+      </g>
+      {flow}
+      <g transform="translate(0 4) rotate(-90)"><Waves loudness={sim.light} radii={[32, 40]} /></g>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
 function CapacitorSymbol({ part, sim, upright, flow }: Inner) {
   return (
     <>
@@ -804,11 +863,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, led: LedPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, led: LedPicture, buzzer: BuzzerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, led: LedSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, led: LedSymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 

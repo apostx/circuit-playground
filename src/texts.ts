@@ -46,7 +46,9 @@ export const ui = {
   pause: 'Pause',
   resume: 'Continue',
   slow: 'Slow motion',
-  tape: 'The light over the last few seconds',
+  tape: 'The last few seconds',
+  mute: 'Turn the sound off',
+  unmute: 'Turn the sound on',
   bench: 'Table',
   xray: 'X-ray',
   sides: ['Top side', 'Bottom side'],
@@ -66,6 +68,7 @@ export const statusText = {
   measuring: 'Measuring',
   live: 'Disconnect the battery',
   blinking: 'Blinking',
+  beeping: 'Beeping',
   rattling: 'Switching too fast',
   short: 'Short circuit!',
   overload: 'Overload!',
@@ -92,6 +95,11 @@ export const reasonText = {
   unconnected: 'Some pads are not connected yet.',
   touching: 'These copper lines must not touch.',
   crossed: 'C and E of the transistor are swapped.',
+  backwards: 'The buzzer is connected backwards.',
+  noisy: 'The buzzer must be silent here.',
+  tooSoon: 'The buzzer beeps too soon.',
+  tooQuiet: 'The buzzer is too quiet.',
+  tooLoud: 'The buzzer is too loud.',
   turning: 'The motor must stand still here.',
   wrongWay: 'The motor turns the wrong way.',
   tooSlow: 'The motor gets too little current.',
@@ -114,6 +122,8 @@ export const lightText = {
   flash: 'flashes once',
   blink: 'blinks',
 }
+
+export const soundText = { silent: 'silent', beeps: 'beeps', quiet: 'beeps quietly', loud: 'beeps loudly' }
 
 export const turnText = { still: 'stands still', right: 'turns right', left: 'turns left' }
 
@@ -182,6 +192,12 @@ export const partText = {
     'An LED is a small light that needs very little current. Current can pass through it in only one direction.',
     'Turn the LED around. Now it blocks the current and stays dark.',
     'The + leg of the LED must face the + side of the battery. An LED also needs a resistor in its path. Without one, too much current flows and destroys the LED.',
+  ),
+  buzzer: explain(
+    'Buzzer',
+    'A buzzer turns electric current into sound. Current can enter it only at the + mark.',
+    'Close the switch to hear it. Then turn the buzzer around. Now it stays silent.',
+    'Inside the buzzer, a small plate moves back and forth very fast. This makes the air vibrate, and you hear a tone. A buzzer needs much less current than a lamp. With a resistor in its path, it gets quieter. Unlike an LED, it does not need a resistor to survive.',
   ),
   motor: explain(
     'Motor',

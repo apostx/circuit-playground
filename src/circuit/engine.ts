@@ -9,7 +9,7 @@ const PULL_IN = 3
 const DROP_OUT = 0.8
 const TRAVEL = 0.016
 
-// Seconds it takes a filament, an LED and the glow on the bench to follow a change.
+// Seconds it takes a filament, an LED (or a buzzer) and the glow on the bench to follow a change.
 const LAMP_LAG = 0.05
 const LED_LAG = 0.015
 const HALO_LAG = 0.2
@@ -60,7 +60,7 @@ export function rateOf(times: number[]): number | null {
 export class Engine {
   time = 0
   samples: Sample[] = []
-  /** Lamps and LEDs, in the order used by the samples. */
+  /** Lamps, LEDs and buzzers, in the order used by the samples. */
   lights: string[] = []
   sim: Sim = { status: 'open', parts: {}, wires: {} }
   /** Times at which a relay lever was pulled down, most recent last. */
@@ -87,7 +87,7 @@ export class Engine {
       for (const id of Object.keys(record)) if (!ids.has(id.split('.')[0])) delete record[id]
     }
     this.flow = Object.fromEntries(circuit.wires.map((w) => [w.id, this.flow[w.id] ?? 0]))
-    const lights = circuit.parts.filter((p) => p.type === 'lamp' || p.type === 'led').map((p) => p.id)
+    const lights = circuit.parts.filter((p) => p.type === 'lamp' || p.type === 'led' || p.type === 'buzzer').map((p) => p.id)
     if (lights.join() !== this.lights.join()) this.samples = []
     this.lights = lights
   }
@@ -100,16 +100,20 @@ export class Engine {
     if (steps > 0) this.publish()
   }
 
-  /** Flashes per second of the fastest blinking light, or null when nothing blinks. */
-  get rate(): number | null {
-    let best: number | null = null
+  /** The light or buzzer that goes on and off fastest, and how often per second. Null when nothing blinks or beeps. */
+  get pulse(): { id: string; rate: number } | null {
+    let best: { id: string; rate: number } | null = null
     for (let i = 0; i < this.lights.length; i++) {
       const times = flashes(this.samples, i)
       const rate = rateOf(times)
       if (rate === null || this.time - times[times.length - 1] > 1.8 / rate) continue
-      if (best === null || rate > best) best = rate
+      if (best === null || rate > best.rate) best = { id: this.lights[i], rate }
     }
     return best
+  }
+
+  get rate(): number | null {
+    return this.pulse?.rate ?? null
   }
 
   get rattling(): boolean {
@@ -147,8 +151,8 @@ export class Engine {
       this.heat[p.id] = Math.max(0, Math.min(HEAT_MAX, (this.heat[p.id] ?? 0) + (now.over ? dt : -dt)))
       now.over = this.heat[p.id] > (surges || p.type !== 'battery' ? HEAT_LIMIT : 0)
       if (was) {
-        now.light = follow(was.light, now.light, p.type === 'led' ? LED_LAG : LAMP_LAG)
-        now.halo = follow(was.halo, now.light, HALO_LAG)
+        now.light = follow(was.light, now.light, p.type === 'lamp' ? LAMP_LAG : LED_LAG)
+        if (p.type !== 'buzzer') now.halo = follow(was.halo, now.light, HALO_LAG)
         now.speed = follow(was.speed, now.speed, MOTOR_LAG)
         now.current = follow(was.current, now.current, CURRENT_LAG)
         now.contact = follow(was.contact, now.contact, CURRENT_LAG)
@@ -173,7 +177,8 @@ export class Engine {
     )
     let status: Status = statusOf(this.circuit, parts)
     const calm = status === 'closed' || status === 'open' || status === 'stored' || status === 'measuring'
-    if (calm && this.rate !== null) status = 'blinking'
+    const { pulse } = this
+    if (calm && pulse) status = this.circuit.parts.some((p) => p.id === pulse.id && p.type === 'buzzer') ? 'beeping' : 'blinking'
     else if (calm && rattling) status = 'rattling'
     const short = status === 'short'
     const wires = Object.fromEntries(
