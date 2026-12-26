@@ -251,7 +251,7 @@ describe('saved boards', () => {
 it('survives scribbling', () => {
   let seed = 7
   const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n
-  const types = ['lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'battery', 'meter'] as const
+  const types = ['lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'transistor', 'battery', 'meter'] as const
   for (let round = 0; round < 12; round++) {
     let c: Circuit = EMPTY_PCB
     const { cols, rows } = EMPTY_PCB.pcb!

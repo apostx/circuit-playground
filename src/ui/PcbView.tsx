@@ -46,7 +46,7 @@ export const tipsOf = ([plus, minus]: Placement['leads']): Point[] => [plus.poin
 export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', held?: HeldProbe | null): Placement {
   if (part.type === 'meter') return meterOn(b, part, meters, held)
   const pads = part.pads!.map((p) => positionOf(b, p))
-  const [p, q] = pads
+  const [p, q, e] = pads
   const mid = middleOf(b, part.pads!)
   const angle = turnOf(b, part.pads!)
   const upright = angle % 180 === 90
@@ -74,6 +74,13 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
       return { body: mid, half: { x: 21, y: 21 }, light: mid, angle: 0, leads: legs(6) }
     case 'button':
       return { body: mid, half: { x: 18, y: 18 }, light: mid, angle, leads: legs(16) }
+    case 'transistor': {
+      // Between C and E, moved away from the pad of B so that lines can still reach it.
+      const [ux, uy] = [Math.sign(e.x - p.x), Math.sign(e.y - p.y)]
+      const body = { x: (p.x + e.x) / 2 + 5 * uy, y: (p.y + e.y) / 2 - 5 * ux }
+      const leg = (pad: Point, along: number, across: number) => straight(pad, { x: body.x + ux * along - uy * across, y: body.y + uy * along + ux * across })
+      return { body, half: upright ? { x: 15, y: 19 } : { x: 19, y: 15 }, light: body, angle: angle - 90, leads: [leg(p, -14, 4), leg(q, 0, 10), leg(e, 14, 4)] }
+    }
     case 'relay':
       return { body: mid, half: { x: 34, y: 34 }, light: mid, angle, leads: legs(0) }
     default:
@@ -155,6 +162,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
               : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
         )}
         {circuit.parts.map((p) => (p.type === 'battery' || p.type === 'led' || p.type === 'capacitor' || p.type === 'motor') && <Polarity key={p.id} part={p} b={b} />)}
+        {circuit.parts.map((p) => p.type === 'transistor' && <LegNames key={p.id} part={p} b={b} />)}
       </g>
 
       {check?.rats.map(({ net, from, to }) => {
@@ -225,6 +233,18 @@ function Polarity({ part, b }: { part: Part; b: Pcb }) {
     return `M${x - 3.5} ${y}h7${plus ? `M${x} ${y - 3.5}v7` : ''}`
   }
   return <path d={mark(p, q, true) + (part.type === 'battery' ? mark(q, p, false) : '')} />
+}
+
+/** Printed next to the pads of a transistor, at a corner where a line rarely passes. */
+function LegNames({ part, b }: { part: Part; b: Pcb }) {
+  const pads = part.pads!.map((point) => positionOf(b, point))
+  const [ux, uy] = [Math.sign(pads[2].x - pads[0].x), Math.sign(pads[2].y - pads[0].y)]
+  // Along the row from C to E, and across it towards B.
+  const spots = [[-10, -13], [-14, 5], [10, -13]]
+  return pads.map((p, pin) => {
+    const [along, across] = spots[pin]
+    return <text key={pin} className="leg-name" x={p.x + ux * along - uy * across} y={p.y + uy * along + ux * across + 4}>{'CBE'[pin]}</text>
+  })
 }
 
 /** The legs of a relay reach from the pads to its narrower case. */

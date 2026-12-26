@@ -815,6 +815,86 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Transistors',
+    levels: [
+      {
+        id: 'small-current',
+        title: 'Small current',
+        task: 'Use the small current to turn on the lamp.',
+        learned: 'A small current into B opens the way for the large current from C to E.',
+        start: {
+          parts: [
+            part('b1', 'battery', -240, 0, 90), part('p1', 'button', -100, -120), part('r1', 'resistor', -20, 20, 0, { ohms: 1000 }),
+            part('t1', 'transistor', 140, 20), part('l1', 'lamp', 160, -120, 90),
+          ],
+          wires: wires('b1.0 p1.0', 'p1.1 r1.0', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, button: 1, resistor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['bright'] },
+        ],
+        introduces: 'transistor',
+        hint: { kind: 'connect', from: ['r1', 1], to: ['t1', 1] },
+      },
+      {
+        id: 'door-alarm',
+        title: 'Door alarm',
+        task: 'Each switch is a door. Light the lamp when one opens.',
+        learned: 'While both doors are closed, the small current goes around B, so the transistor stays off.',
+        start: {
+          parts: [
+            part('b1', 'battery', -240, 0, 90), part('r1', 'resistor', 0, -20, 0, { ohms: 1000 }), part('t1', 'transistor', 140, -20), part('l1', 'lamp', 160, -160, 90),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, switch: 2, resistor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { switches: [true, true], lamps: ['dark'] },
+          { switches: [false, true], lamps: ['bright'] },
+          { switches: [true, false], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'other-lamp',
+        title: 'The other lamp',
+        task: 'The second lamp must be lit until you press the button.',
+        learned: 'The pressed button takes the small current away from B. So the second lamp goes out when the first one lights up.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, -20, 90), part('l1', 'lamp', -120, -100, 90), part('p1', 'button', -120, 40, 90),
+            part('t1', 'transistor', 160, 0), part('l2', 'lamp', 180, -140, 90),
+          ],
+          wires: wires('b1.0 l1.0', 'l1.1 p1.0', 'p1.1 b1.1', 'b1.0 l2.0', 'l2.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, button: 1, resistor: 1, transistor: 1, lamp: 2 },
+        rows: [
+          { buttons: [false], lamps: ['dark', 'bright'] },
+          { buttons: [true], lamps: ['bright', 'dark'] },
+        ],
+      },
+      {
+        id: 'stairway',
+        title: 'Stairway light',
+        task: 'The lamp must stay on for 2 seconds after you let go.',
+        learned: 'The capacitor only has to supply the small current into B. That is why it lasts so long.',
+        start: {
+          parts: [
+            part('b1', 'battery', -240, 0, 90), part('p1', 'button', -100, -120), part('r1', 'resistor', -20, 20, 0, { ohms: 1000 }),
+            part('t1', 'transistor', 140, 20), part('l1', 'lamp', 160, -120, 90),
+          ],
+          wires: wires('b1.0 p1.0', 'p1.1 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, button: 1, resistor: 1, transistor: 1, lamp: 1, capacitor: 1 },
+        rows: [
+          { buttons: [false], lamps: ['dark'] },
+          { buttons: [true], lamps: ['bright'] },
+          { buttons: [false], lamps: ['fading'], glow: 2 },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Breadboard',
     levels: [
       {

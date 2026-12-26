@@ -360,6 +360,42 @@ export function CapacitorBody({ sim }: { sim: PartSim }) {
   )
 }
 
+/** The names of the legs, next to where they leave the body. They stay readable however the part is turned. */
+const LEGS = ['C', 'B', 'E']
+const legNames = (upright: string, spots: [number, number][]) =>
+  LEGS.map((name, i) => <text key={name} className="value small" transform={`translate(${spots[i]}) ${upright} translate(0 5)`}>{name}</text>)
+
+function TransistorPicture({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g className="plate">
+        <path d="M20-60V-46M-60 0H-46M20 46V60" stroke={v('copper')} strokeWidth="8" />
+        <Tile x={-50} y={-50} w={100} h={100} />
+      </g>
+      <path d="M20-50V50M-50 0H0" stroke={METAL} strokeWidth="5" />
+      {legNames(upright, [[2, -39], [-32, -15], [2, 39]])}
+      <g transform="translate(12 0)"><TransistorBody sim={sim} /></g>
+      {flow}
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+const CASE = 'M-15-28H-2A28 28 0 0 1-2 28H-15A6 6 0 0 1-21 22V-22A6 6 0 0 1-15-28Z'
+
+/** Seen from above. The base current pulls a gate aside and clears the way from C at the top to E at the bottom. */
+export function TransistorBody({ sim, flip }: { sim: PartSim; flip?: boolean }) {
+  return (
+    <g transform={flip ? 'scale(1 -1)' : undefined}>
+      <path d={CASE} fill={sim.over ? '#59605f' : v('chip')} />
+      <path d={CASE} fill={SHADE} />
+      <path d="M8-17V17M-13 0H8" stroke={v('window')} strokeWidth="13" strokeLinecap="round" />
+      <path className="lit" d="M8-17V17" stroke={v('charge')} strokeWidth="8" strokeLinecap="round" opacity={sim.over ? 0 : sim.open} />
+      <path className="gate" d="M-13 0H9" stroke={v('knob')} strokeWidth="9" strokeLinecap="round" style={{ transform: `scaleX(${1 - 0.62 * sim.open})`, transformOrigin: '-13px 0' }} />
+    </g>
+  )
+}
+
 const LEVER_ANGLE = 21.8
 
 function RelayPicture({ sim, flow }: Inner) {
@@ -599,6 +635,22 @@ function RelaySymbol({ sim, flow }: Inner) {
   )
 }
 
+function TransistorSymbol({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <circle cx="8" r="31" fill={PAPER} strokeWidth="2" />
+        <path d="M-60 0H-6M20-60V-24L-6-9M-6 9L20 24V60" />
+        <path d="M-6-18V18" strokeWidth="5.5" strokeLinecap="butt" />
+        <path d="M17 22.5L3.5 21L9.5 11.5Z" fill={INK} strokeWidth="1.5" />
+      </g>
+      {flow}
+      {legNames(upright, [[36, -40], [-38, -13], [36, 40]])}
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
 function MeterSymbol({ part, sim, upright, flow }: Inner) {
   const { digits, unit } = display(part, sim)
   return (
@@ -619,11 +671,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 
 const PICTURE = {
   battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, led: LedPicture, motor: MotorPicture,
-  capacitor: CapacitorPicture, relay: RelayPicture, meter: MeterPicture,
+  capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
   battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, led: LedSymbol, motor: MotorSymbol,
-  capacitor: CapacitorSymbol, relay: RelaySymbol, meter: MeterSymbol,
+  capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 
 /** Shared gradients. Every theme sets their strength with its own variables. */

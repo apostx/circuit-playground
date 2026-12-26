@@ -37,11 +37,12 @@ const CROP: Record<PartType, string> = {
   motor: '-35 -35 70 70',
   capacitor: '-54 -42 108 88',
   relay: '-92 -78 184 156',
+  transistor: '-74 -63 148 126',
   meter: '-84 -70 168 140',
 }
 
 /** Parts that do not fit into the usual frame. */
-const LARGE: PartType[] = ['relay', 'meter']
+const LARGE: PartType[] = ['relay', 'transistor', 'meter']
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
 export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms = DEFAULT_OHMS, unmarked, rot = 0, turn = 'still', reading = '0 V', tight = false }: Props) {
@@ -56,7 +57,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
       })}
-      <PartArt part={part} sim={{ ...IDLE, light: amount, over, speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
+      <PartArt part={part} sim={{ ...IDLE, light: amount, over, open: type === 'transistor' ? amount : 0, speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
       {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
       {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (

@@ -1,6 +1,6 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
-import { DEFAULT_OHMS, DEFAULT_UF, RELAY, type Circuit, type Part } from './types'
+import { DEFAULT_OHMS, DEFAULT_UF, RELAY, TRANSISTOR, type Circuit, type Part } from './types'
 
 export const BATTERY_VOLTS = 4.5
 export const BATTERY_OHMS = 0.1
@@ -30,7 +30,20 @@ const LED_IS = 0.01 * Math.exp(-1.9 / LED_NVT)
 const LED_SERIES_OHMS = 8
 // Far below anything visible, yet large enough next to the wires to stay above rounding noise.
 const LED_LEAK = 1e-6
-const LED_VCRIT = LED_NVT * Math.log(LED_NVT / (Math.SQRT2 * LED_IS))
+
+// A small NPN transistor (Ebers-Moll model): about 0.7 V at the base, and up to 200 times the base current through the collector.
+const BJT_VT = 0.026
+const BJT_IS = 2e-13
+const GAIN = 200
+/** Connected the wrong way round it hardly amplifies. */
+const REVERSE_GAIN = 5
+const BASE_OHMS = 10
+// A base without a wire must stay off, so far less leaks in than out.
+const BASE_LEAK = 1e-6
+const COLLECTOR_LEAK = 1e-9
+
+/** Currents below this are rounding errors. */
+const NOISE_AMPS = 1e-10
 
 /** What the parts remember from one moment to the next. Without it, capacitors block and relays rest. */
 export interface Memory {
@@ -40,16 +53,18 @@ export interface Memory {
   charge: Record<string, number>
   /** Relays whose lever is held down by the coil. */
   pulled: Record<string, boolean>
-  /** Last LED junction voltages, a good first guess for the next step. */
+  /** Last junction voltages of LEDs and transistors. They are a good first guess, and they decide which of two stable states goes on. */
   junction: Record<string, number>
 }
 
 export interface PartReading {
-  /** Current from pin 0 to pin 1, in amperes. For a relay, the current through its coil. */
+  /** Current from pin 0 to pin 1, in amperes. For a relay, the current through its coil. For a transistor, into its collector. */
   current: number
   volts: number
   /** Relays only: current from the lever into the contact it touches. */
   contact?: number
+  /** Transistors only: current into the base. Together with the collector current it leaves through the emitter. */
+  base?: number
   /** Multimeters on Ω only: infinite without a path, not a number when something else pushes current. */
   ohms?: number
 }
@@ -76,13 +91,44 @@ const meterOhms = (p: Part) => (p.mode === 'A' ? AMMETER_OHMS : VOLTMETER_OHMS)
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
 const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
 
-/** Gaussian elimination in place. Circuit matrices are mostly zeros, so skipping them saves most of the work. */
-function solveLinear(m: Float64Array, rhs: Float64Array, n: number): boolean {
+/** Lets current through in one direction only, and more of it the higher the voltage. */
+interface Diode {
+  nvt: number
+  is: number
+  /** From here on the current rises so steeply that the search has to take small steps. */
+  critical: number
+}
+
+const diode = (nvt: number, is: number): Diode => ({ nvt, is, critical: nvt * Math.log(nvt / (Math.SQRT2 * is)) })
+const LED = diode(LED_NVT, LED_IS)
+const SILICON = diode(BJT_VT, BJT_IS)
+
+interface Junction {
+  key: string
+  a: number
+  b: number
+  diode: Diode
+  /** Share of the diode current that really flows through this junction. */
+  share: number
+  leak: number
+  v: number
+}
+
+/** Current and slope of a diode at a voltage. */
+const diodeAt = ({ nvt, is }: Diode, v: number) => {
+  const e = Math.exp(v / nvt)
+  return { i: is * (e - 1), g: (is / nvt) * e }
+}
+
+/** Gaussian elimination in place. Circuit matrices are mostly zeros, so skipping them saves most of the work. Returns the sign of the determinant, or 0 without a solution. */
+function solveLinear(m: Float64Array, rhs: Float64Array, n: number): number {
+  let sign = 1
   for (let col = 0; col < n; col++) {
     let pivot = col
     for (let r = col + 1; r < n; r++) if (Math.abs(m[r * n + col]) > Math.abs(m[pivot * n + col])) pivot = r
-    if (Math.abs(m[pivot * n + col]) < 1e-15) return false
+    if (Math.abs(m[pivot * n + col]) < 1e-15) return 0
     if (pivot !== col) {
+      sign = -sign
       for (let c = col; c < n; c++) {
         const t = m[col * n + c]
         m[col * n + c] = m[pivot * n + c]
@@ -92,6 +138,7 @@ function solveLinear(m: Float64Array, rhs: Float64Array, n: number): boolean {
       rhs[col] = rhs[pivot]
       rhs[pivot] = t
     }
+    if (m[col * n + col] < 0) sign = -sign
     for (let r = col + 1; r < n; r++) {
       const f = m[r * n + col] / m[col * n + col]
       if (f === 0) continue
@@ -102,17 +149,17 @@ function solveLinear(m: Float64Array, rhs: Float64Array, n: number): boolean {
   for (let r = n - 1; r >= 0; r--) {
     for (let c = r + 1; c < n; c++) rhs[r] -= m[r * n + c] * rhs[c]
     rhs[r] /= m[r * n + r]
-    if (!Number.isFinite(rhs[r])) return false
+    if (!Number.isFinite(rhs[r])) return 0
   }
-  return true
+  return sign
 }
 
 /** SPICE-style step limiting keeps the exponential from overshooting. */
-function limitJunction(next: number, previous: number): number {
-  if (next <= LED_VCRIT || Math.abs(next - previous) <= 2 * LED_NVT) return next
-  if (previous <= 0) return LED_NVT * Math.log(next / LED_NVT)
-  const arg = 1 + (next - previous) / LED_NVT
-  return arg > 0 ? previous + LED_NVT * Math.log(arg) : LED_VCRIT
+function limitJunction(next: number, previous: number, { nvt, critical }: Diode): number {
+  if (next <= critical || Math.abs(next - previous) <= 2 * nvt) return next
+  if (previous <= 0) return nvt * Math.log(next / nvt)
+  const arg = 1 + (next - previous) / nvt
+  return arg > 0 ? previous + nvt * Math.log(arg) : critical
 }
 
 /**
@@ -135,7 +182,7 @@ function resistance({ volts, current }: PartReading): number {
   return volts >= -current * OPEN_OHMS ? Infinity : Math.max(0, volts / -current)
 }
 
-/** Nodal analysis with Newton iteration for LEDs and backward Euler for capacitors. */
+/** Nodal analysis with Newton iteration for LEDs and transistors, and backward Euler for capacitors. */
 function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solution {
   const node = new Map<string, number>()
   const name = (id: string) => void (node.has(id) || node.set(id, node.size))
@@ -145,7 +192,14 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
 
   const linear: Conductor[] = []
   const add = (a: number, b: number, g: number, source = 0) => linear.push({ a, b, g, source })
-  const leds: { part: Part; a: number; mid: number; b: number; v: number }[] = []
+  const leds: { part: Part; a: number; mid: number }[] = []
+  const transistors: { part: Part; inner: number; collector: number; emitter: number; be: Junction; bc: Junction }[] = []
+  const junctions: Junction[] = []
+  const junctionOf = (key: string, a: number, b: number, diode: Diode, share: number, leak: number) => {
+    const j: Junction = { key, a, b, diode, share, leak, v: memory?.junction[key] ?? 0 }
+    junctions.push(j)
+    return j
+  }
   let n = node.size
 
   // After an endless step every capacitor is full and blocks.
@@ -170,7 +224,17 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     } else if (p.type === 'led') {
       const mid = n++
       add(a, mid, 1 / LED_SERIES_OHMS)
-      leds.push({ part: p, a, mid, b, v: memory?.junction[p.id] ?? 0 })
+      leds.push({ part: p, a, mid })
+      junctionOf(p.id, mid, b, LED, 1, LED_LEAK)
+    } else if (p.type === 'transistor') {
+      const inner = n++
+      const [collector, emitter] = [pin(p, TRANSISTOR.collector), pin(p, TRANSISTOR.emitter)]
+      add(pin(p, TRANSISTOR.base), inner, 1 / BASE_OHMS)
+      transistors.push({
+        part: p, inner, collector, emitter,
+        be: junctionOf(`${p.id}.be`, inner, emitter, SILICON, 1 / GAIN, BASE_LEAK),
+        bc: junctionOf(`${p.id}.bc`, inner, collector, SILICON, 1 / REVERSE_GAIN, COLLECTOR_LEAK),
+      })
     }
   }
   const wireEnds = circuit.wires.map((w) => ({ id: w.id, a: node.get(endNode(w.a))!, b: node.get(endNode(w.b))!, fault: w.fault }))
@@ -181,9 +245,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   const root = Array.from({ length: n }, (_, i) => i)
   const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])))
   for (const c of linear) root[find(c.a)] = find(c.b)
-  for (const d of leds) root[find(d.mid)] = find(d.b)
-  const grounds: number[] = []
-  for (let i = 0; i < n; i++) if (find(i) === i) grounds.push(i)
+  for (const j of junctions) root[find(j.a)] = find(j.b)
 
   const stamp = (m: Float64Array, rhs: Float64Array, a: number, b: number, g: number, source: number) => {
     m[a * n + a] += g
@@ -196,30 +258,71 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   const baseM = new Float64Array(n * n)
   const baseRhs = new Float64Array(n)
   for (const c of linear) stamp(baseM, baseRhs, c.a, c.b, c.g, c.source)
+  // A leg that hangs loose is a poor reference: everything else would be measured through its tiny leak.
+  const best = new Map<number, number>()
+  for (let i = 0; i < n; i++) {
+    const other = best.get(find(i))
+    if (other === undefined || baseM[i * n + i] > baseM[other * n + other]) best.set(find(i), i)
+  }
+  const grounds = [...best.values()]
 
   let volts = new Float64Array(n)
-  let converged = false
-  for (let round = 0; round < 300 && !converged; round++) {
-    const m = baseM.slice()
-    const rhs = baseRhs.slice()
-    for (const d of leds) {
-      const e = Math.exp(d.v / LED_NVT)
-      const g = (LED_IS / LED_NVT) * e + LED_LEAK
-      const i = LED_IS * (e - 1) + LED_LEAK * d.v
-      stamp(m, rhs, d.mid, d.b, g, g * d.v - i)
+  /** Looks for a state in which all currents add up, starting from the present junction voltages. */
+  const settle = (rounds: number): 'stable' | 'unstable' | null => {
+    for (let round = 0; round < rounds; round++) {
+      const m = baseM.slice()
+      const rhs = baseRhs.slice()
+      for (const j of junctions) {
+        const { i, g } = diodeAt(j.diode, j.v)
+        const slope = j.share * g + j.leak
+        stamp(m, rhs, j.a, j.b, slope, slope * j.v - (j.share * i + j.leak * j.v))
+      }
+      // The base current opens the way from the collector to the emitter.
+      for (const { inner, collector, emitter, be, bc } of transistors) {
+        const [forward, backward] = [diodeAt(SILICON, be.v), diodeAt(SILICON, bc.v)]
+        const rest = forward.i - forward.g * be.v - (backward.i - backward.g * bc.v)
+        for (const [at, sign] of [[collector, 1], [emitter, -1]]) {
+          m[at * n + inner] += sign * (forward.g - backward.g)
+          m[at * n + emitter] -= sign * forward.g
+          m[at * n + collector] += sign * backward.g
+          rhs[at] -= sign * rest
+        }
+      }
+      for (const i of grounds) {
+        m.fill(0, i * n, (i + 1) * n)
+        m[i * n + i] = 1
+        rhs[i] = 0
+      }
+      const sign = solveLinear(m, rhs, n)
+      if (sign === 0) return null
+      volts = rhs
+      let converged = true
+      for (const j of junctions) {
+        const v = limitJunction(volts[j.a] - volts[j.b], j.v, j.diode)
+        const error = Math.abs(v - j.v)
+        // On a loose leg even rounding noise moves the voltage, but it moves no current.
+        if (error > 1e-6 && error * (diodeAt(j.diode, Math.max(v, j.v)).g + j.leak) > NOISE_AMPS) converged = false
+        j.v = v
+      }
+      if (converged) return sign > 0 ? 'stable' : 'unstable'
     }
-    for (const i of grounds) {
-      m.fill(0, i * n, (i + 1) * n)
-      m[i * n + i] = 1
-      rhs[i] = 0
+    return null
+  }
+
+  const pair = transistors.length > 1
+  let state = settle(pair ? 60 : 300)
+  if (pair && state !== 'stable') {
+    // Two transistors can hold each other on or off. In between they only balance, like a pencil on its tip, and the
+    // smallest push decides. So one after the other gets that push.
+    const balance = state && { volts, at: junctions.map((j) => j.v) }
+    for (let i = 0; i < transistors.length && state !== 'stable'; i++) {
+      for (const j of junctions) if (j.diode === SILICON) j.v = j === transistors[i].be ? 0.75 : 0
+      state = settle(300)
     }
-    if (!solveLinear(m, rhs, n)) break
-    volts = rhs
-    converged = true
-    for (const d of leds) {
-      const v = limitJunction(volts[d.mid] - volts[d.b], d.v)
-      if (Math.abs(v - d.v) > 1e-6) converged = false
-      d.v = v
+    if (state !== 'stable' && balance) {
+      state = 'unstable'
+      volts = balance.volts
+      junctions.forEach((j, i) => (j.v = balance.at[i]))
     }
   }
 
@@ -242,14 +345,20 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     parts[p.id] = reading
   }
   const junction: Solution['junction'] = {}
-  for (const d of leds) {
-    parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / LED_SERIES_OHMS
-    junction[d.part.id] = d.v
+  for (const j of junctions) junction[j.key] = j.v
+  for (const d of leds) parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / LED_SERIES_OHMS
+  for (const { part: p, inner, collector, emitter, be, bc } of transistors) {
+    const [forward, backward] = [diodeAt(SILICON, be.v).i, diodeAt(SILICON, bc.v).i]
+    parts[p.id] = {
+      volts: volts[collector] - volts[emitter],
+      current: forward - backward - bc.share * backward - bc.leak * bc.v,
+      base: (volts[pin(p, TRANSISTOR.base)] - volts[inner]) / BASE_OHMS,
+    }
   }
 
   const wires: Solution['wires'] = {}
   for (const w of wireEnds) {
     wires[w.id] = conducts(w) ? (volts[w.a] - volts[w.b]) / WIRE_OHMS : 0
   }
-  return { ok: converged, parts, wires, junction }
+  return { ok: state !== null, parts, wires, junction }
 }

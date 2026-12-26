@@ -38,7 +38,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'crossed' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -142,24 +142,34 @@ export interface Trace {
   danger: Status | null
   lights: string[]
   samples: Sample[]
+  /** The lights after some more waiting. A slow fade may take longer than anyone wants to watch. */
+  later?: number[]
   /** A relay switched itself on and off too fast to see. */
   rattling: boolean
+  /** A transistor sits the wrong way round, so it stops the large current. */
+  crossed: boolean
 }
+
+const isCrossed = (sim: Sim, circuit: Circuit) => circuit.parts.some((p) => p.type === 'transistor' && partSim(sim, p.id).reversed)
 
 const still = (sim: Sim, circuit: Circuit): Trace => {
   const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led')]
   const light = lights.map((id) => partSim(sim, id).light)
   return {
-    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false,
+    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, crossed: isCrossed(sim, circuit),
     samples: [{ t: 0, light }, { t: 100, light }],
   }
 }
 
-/** Holds one state after the other on the same running circuit, so charge carries over as it would by hand. */
-export function watch(states: { circuit: Circuit; seconds: number }[]): Trace[] {
+/** How long a light may take to become dimmer when nobody waits for it, and how much dimmer that has to be. */
+const PATIENCE = 30
+const FADED = 0.97
+
+/** Holds one state after the other on the same running circuit, so charge carries over as it would by hand. With `fades`, the last one goes on until its lights fade. */
+export function watch(states: { circuit: Circuit; seconds: number }[], fades = false): Trace[] {
   if (!states.some((s) => isTimed(s.circuit))) return states.map((s) => still(simulate(s.circuit), s.circuit))
   const engine = new Engine(states[0].circuit)
-  return states.map(({ circuit, seconds }) => {
+  return states.map(({ circuit, seconds }, n) => {
     engine.load(circuit)
     const from = engine.time
     let danger: Status | null = null
@@ -169,10 +179,15 @@ export function watch(states: { circuit: Circuit; seconds: number }[]): Trace[] 
       if (UNSAFE.includes(engine.sim.status)) danger ??= engine.sim.status
       rattling ||= engine.rattling
     }
-    return {
-      end: engine.sim, danger, rattling, lights: engine.lights,
-      samples: engine.samples.filter((s) => s.t > from).map((s) => ({ t: s.t - from, light: s.light })),
+    const samples = engine.samples.filter((s) => s.t > from).map((s) => ({ t: s.t - from, light: s.light }))
+    const trace: Trace = { end: engine.sim, danger, rattling, crossed: isCrossed(engine.sim, circuit), lights: engine.lights, samples }
+    if (fades && n === states.length - 1) {
+      const now = () => engine.samples.at(-1)?.light ?? []
+      const faded = () => now().every((light, i) => light < VISIBLE || light < FADED * samples[0].light[i])
+      while (!faded() && engine.time < from + seconds + PATIENCE && engine.sim.status !== 'unknown') engine.run(0.5, 0.02)
+      trace.later = now()
     }
+    return trace
   })
 }
 
@@ -183,6 +198,7 @@ function explain(trace: Trace, id: string, expected: Light): Reason {
   if (expected === 'dark') return 'bypass'
   if (part.light < DARK_BELOW) {
     if (part.reversed) return 'reversed'
+    if (trace.crossed) return 'crossed'
     return Math.abs(part.current) > FLOW_MIN ? 'tooDim' : 'gap'
   }
   return expected === 'dim' ? 'tooBright' : 'tooDim'
@@ -202,7 +218,7 @@ export function judge(trace: Trace, id: string, expected: Light, glow = DEFAULT_
     case 'fading': {
       if (danger) return danger
       if (samples.some((s) => s.t <= glow && s.light[index] < VISIBLE)) return 'tooShort'
-      return last < 0.97 * values[0] ? null : 'staysOn'
+      return Math.min(last, trace.later?.[index] ?? last) < FADED * values[0] ? null : 'staysOn'
     }
     case 'flash':
       if (danger) return danger
@@ -235,6 +251,7 @@ function judgeMotor(trace: Trace, id: string, expected: Turn): Reason | null {
   if (trace.danger) return dangerReason(trace.danger)
   const { speed, current } = partSim(trace.end, id)
   if (expected === 'still') return Math.abs(speed) < STILL_BELOW ? null : 'turning'
+  if (Math.abs(speed) < TURNS && trace.crossed) return 'crossed'
   if (Math.abs(speed) < TURNS) return Math.abs(current) > FLOW_MIN ? 'tooSlow' : 'gap'
   return speed > 0 === (expected === 'right') ? null : 'wrongWay'
 }
@@ -341,7 +358,7 @@ function operate(circuit: Circuit, rows: Row[]): Report {
     let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
       const roles = { ...natural, ...hand, lamps }
-      if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })))
+      if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })), !!rows.at(-1) && lightsOf(rows.at(-1)!).includes('fading'))
       const results = traces.map((trace, i) => checkRow(trace, circuit, rows[i], roles))
       const safe: Verdict = traces.some((t) => t.danger)
         ? 'fail'

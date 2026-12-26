@@ -17,6 +17,8 @@ interface Shape {
 
 const LEFT: Point = { x: -1, y: 0 }
 const RIGHT: Point = { x: 1, y: 0 }
+const UP: Point = { x: 0, y: -1 }
+const DOWN: Point = { x: 0, y: 1 }
 
 /** A pin at each end of the part's own x axis. */
 const TWO_PINS: Shape = {
@@ -44,6 +46,12 @@ const SHAPES: Record<PartType, Shape> = {
     ],
     body: { x: 72, y: 60 },
     reach: { x: 80, y: 60 },
+  },
+  // As in a schematic: the base on the left, the path that it controls from top to bottom.
+  transistor: {
+    pins: [{ x: 20, y: -60, out: UP }, { x: -60, y: 0, out: LEFT }, { x: 20, y: 60, out: DOWN }],
+    body: { x: 52, y: 52 },
+    reach: { x: 60, y: 60 },
   },
   // Square, because its display always stands upright.
   meter: {

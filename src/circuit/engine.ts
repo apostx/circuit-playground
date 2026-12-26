@@ -83,7 +83,8 @@ export class Engine {
     this.circuit = circuit
     const ids = new Set(circuit.parts.map((p) => p.id))
     for (const record of [this.memory.charge, this.memory.pulled, this.memory.junction, this.travel, this.heat, this.shown]) {
-      for (const id of Object.keys(record)) if (!ids.has(id)) delete record[id]
+      // Transistors have two junctions, as in "t1.be".
+      for (const id of Object.keys(record)) if (!ids.has(id.split('.')[0])) delete record[id]
     }
     this.flow = Object.fromEntries(circuit.wires.map((w) => [w.id, this.flow[w.id] ?? 0]))
     const lights = circuit.parts.filter((p) => p.type === 'lamp' || p.type === 'led').map((p) => p.id)
@@ -151,6 +152,7 @@ export class Engine {
         now.speed = follow(was.speed, now.speed, MOTOR_LAG)
         now.current = follow(was.current, now.current, CURRENT_LAG)
         now.contact = follow(was.contact, now.contact, CURRENT_LAG)
+        now.base = follow(was.base, now.base, CURRENT_LAG)
       }
       this.shown[p.id] = now
     }

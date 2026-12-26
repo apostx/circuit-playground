@@ -213,6 +213,20 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     { ...l.start, wires: wires('b1.0 p1.0', 'p1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.4 k1.0', 'k1.4 l1.0', 'l1.1 b1.1') },
   ],
   'start-stop': (l) => [more(l.start, [p2], 'k1.0 p2.0', 'p2.1 k1.1'), more(l.start, [p2], 'r1.1 p2.0', 'p2.1 b1.1')],
+  'small-current': (l) => [
+    more(l.start, [], 'r1.1 t1.1'),
+    // The lamp below the transistor instead of above it stays too dim, but the button may also be behind the resistor.
+    make(l, [], 'b1.0 r1.0', 'r1.1 p1.0', 'p1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+  ],
+  'door-alarm': (l) => [
+    more(l.start, [s1, s2], 't1.1 s1.0', 's1.1 s2.0', 's2.1 b1.1'),
+    more(l.start, [s1, s2], 'r1.1 s2.1', 's2.0 s1.0', 's1.1 t1.2'),
+  ],
+  'other-lamp': (l) => [more(l.start, [extra('r1', 'resistor', { ohms: 1000 })], 'l1.1 r1.0', 'r1.1 t1.1')],
+  stairway: (l) => [
+    ...[1000, 2200, 4700, 10000].map((uf) => more(l.start, [extra('c1', 'capacitor', { uf })], 'r1.0 c1.0', 'c1.1 b1.1')),
+    more(l.start, [extra('c1', 'capacitor', { uf: 4700 })], 'p1.1 c1.0', 'c1.1 t1.2'),
+  ],
   'motor-turn': (l) => [flipPart(l.start, 'e1'), flipPart(l.start, 'b1'), make(l, [], 'b1.0 e1.1', 'e1.0 b1.1')],
   'two-ways': (l) => {
     const b2 = extra('b2', 'battery')
@@ -572,6 +586,43 @@ describe('evaluator feedback', () => {
     const light = build('direction-light')
     const other = more(light.start, [extra('r1', 'resistor', { ohms: 220 }), extra('d1', 'led')], 'e1.0 r1.0', 'r1.1 d1.1', 'd1.0 e1.1')
     expect(run(light, other).passed).toBe(false)
+  })
+
+  it('knows what goes wrong with a transistor', () => {
+    const small = build('small-current')
+    const row = { row: 1 }
+    // Straight from the button into the base, nothing limits the current.
+    expect(run(small, more(small.start, [], 'p1.1 t1.1')).failure).toEqual({ ...row, reason: 'overload' })
+    expect(run(small, small.start).failure).toEqual({ ...row, reason: 'gap' })
+    const swapped = make(small, [], 'b1.0 p1.0', 'p1.1 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.2', 't1.0 b1.1')
+    expect(run(small, swapped).failure).toEqual({ ...row, reason: 'crossed' })
+    // With the lamp behind the emitter, the base gets too little of the voltage.
+    const behind = make(small, [], 'b1.0 p1.0', 'p1.1 r1.0', 'r1.1 t1.1', 'b1.0 t1.0', 't1.2 l1.0', 'l1.1 b1.1')
+    expect(run(small, behind).failure).toEqual({ ...row, reason: 'tooDim' })
+  })
+
+  it('tells doors that open together from doors that open one at a time', () => {
+    const alarm = build('door-alarm')
+    const sideBySide = more(alarm.start, [s1, s2], 't1.1 s1.0', 't1.1 s2.0', 's1.1 b1.1', 's2.1 b1.1')
+    expect(run(alarm, sideBySide).failure).toEqual({ row: 1, reason: 'gap' })
+    const other = build('other-lamp')
+    const always = more(other.start, [extra('r1', 'resistor', { ohms: 1000 })], 'b1.0 r1.0', 'r1.1 t1.1')
+    expect(run(other, always).failure).toEqual({ row: 1, reason: 'bypass' })
+  })
+
+  it('waits for a slow light to fade, but not for one that stays on', () => {
+    const stairway = build('stairway')
+    const withCapacitor = (uf: number, ...list: string[]) => more(stairway.start, [extra('c1', 'capacitor', { uf })], ...list)
+    expect(run(stairway, withCapacitor(470, 'r1.0 c1.0', 'c1.1 b1.1')).failure).toEqual({ row: 2, reason: 'tooShort' })
+    // The lamp alone empties even the largest capacitor at once.
+    expect(run(stairway, withCapacitor(10000, 't1.0 c1.1', 'c1.0 b1.0')).failure?.reason).toBe('tooShort')
+    expect(run(stairway, withCapacitor(10000, 'r1.0 c1.0', 'c1.1 b1.1')).passed).toBe(true)
+    // A relay that holds itself never lets the lamp fade.
+    const latch: Circuit = {
+      parts: [...stairway.start.parts, extra('k1', 'relay')],
+      wires: wires('b1.0 p1.0', 'p1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.4 k1.0', 'k1.0 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
+    }
+    expect(run(stairway, latch).failure).toEqual({ row: 2, reason: 'staysOn' })
   })
 
   it('takes the buttons in any order, and asks for all of them', () => {

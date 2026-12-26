@@ -230,6 +230,8 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   led: inLine(3, 0.8),
   motor: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),
+  // The leg in the middle, the base, is bent forward to make room for lines between the pads.
+  transistor: { pads: [[0, 0], [2, 1], [4, 0]], room: [2.45, 1.3] },
   relay: { pads: [[0, 0], [4, 0], [0, -4], [4, -4], [4, -2]], room: [2.45, 2.45] },
 }
 
@@ -247,14 +249,15 @@ export function padsAt(b: Pcb, type: PartType, col: number, row: number, turn: R
 
 /** How a part is turned on the board. In the schematic it keeps its own `rot`. */
 export function turnOf(b: Pcb, pads: number[]): Rotation {
-  const dx = colOf(b, pads[1]) - colOf(b, pads[0])
-  const dy = rowOf(b, pads[1]) - rowOf(b, pads[0])
+  const end = pads.length === 3 ? pads[2] : pads[1]
+  const dx = colOf(b, end) - colOf(b, pads[0])
+  const dy = rowOf(b, end) - rowOf(b, pads[0])
   return dx > 0 ? 0 : dy > 0 ? 90 : dx < 0 ? 180 : 270
 }
 
-/** The middle of the pads. Those of a relay form a square with an extra one on its edge. */
+/** The middle of the pads. Those of a relay form a square with an extra one on its edge, those of a transistor a flat triangle. */
 export function middleOf(b: Pcb, pads: number[]): Point {
-  const spots = pads.slice(0, 4).map((p) => positionOf(b, p))
+  const spots = (pads.length === 3 ? [pads[0], pads[1], pads[1], pads[2]] : pads.slice(0, 4)).map((p) => positionOf(b, p))
   return { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, y: spots.reduce((s, p) => s + p.y, 0) / spots.length }
 }
 

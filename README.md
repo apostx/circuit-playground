@@ -14,17 +14,20 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A push button held down: the motor turns right and the LED next to it is lit](docs/motor.png)
 
+![A button held down: a small current into the base of the transistor turns on the lamp](docs/transistor.png)
+
 ![A finished circuit board that makes a lamp blink, with every connection in the color it has in the schematic](docs/pcb.png)
 
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
 
-- **68 levels in 17 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, the breadboard, building on it from a schematic, measuring on it, circuit boards, repairing them, and designing them. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
-- **A free bench** with batteries, lamps, switches, push buttons, resistors, LEDs, motors, capacitors, relays and multimeters. Any level can be copied there, and undo brings the previous bench back.
-- **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same.
+- **72 levels in 18 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, transistors, the breadboard, building on it from a schematic, measuring on it, circuit boards, repairing them, and designing them. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **A free bench** with batteries, lamps, switches, push buttons, resistors, LEDs, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
+- **Transistors that open and close.** A small current into the base opens a gate in the picture, and the large current passes from collector to emitter. A missing base resistor destroys the transistor, and swapped legs are pointed out. In free play, two transistors can remember which button was pressed last, or blink by themselves.
 - **A multimeter that behaves like a real one.** On V it goes across a part, on A into the path. Swapped wires give a minus sign, V in the path stops the current, and A across the battery is a short circuit. On Ω it sends its own small current, so the battery must be disconnected first, and it shows OL when there is no path. It finds what cannot be seen, such as an empty battery, a broken bulb or a wire that is broken inside. It also works on the breadboard, where its two probes fit into any hole, and on circuit boards, where they touch the pads.
 - **A card for every part**: what it is and how it works in a few plain sentences, a live circuit with one thing to try, the picture next to its symbol, and more details on request. A new part introduces itself the first time it appears.
 - **A breadboard you can look through.** An X-ray view shows the metal strips under the holes and the current inside them. Every leg and jumper wire sits in its own hole, and the board draws its own schematic while it is being built. Free play has a breadboard too.
@@ -56,8 +59,8 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 
 | Path | What it does |
 | --- | --- |
-| `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs. Every wire keeps a tiny resistance, so each one has its own current. |
-| `src/circuit/engine.ts` | Runs circuits with capacitors and relays in 4 ms steps, and measures how fast lights blink. |
+| `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs and transistors. Every wire keeps a tiny resistance, so each one has its own current. |
+| `src/circuit/engine.ts` | Runs circuits with capacitors, relays or several transistors in 4 ms steps, and measures how fast lights blink. |
 | `src/circuit/board.ts` | Everything one can do on the breadboard, and the schematic of a finished board. `holes.ts` next to it says which holes are joined. |
 | `src/circuit/pcb.ts` | Circuit boards: copper on a grid, footprints, finding a way for a line, and the comparison with the schematic. |
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |

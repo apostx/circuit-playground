@@ -8,7 +8,7 @@ import { readingOf } from '../circuit/meter'
 import { COLS, colOf, hole, holeAt, holeName, holePosition, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Point } from '../circuit/types'
-import { partText, ui } from '../texts'
+import { partText, pinNames, ui } from '../texts'
 import { formatValue } from '../parts/art'
 import { FIRM, PullHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, type MeterSide } from './BoardView'
@@ -34,7 +34,7 @@ const ownerOf = (lead: Lead) => ('part' in lead ? lead.part : lead.wire)
 /** While a leg is in the air no current runs through it. Timed circuits keep their light and only hide the flow. */
 function lifted(circuit: Circuit, sim: Sim, owner: string): Sim {
   if (!isTimed(circuit)) return simulate(removeWire(removePart(circuit, owner), owner))
-  return { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0 }])) }
+  return { ...sim, wires: {}, parts: Object.fromEntries(circuit.parts.map((p) => [p.id, { ...partSim(sim, p.id), current: 0, base: 0 }])) }
 }
 
 export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, ref }: WorkbenchProps) {
@@ -268,7 +268,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     if (!lead) return ''
     if ('wire' in lead) return partText.wire.name
     const part = circuit.parts.find((p) => p.id === lead.part)!
-    return `${partText[part.type].name} ${lead.pin === 0 ? '+' : '−'}`
+    return `${partText[part.type].name} ${pinNames[part.type]?.[lead.pin] ?? (lead.pin === 0 ? '+' : '−')}`
   }
 
   const held = holding?.held ?? pending

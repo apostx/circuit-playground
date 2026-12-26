@@ -8,7 +8,7 @@ import {
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', led: 'd', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -128,7 +128,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
-    if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
+    if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== shapeOf(p.type).pins.length || !p.holes.every(isHole) : p.holes) return null
     if (pcb ? !(p.type === 'meter' ? validTips(p, parts) : validPads(pcb, p)) : p.pads || p.tips) return null
     ids.set(p.id, p.type)
   }
@@ -150,7 +150,7 @@ export function parseCircuit(value: unknown): Circuit | null {
   if (!board) return { parts, wires }
   const circuit: Circuit = { parts, wires, board: true }
   // One lead per hole.
-  return plugged(circuit).size === 2 * (parts.length + wires.length) ? circuit : null
+  return plugged(circuit).size === parts.flatMap((p) => p.holes).length + 2 * wires.length ? circuit : null
 }
 
 export interface History {

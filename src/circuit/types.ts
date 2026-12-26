@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'led' | 'motor' | 'capacitor' | 'relay' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'led' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
 export type Rotation = 0 | 90 | 180 | 270
 /** Index into the part's pins. Most parts have two. */
 export type Pin = number
@@ -70,7 +70,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'led', 'motor', 'capacitor', 'relay', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'led', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
@@ -80,6 +80,9 @@ export const DEFAULT_UF = 4700
 
 /** Relay pins: the two ends of the coil, then the lever and the contacts it rests on and is pulled to. */
 export const RELAY = { coilA: 0, coilB: 1, lever: 2, resting: 3, pulled: 4 }
+
+/** Transistor pins, in the order of the legs of a real one. */
+export const TRANSISTOR = { collector: 0, base: 1, emitter: 2 }
 
 export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }

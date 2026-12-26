@@ -182,8 +182,8 @@ a { color: inherit; text-decoration: none; }
 .pin-ring { fill: var(--copper); }
 .schematic .pin { fill: var(--paper); stroke: var(--ink); }
 .flow { pointer-events: none; }
-.flow-dots { stroke: var(--dots); stroke-width: 5.5; }
-.schematic .flow-dots { stroke: var(--knob); stroke-width: 7; }
+.flow-dots { stroke: var(--dots); stroke-width: calc(5.5px * var(--dot)); }
+.schematic .flow-dots { stroke: var(--knob); stroke-width: calc(7px * var(--dot)); }
 .flow-edge { display: none; }
 .flow.hot .flow-dots { stroke: #fff; }
 .flow-arrow { fill: #e8590c; stroke: #fff; stroke-width: 2.5; }
@@ -200,6 +200,7 @@ a { color: inherit; text-decoration: none; }
 .knob-letters text:not(.on) { opacity: .45; }
 .lever, .bulb { transition: transform .18s ease-out; }
 .cap { transition: transform .06s ease-out; }
+.gate { transition: transform .12s ease-out; }
 .lever.quick { transition-duration: .05s; }
 .rattle { animation: rattle .07s linear infinite alternate; transform-origin: -50px -40px; }
 .live .lit, .live .halo { transition: none; }
@@ -234,7 +235,7 @@ a { color: inherit; text-decoration: none; }
 .silk { fill: none; stroke: var(--silk); stroke-width: 1.6; stroke-linecap: round; opacity: .8; }
 .picture .pcb .wire-edge { stroke: var(--mask-dark); stroke-width: 9; }
 .picture .pcb .wire-core { stroke: var(--cable); stroke-width: 6; }
-.pcb .flow-dots { stroke: var(--mask-dark); stroke-width: 3.6; }
+.pcb .flow-dots { stroke: var(--mask-dark); stroke-width: calc(3.6px * var(--dot)); }
 .pcb .wire.selected .wire-edge { stroke-width: 14 !important; }
 .pcb .wire.marked .wire-edge { animation-name: mark-small; }
 .pcb .wire.wrong .wire-core { stroke: var(--wrong); }
@@ -273,13 +274,15 @@ a { color: inherit; text-decoration: none; }
 .breadboard .part-ring { stroke-width: 4; }
 .breadboard .part.marked .part-ring { animation-name: mark-small; }
 .breadboard .wire.marked .wire-edge { animation-name: mark-small; }
-.breadboard .flow-dots { stroke-width: 4; }
+.breadboard .flow-dots { stroke-width: calc(4px * var(--dot)); }
 .xray > .flow .flow-dots { stroke: #c2410c; }
 .plus { fill: none; stroke: var(--on-plastic); stroke-width: 2.5; stroke-linecap: round; }
 .on-board .picked { stroke-width: 3; }
 .on-board .draft { stroke-width: 5; stroke-dasharray: 1 9; }
 .on-board .pull-line { stroke-width: 5; }
 .on-board .gap { stroke-width: 4; }
+.leg-name { font-size: 10px; font-weight: 700; text-anchor: middle; fill: var(--on-plastic); }
+.silk .leg-name { fill: var(--silk); stroke: none; font-size: 11.5px; }
 .value.on-board { font-size: 11.5px; fill: var(--on-plastic); stroke: var(--plastic); stroke-width: 3.5; paint-order: stroke; }
 .pcb .value.on-board { fill: var(--silk); stroke: var(--mask); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -450,6 +453,18 @@ a { color: inherit; text-decoration: none; }
   .win { flex-wrap: wrap; justify-content: center; }
   .win-lamp { width: 64px; }
   .win-buttons { width: 100%; justify-content: center; }
+}
+/* On tablets the many parts of free play do not fit side by side at full size. */
+@media (min-width: 600px) and (max-width: 1200px) and (min-height: 521px) {
+  .play .tray { gap: 8px; }
+  .play .take { font-size: 13px; white-space: nowrap; }
+  .play .take .mini { width: 58px; }
+  .play .ask { width: 30px; height: 30px; }
+  .play .ask::after { inset: -2px; }
+}
+@media (min-width: 600px) and (max-width: 900px) and (min-height: 521px) {
+  .play .tray { flex-wrap: wrap; }
+  .play .tile { flex: 0 0 calc((100% - 40px) / 6); }
 }
 /* On very small phones the goals leave too little of the bench. There the page scrolls. */
 @media (max-width: 599px) and (max-height: 620px) {
