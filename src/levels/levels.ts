@@ -167,6 +167,14 @@ const ALARM: Circuit = {
   ],
   wires: wires('b1.0 r1.0', 'r1.1 t1.1', 'r1.1 s1.0', 's1.1 b1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 s1.1'),
 }
+/** A street light with a knob for how early it turns on. */
+const DUSK: Circuit = {
+  parts: [
+    part('b1', 'battery', -260, 0, 90), part('v1', 'potentiometer', -80, -100, 270, { ohms: 10_000, knob: 0.85 }), part('o1', 'sensor', -20, 80, 90, { shine: 1 }),
+    part('t1', 'transistor', 120, -40), part('l1', 'lamp', 140, -180, 90),
+  ],
+  wires: wires('b1.0 v1.2', 'v1.2 l1.0', 'v1.1 t1.1', 'v1.1 o1.0', 'o1.1 b1.1', 'l1.1 t1.0', 't1.2 o1.1'),
+}
 /** Two transistors that switch each other off, over and over. */
 const TURNS: Circuit = {
   parts: [
@@ -1301,6 +1309,73 @@ export const chapters: Chapter[] = [
           { buttons: [false], lamps: ['dark'] },
           { buttons: [true], lamps: ['bright'] },
           { buttons: [false], lamps: ['fading'], glow: 2 },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Breadboard sensors',
+    levels: [
+      {
+        id: 'board-sensor',
+        title: 'Light control',
+        task: 'The LED is always on. Let the sensor control it.',
+        learned: 'Now all the current has to go through the sensor, and the sensor lets it pass only in the light.',
+        start: board(
+          [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90)],
+          ['+1 -1', 'c2 c6', 'c10 c12'], '+2 a2', 'b6 b10', '-12 a12',
+        ),
+        stock: { battery: 1, resistor: 1, sensor: 1, led: 1 },
+        rows: [
+          { sensors: [1], leds: ['lit'] },
+          { sensors: [0], leds: ['dark'] },
+        ],
+      },
+      {
+        id: 'board-volts',
+        title: 'Light in volts',
+        task: 'The multimeter must show more volts in the dark.',
+        learned: 'The sensor and the resistor share the voltage. In the dark, the sensor gets almost all of it.',
+        start: board(
+          [battery, part('o1', 'sensor', -60, -140, 0, { shine: 1 }), part('r1', 'resistor', 100, -140, 0, { ohms: 1000 }), part('m1', 'meter', 0, 40, 0, { mode: 'V' })],
+          ['+1 -1', 'c3 c6', 'c7 c11', 'h7 h11'], '+3 a3', 'b6 b7', 'e7 f7', 'e11 f11', '-11 a11',
+        ),
+        stock: { battery: 1, sensor: 1, resistor: 1, meter: 1 },
+        rows: [
+          { sensors: [1], meters: ['0.4 V'] },
+          { sensors: [0], meters: ['4.5 V'] },
+        ],
+      },
+      {
+        id: 'board-daylight',
+        title: 'Day instead of night',
+        task: 'The lamp must light up at night, not by day.',
+        learned: 'In the dark, the sensor gets the large share of the voltage. Now this share turns on the transistor.',
+        start: board(
+          [
+            DUSK.parts[0], part('o1', 'sensor', -80, -100, 90, { shine: 1 }), part('r1', 'resistor', -80, 100, 90, { ohms: 1000 }),
+            part('t1', 'transistor', 120, 0), part('l1', 'lamp', 140, -140, 90),
+          ],
+          ['+1 -1', 'c5 c8', 'd8 d12', 'h7 h8 h9', 'h2 h5'], '+5 a5', '-12 a12', 'e8 f8', 'j9 j13', 'e13 f13', '-13 a13', 'j5 j7', '+2 a2', 'e2 f2',
+        ),
+        stock: { battery: 1, sensor: 1, resistor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { sensors: [1], lamps: ['dark'] },
+          { sensors: [0], lamps: ['bright'] },
+        ],
+      },
+      {
+        id: 'board-dusk',
+        title: 'Street light at dusk',
+        task: 'Build a street light that turns on at dusk.',
+        learned: 'The knob sets how dark it must get before the lamp turns on.',
+        start: board([DUSK.parts[0]], ['+1 -1']),
+        plan: DUSK,
+        stock: { battery: 1, potentiometer: 1, sensor: 1, transistor: 1, lamp: 1 },
+        rows: [
+          { sensors: [1], lamps: ['dark'] },
+          { sensors: [0.5], lamps: ['bright'] },
+          { sensors: [0], lamps: ['bright'] },
         ],
       },
     ],

@@ -377,9 +377,18 @@ export function SensorBody({ part, upright }: { part: Part; upright: string }) {
   )
 }
 
-/** Sun or moon. It brings its own sky, so it can be seen on every colour. */
+/** Sun, sunset or moon. It brings its own sky, so it can be seen on every colour. */
 export function Sky({ shine }: { shine: number }) {
-  const day = shine >= 0.5
+  if (shine >= 0.25 && shine <= 0.75) return (
+    <>
+      <circle r="13.5" fill="#ff8f4d" />
+      <path d="M-6.5 4A6.5 6.5 0 0 1 6.5 4Z" fill="#ffe04a" />
+      <path d="M0-5V-8M-6.4-2.4L-8.5-4.5M6.4-2.4L8.5-4.5" stroke="#ffe04a" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M-12.9 4H12.9A13.5 13.5 0 0 1-12.9 4Z" fill={NIGHT} />
+      <circle r="13.5" fill="none" stroke="#fff" strokeWidth="2.5" />
+    </>
+  )
+  const day = shine > 0.5
   return (
     <>
       <circle r="13.5" fill={day ? '#4fb3f7' : NIGHT} stroke="#fff" strokeWidth="2.5" />

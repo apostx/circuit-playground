@@ -340,6 +340,26 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
   'board-stairway': (l) => [
     board(l.plan!.parts, ['+1 -1', 'c2 c5', 'd5 d9', 'i10 i9 i8', 'c10 c13', 'e5 -5'], '+2 a2', '+13 a13', '-8 a8', 'e8 f8', 'e9 f9', 'e10 f10'),
   ],
+  'board-sensor': (l) => {
+    const o1 = extra('o1', 'sensor', { shine: 1 })
+    return [
+      board([...l.start.parts, o1], ['+1 -1', 'c2 c6', 'c10 c12', 'd6 d10'], '+2 a2', '-12 a12'),
+      // From the rail straight to the resistor.
+      board([...l.start.parts, o1], ['+1 -1', 'c2 c6', 'c10 c12', '+5 a2'], 'b6 b10', '-12 a12'),
+    ]
+  },
+  'board-volts': (l) => [
+    plug(plug(l.start, { wire: 'w3', end: 'a' }, hole('e3')), { wire: 'w4', end: 'a' }, hole('e6')),
+    // Or the two parts trade places.
+    { ...l.start, wires: jumpers('-3 a3', 'b6 b7', 'e7 f7', 'b3 f11', '+11 a11') },
+  ],
+  'board-daylight': (l) => [
+    plug(plug(l.start, { wire: 'w1', end: 'a' }, hole('-5')), { wire: 'w2', end: 'a' }, hole('+12')),
+  ],
+  'board-dusk': (l) => [0.1, 0.2].map((knob) => board(
+    l.plan!.parts.map((p) => (p.id === 'v1' ? { ...p, knob } : p)),
+    ['+1 -1', 'c2 c4 c6', 'h4 h7', 'd8 d9 d10', 'h8 h11'], '+2 a2', 'e4 f4', 'b4 b9', 'j7 e7', '-7 a7', 'e8 f8', '+11 a11', 'e11 f11', '-10 a10',
+  )),
   'pcb-fader': (l) => [lines(l.start, '4,0 4,2 6,2 6,4', '4,5 3,5 3,3 1,3', '8,5 9,5 9,3 11,3')],
   'pcb-reversed': (l) => [
     lines(turnOnPcb(turnOnPcb(l.start, 't1'), 't1'), '10,5 10,6', '7,8 9,8', '10,10 12,10 12,0 8,0'),
@@ -388,9 +408,9 @@ describe('levels', () => {
       for (const design of designs) {
         expect(run(level, design)).toMatchObject({ passed: true, failure: null, safe: 'pass' })
         for (const p of design.parts) expect(stockLeft(level, design, p.type)).toBeGreaterThanOrEqual(0)
-        // The result does not depend on how the learner left the switches, the knobs and the light.
+        // The result does not depend on how the learner left the switches, the knobs and the light. Only a goal without knobs leaves them to the learner.
         for (const s of design.parts.filter((p) => p.type === 'switch')) expect(run(level, toggleSwitch(design, s.id)).passed).toBe(true)
-        for (const v of design.parts.filter((p) => p.type === 'potentiometer')) expect(run(level, turnKnob(design, v.id, 0.8)).passed).toBe(true)
+        if (level.rows.some((r) => r.knobs)) for (const v of design.parts.filter((p) => p.type === 'potentiometer')) expect(run(level, turnKnob(design, v.id, 0.8)).passed).toBe(true)
         for (const o of design.parts.filter((p) => p.type === 'sensor')) expect(run(level, setShine(design, o.id, 0.3)).passed).toBe(true)
       }
     })
@@ -728,6 +748,27 @@ describe('evaluator feedback', () => {
     expect(run(drawer, drawer.start).failure).toEqual({ row: 2, reason: 'tooShort' })
     // The upper contact keeps the lamp on even before any light falls in.
     expect(run(drawer, more(drawer.start, [], 'k1.2 t1.0', 'k1.3 t1.2')).failure?.row).toBe(0)
+  })
+
+  it('knows what goes wrong with a light sensor on a breadboard', () => {
+    const control = build('board-sensor')
+    expect(run(control, control.start).failure).toEqual({ row: 0, reason: 'missing' })
+    // Next to the wire, the sensor changes nothing.
+    const beside = board([...control.start.parts, extra('o1', 'sensor', { shine: 1 })], ['+1 -1', 'c2 c6', 'c10 c12', 'd6 d10'], '+2 a2', 'b6 b10', '-12 a12')
+    expect(run(control, beside).failure).toEqual({ row: 1, reason: 'bypass' })
+    const volts = build('board-volts')
+    expect(run(volts, volts.start).failure).toEqual({ row: 0, reason: 'readsHigh' })
+    const day = build('board-daylight')
+    expect(run(day, day.start).failure).toEqual({ row: 0, reason: 'bypass' })
+    const dusk = build('board-dusk')
+    const design = solutions['board-dusk'](dusk)[0]
+    const at = (knob: number) => run(dusk, turnKnob(design, 'v1', knob))
+    expect(at(0).safe).toBe('fail')
+    expect(at(0.03).failure).toEqual({ row: 0, reason: 'bypass' })
+    expect(at(0.5).failure).toEqual({ row: 1, reason: 'tooDim' })
+    // Whichever half of the resistor the learner uses, there is room to find the right place by hand.
+    const good = Array.from({ length: 101 }, (_, i) => at(i / 100).passed)
+    expect(good.filter(Boolean).length).toBeGreaterThanOrEqual(12)
   })
 
   it('explains knobs and transistors on both kinds of boards', () => {

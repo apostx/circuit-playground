@@ -203,8 +203,10 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   // The tray of a circuit board goes away when everything is placed. That leaves more room for drawing.
   // Breadboards only need that on small phones.
   const items = trayTypes.map((type) => {
-    const planned = spare(shown, type, level.plan?.parts)
-    return { type, left: stockLeft(level, shown, type), ohms: planned?.ohms, uf: planned?.uf, unmarked: !!spare(shown, type, kept) }
+    const left = stockLeft(level, shown, type)
+    // An empty tile keeps the value it had.
+    const planned = spare(shown, type, level.plan?.parts) ?? (left > 0 ? undefined : level.plan?.parts.findLast((p) => p.type === type))
+    return { type, left, ohms: planned?.ohms, uf: planned?.uf, unmarked: !!spare(shown, type, kept) }
   })
   const placed = (copper || !!level.plan) && items.every((item) => item.left <= 0)
   const drawing = copper && placed
