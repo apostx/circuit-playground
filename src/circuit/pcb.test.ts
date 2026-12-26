@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { schematicOf, schematicSim } from './board'
-import { flipPart, parseCircuit, toggleSwitch } from './edit'
-import { addToPcb, checkPcb, cut, draw, extend, moveOnPcb, netsOf, pointAt, runsOf, takeOff, turnOf, turnOnPcb } from './pcb'
+import { flipPart, parseCircuit, setMode, toggleSwitch } from './edit'
+import { readingOf } from './meter'
+import { addToPcb, checkPcb, crack, cut, draw, extend, looseOnPcb, moveOnPcb, netsOf, padNear, pointAt, positionOf, runsOf, takeOff, touch, turnOf, turnOnPcb } from './pcb'
 import { simulate } from './simulate'
 import { EMPTY_PCB, type Circuit, type Part } from './types'
 import { lines, pcb, wires } from '../levels/levels'
@@ -143,6 +144,89 @@ describe('comparing a board with its schematic', () => {
   })
 })
 
+describe('probes', () => {
+  const m: Part = { id: 'm1', type: 'meter', x: 0, y: 100, rot: 0, mode: 'V' }
+  const withMeter = (tips: string, ...copper: string[]) => pcb([11, 8, 2], [battery, lamp, m], ['3 0', '3 4', tips], ...copper)
+  const shows = (c: Circuit) => readingOf(c.parts.find((p) => p.id === 'm1')!, simulate(c).parts.m1)
+  const good = ['3,0 3,4', '7,0 7,4']
+
+  it('measure on the pads, whichever part they belong to', () => {
+    expect(shows(withMeter('- -', ...good))).toBe('0 V')
+    expect(shows(withMeter('3,0 7,0', ...good))).toBe('4.5 V')
+    expect(shows(withMeter('7,4 3,4', ...good))).toBe('-4.5 V')
+    expect(shows(withMeter('3,0 3,4', ...good))).toBe('0 V')
+    expect(shows(withMeter('3,0 -', ...good))).toBe('0 V')
+    expect(shows(setMode(withMeter('3,4 7,4', '7,0 7,4'), 'm1', 'Ω'))).toBe('15 Ω')
+  })
+
+  it('close a gap in the copper on A', () => {
+    const c = setMode(withMeter('3,0 3,4', '7,0 7,4'), 'm1', 'A')
+    expect(shows(c)).toBe('300 mA')
+    expect(looseOnPcb(c)).toEqual([])
+    expect(looseOnPcb(touch(c, 'm1', 1, -1))).toEqual([{ part: 'l1', pin: 0 }, { part: 'm1', pin: 1 }])
+  })
+
+  it('touch only pads, and only one each', () => {
+    const c = withMeter('3,0 -', ...good)
+    expect(touch(c, 'm1', 1, at(3, 2))).toBe(c)
+    expect(touch(c, 'm1', 1, at(3, 0))).toBe(c)
+    expect(touch(c, 'm1', 1, at(7, 0)).parts[2].tips).toEqual([at(3, 0), at(7, 0)])
+    const near = positionOf(c.pcb!, at(3, 0))
+    expect(padNear(c, 'm1', 1, near, 26)).toBe(-1)
+    expect(padNear(c, 'm1', 0, { x: near.x + 9, y: near.y }, 26)).toBe(at(3, 0))
+    expect(padNear(c, 'm1', 0, { x: near.x + 30, y: near.y }, 26)).toBe(-1)
+  })
+
+  it('follow a part that moves, and are put aside when it goes', () => {
+    const c = withMeter('3,0 3,4', ...good)
+    const moved = moveOnPcb(c, 'l1', 0, 40)
+    expect(moved.parts[2].tips).toEqual([at(3, 0), at(3, 6)])
+    expect(takeOff(c, 'l1').parts.at(-1)!.tips).toEqual([at(3, 0), -1])
+    expect(flipPart(c, 'm1').parts[2].tips).toEqual([at(3, 4), at(3, 0)])
+    // The multimeter itself stands beside the board and does not move.
+    expect(moveOnPcb(c, 'm1', 40, 0)).toBe(c)
+    expect(turnOnPcb(c, 'm1')).toBe(c)
+  })
+
+  it('belong to one multimeter, which is saved with them', () => {
+    const c = addToPcb(loop, 'meter')
+    expect(c.parts.at(-1)).toMatchObject({ type: 'meter', mode: 'V', tips: [-1, -1] })
+    expect(addToPcb(c, 'meter')).toBe(c)
+    const used = withMeter('3,0 7,4', ...good)
+    expect(parseCircuit(JSON.parse(JSON.stringify(used)))).toEqual(used)
+    const saved = (tips: unknown) => parseCircuit({ ...used, parts: [battery, lamp, m].map((p, i) => (i === 2 ? { ...p, tips } : { ...p, pads: used.parts[i].pads })) })
+    expect(saved([-1, -1])).not.toBeNull()
+    for (const tips of [undefined, [1], [at(3, 2), -1], [at(3, 0), at(3, 0)], ['x', -1]]) expect(saved(tips), String(tips)).toBeNull()
+    const drawn = schematicOf(used)
+    expect(simulate(drawn).parts.m1.volts).toBeCloseTo(4.5, 1)
+    expect(drawn.parts.at(-1)!.tips).toBeUndefined()
+  })
+})
+
+describe('cracks', () => {
+  const cracked = crack(loop, 0, [at(3, 1), at(3, 2)])
+
+  it('stop the current but leave no trace', () => {
+    expect(light(cracked)).toBe(0)
+    expect(checkPcb(cracked, plan)).toEqual(checkPcb(loop, plan))
+    expect(schematicOf(cracked)).toEqual(schematicOf(loop))
+    expect(parseCircuit(JSON.parse(JSON.stringify(cracked)))).toEqual(cracked)
+    expect(parseCircuit({ ...cracked, pcb: { ...cracked.pcb, cracks: [5] } })).toBeNull()
+  })
+
+  it('go away with their line or when someone draws over them', () => {
+    expect(light(draw(cracked, 0, [at(3, 1), at(3, 2)]))).toBeCloseTo(1, 1)
+    expect(draw(cracked, 0, [at(3, 2), at(3, 3)])).toBe(cracked)
+    const line = runsOf(cracked).find((r) => r.points.includes(at(3, 1)))!
+    const redrawn = lines(cut(cracked, line.id), '3,0 3,4')
+    expect(redrawn.pcb!.cracks).toBeUndefined()
+    expect(light(redrawn)).toBeCloseTo(1, 1)
+    // Work elsewhere on the board does not repair it.
+    expect(light(lines(cracked, '1,6 9,6'))).toBe(0)
+    expect(takeOff(cracked, 'l1').pcb!.cracks).toBeUndefined()
+  })
+})
+
 describe('saved boards', () => {
   it('come back unchanged', () => expect(parseCircuit(JSON.parse(JSON.stringify(loop)))).toEqual(loop))
 
@@ -167,7 +251,7 @@ describe('saved boards', () => {
 it('survives scribbling', () => {
   let seed = 7
   const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n
-  const types = ['lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'battery'] as const
+  const types = ['lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'battery', 'meter'] as const
   for (let round = 0; round < 12; round++) {
     let c: Circuit = EMPTY_PCB
     const { cols, rows } = EMPTY_PCB.pcb!
@@ -175,11 +259,13 @@ it('survives scribbling', () => {
       const part = c.parts[random(c.parts.length || 1)]
       const runs = runsOf(c)
       const point = () => random(cols * rows)
-      const action = random(12)
+      const action = random(13)
+      const meter = c.parts.find((p) => p.type === 'meter')
       if (action < 2) c = addToPcb(c, types[random(types.length)], { x: random(200) - 100, y: random(200) - 100 })
       else if (action === 2 && part) c = moveOnPcb(c, part.id, random(200) - 100, random(200) - 100)
       else if (action === 3 && part) c = turnOnPcb(c, part.id)
       else if (action === 4 && part && random(3) === 0) c = takeOff(c, part.id)
+      else if (action === 12 && meter) c = touch(c, meter.id, random(2), c.parts.flatMap((p) => p.pads ?? [])[random(9)] ?? -1)
       else if (action === 5 && runs.length > 0) c = cut(c, runs[random(runs.length)].id)
       else {
         const side = random(2) as 0 | 1
@@ -188,7 +274,7 @@ it('survives scribbling', () => {
     }
     expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
     expect(runsOf(c).flatMap((r) => r.pieces).sort()).toEqual([...c.pcb!.copper].sort())
-    const pads = c.parts.flatMap((p) => p.pads!)
+    const pads = c.parts.flatMap((p) => p.pads ?? [])
     expect(new Set(pads).size).toBe(pads.length)
     // Without any planned connection, everything between two pads is wrong. Cutting what is marked, line by line, ends that.
     const nothing: Circuit = { parts: c.parts, wires: [] }
@@ -198,6 +284,8 @@ it('survives scribbling', () => {
       expect(less.pcb!.copper.length).toBeLessThan(left.pcb!.copper.length)
       left = less
     }
+    // Probes are the only thing left that may touch a pad.
+    left = c.parts.some((p) => p.id === 'm1') ? takeOff(left, 'm1') : left
     const pins = left.parts.flatMap((p) => p.pads!.map((_, pin) => ({ id: p.id, pin })))
     for (const { id, pin } of pins) expect(schematicOf(left).wires.some((w) => w.a.part === id && w.a.pin === pin)).toBe(false)
   }

@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { noRoom } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
 import { addToPcb, type Side } from '../circuit/pcb'
-import { BOARD_PARTS, EMPTY, EMPTY_BOARD, EMPTY_PCB, PART_TYPES, PCB_PARTS, type Circuit, type Part, type PartType } from '../circuit/types'
+import { BOARD_PARTS, EMPTY, EMPTY_BOARD, EMPTY_PCB, PART_TYPES, type Circuit, type Part, type PartType } from '../circuit/types'
 import { partText, ui } from '../texts'
 import { board as onBoard, pcb as onPcb, wires } from '../levels/levels'
 import { loadCircuit, saveCircuit } from '../storage'
@@ -88,7 +88,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         />
       </section>
       <Tray
-        items={(board ? BOARD_PARTS : pcb ? PCB_PARTS : PART_TYPES).map((type) => (none(type) ? { type, left: 0 } : { type }))} view={view} onInfo={onInfo}
+        items={(board ? BOARD_PARTS : PART_TYPES).map((type) => (none(type) ? { type, left: 0 } : { type }))} view={view} onInfo={onInfo}
         onAdd={(t) => bench.current?.add(t)} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
       />
     </main>

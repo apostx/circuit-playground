@@ -63,6 +63,7 @@ const besideY = (index: number) => (index === 0 ? -66 : 62)
 export type MeterSide = 'right' | 'below'
 export const METER_ROOM = 106
 const METER_SIZE = 0.7
+export const METER_HALF = 64 * METER_SIZE
 /** On the picture of the multimeter: the sockets for + and −. */
 const SOCKETS: Record<MeterSide, [Point, Point]> = {
   right: [{ x: -64, y: -20 }, { x: -64, y: 20 }],
@@ -71,8 +72,13 @@ const SOCKETS: Record<MeterSide, [Point, Point]> = {
 
 /** The cables of a multimeter are long enough for every hole. They leave in an arc and reach the hole from the side of the multimeter. */
 function meterPlace(index: number, side: MeterSide, [a, b]: Point[]): Placement {
-  const half = 64 * METER_SIZE
-  const body = side === 'right' ? { x: BOARD.x + 12 + half, y: besideY(index) } : { x: index === 0 ? 62 : -62, y: BOARD.y + 12 + half }
+  const body = side === 'right' ? { x: BOARD.x + 12 + METER_HALF, y: besideY(index) } : { x: index === 0 ? 62 : -62, y: BOARD.y + 12 + METER_HALF }
+  return meterAt(body, side, [a, b])
+}
+
+/** A multimeter with its cables. A probe that touches nothing lies next to it. */
+export function meterAt(body: Point, side: MeterSide, tips: (Point | null)[]): Placement {
+  const half = METER_HALF
   const [plus, minus] = SOCKETS[side].map((s) => ({ x: body.x + s.x * METER_SIZE, y: body.y + s.y * METER_SIZE }))
   const bend = (socket: Point, hole: Point): [Point, Point] => {
     const far = 0.4 * Math.hypot(socket.x - hole.x, socket.y - hole.y)
@@ -80,8 +86,16 @@ function meterPlace(index: number, side: MeterSide, [a, b]: Point[]): Placement 
       ? [{ x: socket.x - far, y: socket.y }, { x: hole.x + 0.5 * far + 8, y: hole.y - 0.3 * far - 14 }]
       : [{ x: socket.x, y: socket.y - far }, { x: hole.x + 0.3 * far + 8, y: hole.y + 0.5 * far + 14 }]
   }
-  const [out, down] = bend(plus, a)
-  const [away, back] = bend(minus, b)
+  const aside = (pin: 0 | 1): [Point, Point, Point] => {
+    const socket = [plus, minus][pin]
+    const s = pin === 0 ? -1 : 1
+    return side === 'right'
+      ? [{ x: socket.x - 26, y: socket.y }, { x: socket.x - 16, y: body.y + s * (half + 16) }, { x: body.x, y: body.y + s * (half + 16) }]
+      : [{ x: socket.x, y: socket.y - 26 }, { x: body.x + s * (half + 16), y: socket.y - 16 }, { x: body.x + s * (half + 16), y: body.y }]
+  }
+  const cable = (pin: 0 | 1): [Point, Point, Point] => (tips[pin] ? [...bend([plus, minus][pin], tips[pin]), tips[pin]] : aside(pin))
+  const [out, down, a] = cable(0)
+  const [away, back, b] = cable(1)
   return { body, half: { x: half, y: half }, light: body, angle: 0, leads: [bezier(a, down, out, plus), bezier(minus, away, back, b)] }
 }
 

@@ -104,7 +104,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   }))
 
   function place(type: PartType, at?: Point) {
-    let next = board ? (board.pcb ? addToPcb : addToBoard)(board, type, undefined, plan) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds, kept)
+    let next = board ? (board.pcb ? addToPcb(board, type, undefined, plan, kept) : addToBoard(board, type, undefined, plan)) : addPart(circuit, type, at?.x ?? 0, at?.y ?? -140, bounds, kept)
     if (next === source) return
     if (board && at) next = movePart(next, next.parts.at(-1)!.id, at.x, at.y, bounds)
     edit(next)

@@ -243,7 +243,7 @@ describe('multimeter', () => {
     })
   })
 
-  it('fits on no circuit board, and keeps its setting when saved', () => {
+  it('has probes instead of pads on a circuit board, and keeps its setting when saved', () => {
     const c = circuit([b, m('A')], 'b1.0 m1.0')
     expect(parseCircuit(JSON.parse(JSON.stringify(c)))).toEqual(c)
     expect(parseCircuit({ ...c, parts: [b, part('m1', 'meter')] })).toBeNull()

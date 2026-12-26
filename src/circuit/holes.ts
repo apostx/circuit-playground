@@ -39,8 +39,11 @@ export const STRIPS: ReadonlyMap<string, number[]> = (() => {
 })()
 
 /** Name of the electrical node a part's pin belongs to. */
-export const pinNode = (part: Part, pin: number) =>
-  part.holes ? `${HOLE}${stripOf(part.holes[pin])}` : part.pads ? `${COPPER}.${part.pads[pin]}` : `${part.id}.${pin}`
+export function pinNode(part: Part, pin: number): string {
+  if (part.holes) return `${HOLE}${stripOf(part.holes[pin])}`
+  const point = part.pads?.[pin] ?? part.tips?.[pin] ?? -1
+  return point < 0 ? `${part.id}.${pin}` : `${COPPER}.${point}`
+}
 export const endNode = (t: Terminal) => (t.part === HOLE ? `${HOLE}${stripOf(t.pin)}` : `${t.part}.${t.pin}`)
 
 /** Whatever is plugged into a hole: the leg of a part or one end of a jumper wire. */

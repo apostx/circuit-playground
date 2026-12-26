@@ -4,11 +4,11 @@ import { addToBoard, plug, schematicOf } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
 import { readingOf } from '../circuit/meter'
-import { checkPcb, cut, takeOff, turnOnPcb } from '../circuit/pcb'
+import { addToPcb, checkPcb, cut, runThrough, takeOff, touch, turnOnPcb } from '../circuit/pcb'
 import { simulate } from '../circuit/simulate'
 import { EMPTY, RESISTOR_VALUES, type Circuit, type Part, type PartType } from '../circuit/types'
 import { evaluate, openParts } from './evaluate'
-import { board, chapters, jumpers, levels, lines, pcb, stockLeft, wires, type Level } from './levels'
+import { board, chapters, jumpers, levels, lines, pcb, spot, stockLeft, wires, type Level } from './levels'
 
 const build = (id: string) => {
   const level = levels.find((l) => l.id === id)
@@ -199,6 +199,25 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
   ],
   'copper-bridge': (l) => [cut(l.start, bridgeOf(l))],
   'copper-turn': (l) => [lines(turnOnPcb(l.start, 'l1'), '0,0 0,6 2,6', '4,0 4,2 2,2')],
+  'pcb-probe': (l) => [
+    probes(l.start, '3,0 7,0'), probes(l.start, '1,3 9,3'),
+    // Cutting the line between the lamps leaves the whole voltage at the gap.
+    probes(cut(l.start, lineAt(l.start, '4,7')), '1,7 9,7'),
+  ],
+  'pcb-crack': (l) => [
+    lines(l.start, '7,8 9,8 9,6'), lines(cut(l.start, lineAt(l.start, '9,7')), '7,8 9,8 9,6'),
+    // A second line next to the broken one, with the multimeter still on its pads.
+    probes(lines(l.start, '7,8 7,6 9,6'), '7,8 9,6'),
+  ],
+  'pcb-current': (l) => [
+    probes(cut(l.start, lineAt(l.start, '1,1')), '3,0 1,2'),
+    probes(cut(l.start, lineAt(l.start, '4,7')), '1,6 9,6'),
+    probes(cut(l.start, lineAt(l.start, '9,1')), '9,3 7,0'),
+  ],
+  'pcb-largest': (l) => [
+    lines(l.start, '2,8 2,6 6,6 6,8'),
+    lines(takeOff(l.start, 'r2'), '1,6 1,8 7,8'),
+  ],
   'pcb-switch': (l) => [
     lines(l.start, '3,0 3,2 1,2 1,3', '5,3 5,6', '7,0 7,4 9,4 9,6'),
     // Under the parts there is room for copper too.
@@ -219,6 +238,11 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     ),
   ],
 }
+
+/** Puts the probes of the multimeter on two pads. */
+const probes = (c: Circuit, tips: string): Circuit =>
+  tips.split(' ').reduce((sofar, tip, pin) => touch(sofar, 'm1', pin, spot(c.pcb!, tip)), touch(touch(c, 'm1', 0, -1), 'm1', 1, -1))
+const lineAt = (c: Circuit, point: string) => runThrough(c, 0, spot(c.pcb!, point))!.id
 
 /** The line that crosses from one connection to the other. */
 const bridgeOf = (l: Level) => checkPcb(l.start, l.plan!).bridges[0]
@@ -324,6 +348,39 @@ describe('evaluator feedback', () => {
     expect(run(level, extraLine)).toMatchObject({ passed: false, failure: { row: 3, reason: 'touching' }, layout: { connected: 'pass', apart: 'fail' } })
     const bridge = build('copper-bridge')
     expect(run(bridge, bridge.start)).toMatchObject({ safe: 'fail', failure: { reason: 'touching' }, layout: { connected: 'pass' } })
+  })
+
+  it('explains repairs on a circuit board', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason
+    const probe = build('pcb-probe')
+    expect(run(probe, probe.start).layout).toBeUndefined()
+    expect(at(probe, probe.start)).toBe('gap')
+    expect(openParts(probe.start, probe.rows)).toEqual(['m1'])
+    expect(at(probe, probes(probe.start, '3,0 1,7'))).toBe('readsLow')
+    expect(at(probe, probes(probe.start, '7,0 3,0'))).toBe('swapped')
+
+    const broken = build('pcb-crack')
+    expect(at(broken, broken.start)).toBe('hidden')
+    const reading = (tips: string) => { const c = probes(broken.start, tips); return readingOf(c.parts.at(-1)!, simulate(c).parts.m1) }
+    expect(['3,0 1,2', '1,6 3,8', '7,8 9,6', '9,2 7,0'].map(reading)).toEqual(['0 V', '0 V', '4.5 V', '0 V'])
+    // Drawing a good line again changes nothing.
+    expect(at(broken, lines(cut(broken.start, lineAt(broken.start, '1,7')), '1,6 1,8 3,8'))).toBe('hidden')
+
+    const current = build('pcb-current')
+    const open = cut(current.start, lineAt(current.start, '4,7'))
+    expect(at(current, current.start)).toBe('gap')
+    expect(at(current, open)).toBe('gap')
+    expect(at(current, probes(current.start, '1,6 9,6'))).toBe('readsLow')
+    expect(at(current, probes(open, '9,6 1,6'))).toBe('swapped')
+    expect(at(current, probes(current.start, '3,0 7,0'))).toBe('short')
+
+    const largest = build('pcb-largest')
+    expect(at(largest, largest.start)).toBe('tooDim')
+    expect(at(largest, lines(largest.start, '7,8 7,6 11,6'))).toBe('tooDim')
+    expect(at(largest, lines(largest.start, '2,8 2,6 11,6'))).toBe('overload')
+    // The resistor that was taken off comes back with the value that is not written on it.
+    const kept = largest.start.parts.filter((p) => p.unmarked)
+    expect(addToPcb(takeOff(largest.start, 'r2'), 'resistor', undefined, undefined, kept).parts.at(-1)).toMatchObject({ id: 'r2', ohms: 470, unmarked: true, x: 60, y: -140 })
   })
 
   it('explains what a multimeter on ohms shows', () => {

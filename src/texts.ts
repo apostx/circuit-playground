@@ -167,7 +167,7 @@ export const partText = {
     'Multimeter',
     'A multimeter measures what you cannot see and shows it as a number. Its knob has three positions: V measures voltage, A measures current, Ω measures resistance.',
     'Press V, A and Ω. For voltage, connect it to both ends of a part. For current, make it a part of the path. For resistance, disconnect the battery.',
-    'Voltage is the push of the battery, measured in volts (V). Current is measured in amperes (A). One ampere is 1000 milliamperes (mA). A minus sign means that the two wires are swapped. On A, the multimeter is like a plain wire, so connecting it directly from + to − is a short circuit. On Ω, it sends its own small current through the part. OL means that this current finds no path. Err means that a battery disturbs the measurement.',
+    'Voltage is the push of the battery, measured in volts (V). Current is measured in amperes (A). One ampere is 1000 milliamperes (mA). A minus sign means that the two wires are swapped. On A, the multimeter is like a plain wire, so connecting it directly from + to − is a short circuit. On Ω, it sends its own small current through the part. OL means that this current finds no path. Err means that a battery disturbs the measurement. On a circuit board, the two probes touch the pads.',
   ),
   wire: explain(
     'Wire',

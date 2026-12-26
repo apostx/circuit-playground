@@ -4,6 +4,7 @@ import { groups } from './groups'
 import {
   COLS, colOf, end, endNode, holeAt, holePosition, HOLES, PITCH, pinNode, plugged, ROWS, rowOf, STRIPS, stripOf, type Lead,
 } from './holes'
+import { looseOnPcb } from './pcb'
 import { looseTerminals, partSim, readWire, type Sim } from './simulate'
 import { key, RELAY, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
@@ -178,7 +179,7 @@ export function looseHoles(c: Circuit): number[] {
 
 /** Parts with an end that touches nothing else, on the table or on a board. */
 export function looseParts(c: Circuit): string[] {
-  if (!c.board) return [...new Set(looseTerminals(c).map((t) => t.part))]
+  if (!c.board) return [...new Set((c.pcb ? looseOnPcb(c) : looseTerminals(c)).map((t) => t.part))]
   const loose = new Set(looseHoles(c))
   return c.parts.filter((p) => p.holes!.some((h) => loose.has(h))).map((p) => p.id)
 }
@@ -225,10 +226,10 @@ export function schematicOf(c: Circuit): Circuit {
   const { find, join } = groups<string>()
   for (const w of c.wires) join(endNode(w.a), endNode(w.b))
 
-  const parts = c.parts.map(({ holes: _, pads: __, ...p }): Part => p)
+  const parts = c.parts.map(({ holes: _, pads: __, tips: ___, ...p }): Part => p)
   const nets = new Map<string, { t: Terminal; at: Point }[]>()
   c.parts.forEach((p, i) => {
-    for (const pin of (p.holes ?? p.pads ?? []).keys()) {
+    for (const pin of (p.holes ?? p.pads ?? p.tips ?? []).keys()) {
       const net = find(pinNode(p, pin))
       nets.set(net, [...(nets.get(net) ?? []), { t: { part: p.id, pin }, at: pinPosition(parts[i], pin) }])
     }
