@@ -360,6 +360,28 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     l.plan!.parts.map((p) => (p.id === 'v1' ? { ...p, knob } : p)),
     ['+1 -1', 'c2 c4 c6', 'h4 h7', 'd8 d9 d10', 'h8 h11'], '+2 a2', 'e4 f4', 'b4 b9', 'j7 e7', '-7 a7', 'e8 f8', '+11 a11', 'e11 f11', '-10 a10',
   )),
+  'pcb-night': (l) => [
+    lines(l.start, '1,6 11,6', '5,4 5,6', '9,4 9,1'),
+    lines(l.start, '1,6 1,8 11,8 11,6', '5,4 3,4 3,8', '9,4 9,3 11,3'),
+  ],
+  'pcb-daylight': (l) => [
+    lines(l.start, '7,8 7,10 10,10'),
+    // Around the broken line instead of over it.
+    lines(cut(l.start, lineAt(l.start, '8,10')), '7,8 7,9 9,9 9,10 10,10'),
+  ],
+  'pcb-fan': (l) => [
+    pcb(
+      [13, 11, 2], l.plan!.parts, ['4 0', '1 2 90', '3 8', '10 6 90', '10 1 90'],
+      '4,0 4,1 1,1 1,2', '4,1 10,1', '10,5 10,6', '1,6 1,8 3,8', '1,6 8,6 8,8 9,8', '7,8 7,10 10,10', '10,10 12,10 12,0 8,0',
+    ),
+  ],
+  'pcb-barrier': (l) => [
+    pcb(
+      [15, 12, 2], l.plan!.parts, ['5 0', '11 2 90', '13 6 270', '8 8', '2 8', '9 2 90'],
+      '5,0 5,1 0,1 0,8 2,8', '6,8 8,8', '9,0 14,0 14,8 12,8', '_5,0 5,2 9,2', '9,2 11,2', '9,6 8,6 8,8', '11,6 10,6 10,9', '13,6 11,6', '13,2 14,2',
+      '_2,4 2,6 4,6 4,8 6,8', '_6,6 7,6 7,10 12,10 12,8',
+    ),
+  ],
   'pcb-fader': (l) => [lines(l.start, '4,0 4,2 6,2 6,4', '4,5 3,5 3,3 1,3', '8,5 9,5 9,3 11,3')],
   'pcb-reversed': (l) => [
     lines(turnOnPcb(turnOnPcb(l.start, 't1'), 't1'), '10,5 10,6', '7,8 9,8', '10,10 12,10 12,0 8,0'),
@@ -769,6 +791,23 @@ describe('evaluator feedback', () => {
     // Whichever half of the resistor the learner uses, there is room to find the right place by hand.
     const good = Array.from({ length: 101 }, (_, i) => at(i / 100).passed)
     expect(good.filter(Boolean).length).toBeGreaterThanOrEqual(12)
+  })
+
+  it('knows what goes wrong with a light sensor on a circuit board', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason ?? null
+    const night = build('pcb-night')
+    expect(at(night, night.start)).toBe('unconnected')
+    // Between the resistor and the LED, the sensor does the opposite.
+    expect(at(night, lines(night.start, '1,6 3,6 3,4 5,4', '9,4 9,6 11,6'))).toBe('touching')
+    const day = build('pcb-daylight')
+    expect(run(day, day.start).failure).toEqual({ row: 0, reason: 'bypass' })
+    const fan = build('pcb-fan')
+    const design = solutions['pcb-fan'](fan)[0]
+    expect(at(fan, takeOff(design, 'r1'))).toBe('missing')
+    expect(at(fan, cut(design, lineAt(design, '8,10')))).toBe('unconnected')
+    const barrier = build('pcb-barrier')
+    const latched = solutions['pcb-barrier'](barrier)[0]
+    expect(at(barrier, cut(latched, runThrough(latched, 1, spot(latched.pcb!, '7,8'))!.id))).toBe('unconnected')
   })
 
   it('explains knobs and transistors on both kinds of boards', () => {
