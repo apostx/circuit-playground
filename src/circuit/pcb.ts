@@ -1,8 +1,8 @@
 import { home } from './board'
-import { newPart, updatePart, WIRE_COLORS } from './edit'
+import { newPart, spare, updatePart, WIRE_COLORS } from './edit'
 import { groups } from './groups'
 import { COPPER } from './holes'
-import { key, type Circuit, type Part, type PartType, type Pcb, type Point, type Rotation, type Wire } from './types'
+import { key, type Circuit, type Part, type PartType, type Pcb, type Point, type Rotation, type Terminal, type Wire } from './types'
 
 /**
  * A printed circuit board. Pads and copper sit on a grid that is wide enough to keep neighbouring lines apart,
@@ -52,7 +52,8 @@ export function isPcb(value: unknown): value is Pcb {
   const size = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= MIN_SIZE
   if (typeof b !== 'object' || b === null || !size(b.cols) || !size(b.rows) || b.cols * b.rows > MAX_POINTS) return false
   if ((b.sides !== 1 && b.sides !== 2) || !Array.isArray(b.copper) || new Set(b.copper).size !== b.copper.length) return false
-  const { cols, rows, sides } = b
+  const { cols, rows, sides, copper, cracks = [] } = b
+  if (!Array.isArray(cracks) || !cracks.every((piece) => copper.includes(piece))) return false
   return b.copper.every((piece) => {
     if (!Number.isInteger(piece) || piece < 0 || piece >= sides * 2 * cols * rows) return false
     const { p } = endsOf(b as Pcb, piece)
@@ -117,25 +118,38 @@ export function etch(parts: Part[], pcb: Pcb): Circuit {
   const pads = padsOf(c)
   const runs = runsOf(c)
   const end = (run: Run, point: number) => ({ part: COPPER, pin: nodeAt(pcb, pads, run.side, point) })
-  const wires: Wire[] = runs.map((r) => ({ id: r.id, a: end(r, r.points[0]), b: end(r, r.points[r.points.length - 1]), color: 0 }))
+  const wires = runs.map((r): Wire => ({
+    id: r.id, a: end(r, r.points[0]), b: end(r, r.points[r.points.length - 1]), color: 0,
+    ...(pcb.cracks?.some((piece) => r.pieces.includes(piece)) && { fault: true }),
+  }))
   const etched = { ...c, wires }
   cache.set(etched, runs)
   return etched
 }
 
-const withCopper = (c: Circuit, copper: number[]) => etch(c.parts, { ...c.pcb!, copper })
+/** Cracks go away with their copper. */
+function withCopper({ cracks, ...b }: Pcb, copper: number[], healed: number[] = []): Pcb {
+  const left = cracks?.filter((piece) => copper.includes(piece) && !healed.includes(piece)) ?? []
+  return { ...b, copper, ...(left.length > 0 && { cracks: left }) }
+}
 
-/** Adds a line along neighbouring points. */
+const piecesOf = (b: Pcb, side: Side, path: number[]) => path.slice(1).map((p, i) => pieceOf(b, side, path[i], p))
+
+/** Adds a line along neighbouring points. Drawing over a crack repairs it. */
 export function draw(c: Circuit, side: Side, path: number[]): Circuit {
   const b = c.pcb!
-  const copper = new Set(b.copper)
-  for (let i = 1; i < path.length; i++) copper.add(pieceOf(b, side, path[i - 1], path[i]))
-  return copper.size === b.copper.length ? c : withCopper(c, [...copper])
+  const pieces = piecesOf(b, side, path)
+  const copper = [...new Set([...b.copper, ...pieces])]
+  if (copper.length === b.copper.length && !b.cracks?.some((piece) => pieces.includes(piece))) return c
+  return etch(c.parts, withCopper(b, copper, pieces))
 }
+
+/** Breaks the copper along neighbouring points without leaving a trace. */
+export const crack = (c: Circuit, side: Side, path: number[]): Circuit => etch(c.parts, { ...c.pcb!, cracks: piecesOf(c.pcb!, side, path) })
 
 export function cut(c: Circuit, runId: string): Circuit {
   const run = runsOf(c).find((r) => r.id === runId)
-  return run ? withCopper(c, c.pcb!.copper.filter((piece) => !run.pieces.includes(piece))) : c
+  return run ? etch(c.parts, withCopper(c.pcb!, c.pcb!.copper.filter((piece) => !run.pieces.includes(piece)))) : c
 }
 
 /** The line that has a point, but not as its end. */
@@ -285,16 +299,22 @@ function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self
 }
 
 /** Takes a part off its copper: the lines that ended at its pads go with it. */
-function loosen(c: Circuit, id: string): number[] {
-  const pads = c.parts.find((p) => p.id === id)?.pads ?? []
+function loosen(c: Circuit, id: string): Pcb {
+  const pads = padsUnder(c, id)
   const gone = new Set(runsOf(c).filter((r) => [r.points[0], r.points[r.points.length - 1]].some((p) => pads.includes(p))).flatMap((r) => r.pieces))
-  return c.pcb!.copper.filter((piece) => !gone.has(piece))
+  return withCopper(c.pcb!, c.pcb!.copper.filter((piece) => !gone.has(piece)))
 }
 
-const reseat = (c: Circuit, id: string, pads: number[]): Circuit =>
-  etch(updatePart(c, id, (p) => ({ ...p, pads })).parts, { ...c.pcb!, copper: loosen(c, id) })
+const padsUnder = (c: Circuit, id: string) => c.parts.find((p) => p.id === id)?.pads ?? []
 
-export const takeOff = (c: Circuit, id: string): Circuit => etch(c.parts.filter((p) => p.id !== id), { ...c.pcb!, copper: loosen(c, id) })
+/** Probes stay on the pads of a part that moves. When it is taken away, they are put aside. */
+const follow = (parts: Part[], from: number[], to: number[]) =>
+  parts.map((p) => (p.tips ? { ...p, tips: p.tips.map((tip) => (from.includes(tip) ? to[from.indexOf(tip)] ?? -1 : tip)) } : p))
+
+const reseat = (c: Circuit, id: string, pads: number[]): Circuit =>
+  etch(follow(updatePart(c, id, (p) => ({ ...p, pads })).parts, padsUnder(c, id), pads), loosen(c, id))
+
+export const takeOff = (c: Circuit, id: string): Circuit => etch(follow(c.parts.filter((p) => p.id !== id), padsUnder(c, id), []), loosen(c, id))
 
 export function moveOnPcb(c: Circuit, id: string, dx: number, dy: number): Circuit {
   const part = c.parts.find((p) => p.id === id)
@@ -317,15 +337,63 @@ export function turnOnPcb(c: Circuit, id: string): Circuit {
   return c
 }
 
-/** Adds a part near a point, or in the middle of the board. With a plan it is one of the parts that are still missing. */
-export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit): Circuit {
-  if (type === 'battery' && c.parts.some((p) => p.type === 'battery')) return c
-  const planned = plan?.parts.find((p) => p.type === type && !c.parts.some((q) => q.id === p.id))
+/**
+ * Adds a part near a point, or in the middle of the board. With a plan it is one of the parts that are still missing.
+ * There is room for one battery above the board and one multimeter beside it.
+ */
+export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit, kept?: Part[]): Circuit {
+  if ((type === 'battery' || type === 'meter') && c.parts.some((p) => p.type === type)) return c
+  const source = plan ?? (kept && { parts: kept, wires: [] })
+  const planned = spare(c, type, source?.parts)
+  if (type === 'meter') {
+    const part = planned ?? newPart(c, type)
+    return { ...c, parts: [...c.parts, { ...part, ...home(c, part, source), tips: [-1, -1] }] }
+  }
   const place = at ?? { x: 0, y: 0 }
   const pads = nearestPads(c, type, 0, place) ?? (type === 'battery' ? null : nearestPads(c, type, 90, place))
   if (!pads) return c
   const part = planned ?? newPart(c, type)
-  return etch([...c.parts, { ...part, ...home(c, part, plan), pads }], c.pcb!)
+  return etch([...c.parts, { ...part, ...home(c, part, source), pads }], c.pcb!)
+}
+
+// Probes
+
+/** Whether a probe can touch a point. A thin coat covers the lines, so only pads are bare metal, with room for one probe each. */
+export const canTouch = (c: Circuit, id: string, pin: number, point: number): boolean =>
+  padsOf(c).has(point) && !c.parts.some((p) => p.tips?.some((tip, i) => tip === point && !(p.id === id && i === pin)))
+
+/** Puts a probe on a pad, or aside with -1. */
+export function touch(c: Circuit, id: string, pin: number, point: number): Circuit {
+  if (c.parts.find((p) => p.id === id)?.tips?.[pin] === point || (point >= 0 && !canTouch(c, id, pin, point))) return c
+  return updatePart(c, id, (p) => ({ ...p, tips: p.tips!.with(pin, point) }))
+}
+
+/** The pad nearest to a place that a probe can touch, or -1 when none is close. */
+export function padNear(c: Circuit, id: string, pin: number, at: Point, radius: number): number {
+  let best = -1
+  let bestDistance = radius
+  for (const point of padsOf(c)) {
+    const p = positionOf(c.pcb!, point)
+    const distance = Math.hypot(p.x - at.x, p.y - at.y)
+    if (distance >= bestDistance || !canTouch(c, id, pin, point)) continue
+    best = point
+    bestDistance = distance
+  }
+  return best
+}
+
+export const validTips = (part: Part, parts: Part[]): boolean => {
+  const { tips } = part
+  if (!Array.isArray(tips) || tips.length !== 2 || (tips[0] === tips[1] && tips[0] !== -1)) return false
+  return tips.every((tip) => tip === -1 || parts.some((p) => Array.isArray(p?.pads) && p.pads.includes(tip)))
+}
+
+/** Pads without a line or a probe, and probes that touch nothing. */
+export function looseOnPcb(c: Circuit): Terminal[] {
+  const met = new Set([...runsOf(c).flatMap((r) => [r.points[0], r.points[r.points.length - 1]]), ...c.parts.flatMap((p) => p.tips ?? [])])
+  // A relay may well have spare contacts.
+  return c.parts.filter((p) => p.type !== 'relay').flatMap((p) =>
+    (p.pads ?? p.tips ?? []).flatMap((point, pin) => ((p.tips ? point < 0 : !met.has(point)) ? [{ part: p.id, pin }] : [])))
 }
 
 // Comparing the board with its schematic

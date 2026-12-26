@@ -3,7 +3,7 @@ import { pinPosition, type Box } from '../circuit/geometry'
 import { partSim, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, Pcb, Point } from '../circuit/types'
 import { formatValue, PartArt } from '../parts/art'
-import { bezier, Body, Leads, straight, type Placement } from './BoardView'
+import { bezier, Body, Leads, METER_HALF, METER_ROOM, meterAt, straight, type MeterSide, type Placement } from './BoardView'
 import { CABLES, Halos, relayFlow } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -18,15 +18,33 @@ export const frameOf = (b: Pcb): Box => {
   return { x: -w / 2, y: -h / 2, width: w, height: h }
 }
 
-/** The board with room for the battery above it. */
-export function regionOf(b: Pcb): Box {
+/** The board with room for the battery above it, and for a multimeter on one side. */
+export function regionOf(b: Pcb, meters?: MeterSide): Box {
   const { x, y, width, height } = frameOf(b)
   const above = BATTERY_ABOVE + 32
-  return { x: x - 6, y: y - above, width: width + 12, height: height + above + 12 }
+  return { x: x - 6, y: y - above, width: width + 12 + (meters === 'right' ? METER_ROOM : 0), height: height + above + 12 + (meters === 'below' ? METER_ROOM : 0) }
 }
 
+/** A probe in the hand of the learner: over a pad it already touches it, elsewhere it is in the air. */
+export interface HeldProbe {
+  id: string
+  pin: number
+  at: Point
+}
+
+/** The multimeter beside the board, with its probes on their pads. */
+function meterOn(b: Pcb, part: Part, side: MeterSide, held?: HeldProbe | null): Placement {
+  const { width, height } = frameOf(b)
+  const body = side === 'right' ? { x: width / 2 + 12 + METER_HALF, y: 0 } : { x: 0, y: height / 2 + 12 + METER_HALF }
+  return meterAt(body, side, part.tips!.map((tip, pin) => (tip >= 0 ? positionOf(b, tip) : held?.id === part.id && held.pin === pin ? held.at : null)))
+}
+
+/** The metal tips of both probes. */
+export const tipsOf = ([plus, minus]: Placement['leads']): Point[] => [plus.points[0], minus.points.at(-1)!]
+
 /** Where the body of a part stands on its pads. */
-export function placementOn(b: Pcb, part: Part): Placement {
+export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', held?: HeldProbe | null): Placement {
+  if (part.type === 'meter') return meterOn(b, part, meters, held)
   const pads = part.pads!.map((p) => positionOf(b, p))
   const [p, q] = pads
   const mid = middleOf(b, part.pads!)
@@ -89,12 +107,15 @@ interface Props {
   gaps?: boolean
   /** See the board through the parts, or without them. */
   parts?: 'solid' | 'faint' | 'hidden'
+  meters?: MeterSide
+  held?: HeldProbe | null
 }
 
-export function PcbLayers({ circuit, sim, side, check, selected, badges, marked = [], gaps, parts = 'solid' }: Props) {
+export function PcbLayers({ circuit, sim, side, check, selected, badges, marked = [], gaps, parts = 'solid', meters, held }: Props) {
   const b = circuit.pcb!
   const frame = frameOf(b)
-  const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOn(b, part) }))
+  const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOn(b, part, meters, held) }))
+  const solid = placed.filter(({ part }) => part.type !== 'meter')
   const runs = runsOf(circuit)
   const wrong = check?.bridges ?? []
   const [across, down] = [frame.width / 2 - 9, frame.height / 2 - 9]
@@ -125,7 +146,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
 
       <g className="silk">
         {placed.map(({ part, body, half }) =>
-          part.type === 'battery' || part.type === 'relay' ? null
+          part.type === 'battery' || part.type === 'relay' || part.type === 'meter' ? null
             : part.type === 'lamp' || part.type === 'led' ? <circle key={part.id} cx={body.x} cy={body.y} r={part.type === 'lamp' ? 21 : 18} />
               : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
         )}
@@ -141,7 +162,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
         )
       })}
 
-      {circuit.parts.flatMap((part) => part.pads!.map((point, pin) => {
+      {circuit.parts.flatMap((part) => (part.pads ?? []).map((point, pin) => {
         const { x, y } = positionOf(b, point)
         return (
           <g key={`${part.id}.${pin}`} className="solder" style={{ '--cable': netColor(check?.pads.get(point)) } as React.CSSProperties}>
@@ -153,7 +174,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
 
       <g className="bodies">
         <Halos parts={circuit.parts} sim={sim} strength={0.9} size={0.62} at={(p) => placed.find((q) => q.part === p)!.light} />
-        {placed.map(({ part, own, leads }) => (part.type === 'relay' ? <Legs key={part.id} part={part} b={b} /> : <Leads key={part.id} part={part} own={own} leads={leads} />))}
+        {solid.map(({ part, own, leads }) => (part.type === 'relay' ? <Legs key={part.id} part={part} b={b} /> : <Leads key={part.id} part={part} own={own} leads={leads} />))}
         {placed.map(({ part, own, body, half, light, angle }) => {
           const ring = selected === part.id || marked.includes(part.id)
           return (
@@ -162,7 +183,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
               {part.type === 'relay' ? (
                 <g transform={`translate(${body.x} ${body.y}) scale(${RELAY_SIZE})`}><PartArt part={{ ...part, rot: turnOf(b, part.pads!) }} sim={own} view="picture" flow={relayFlow(own, true)} /></g>
               ) : (
-                <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} />
+                <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} />
               )}
               {badges?.[part.id] !== undefined && (
                 <g className="badge" transform={`translate(${body.x + half.x} ${body.y - half.y + 2})`}>
@@ -178,6 +199,13 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
           const tall = half.x < half.y
           return label && <text key={part.id} className="value on-board" x={body.x + (tall ? half.x + 5 : 0)} y={body.y + (tall ? 4 : half.y + 11)} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>
         })}
+        {/* The cables pass over the parts, so both probes stay in reach. */}
+        {placed.filter(({ part }) => part.type === 'meter').map(({ part, own, leads }) => (
+          <g key={part.id} className="meter">
+            <Leads part={part} own={own} leads={leads} />
+            {tipsOf(leads).map((p, pin) => <circle key={pin} className="tip" cx={p.x} cy={p.y} r="4.5" fill={pin === 0 ? 'var(--meter-plus)' : 'var(--meter-minus)'} />)}
+          </g>
+        ))}
       </g>
     </g>
   )

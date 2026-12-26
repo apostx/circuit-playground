@@ -1,6 +1,6 @@
 import type { Circuit, Part, PartType, Pcb, Pin, Rotation, Wire } from '../circuit/types'
 import { end, hole } from '../circuit/holes'
-import { draw, etch, extend, padsAt, pointAt } from '../circuit/pcb'
+import { crack, draw, etch, extend, padsAt, pointAt } from '../circuit/pcb'
 import type { InfoTopic } from '../texts'
 import type { Row } from './evaluate'
 
@@ -14,6 +14,8 @@ export type Hint =
   | { kind: 'plug'; from: string; to: string }
   /** On a circuit board: from one grid point to another. */
   | { kind: 'draw'; from: [number, number]; to: [number, number] }
+  /** On a circuit board: from where a probe lies to a pad. */
+  | { kind: 'touch'; pin: Pin; to: [number, number] }
 
 export interface Level {
   id: string
@@ -71,21 +73,33 @@ export const board = (parts: Part[], holes: string[], ...list: string[]): Circui
 /** Breaks a wire on the inside, where only a multimeter finds it. */
 const withFault = (id: string, c: Circuit): Circuit => ({ ...c, wires: c.wires.map((w) => (w.id === id ? { ...w, fault: true } : w)) })
 
-/** Copper lines written as "3,0 3,4 7,4", by column and row. With a leading "_" they are on the bottom side. */
-export const lines = (c: Circuit, ...list: string[]): Circuit =>
-  list.reduce((sofar, text) => {
-    const [first, ...corners] = text.replace('_', '').split(' ').map((corner) => {
-      const [col, row] = corner.split(',').map(Number)
-      return pointAt(c.pcb!, col, row)
-    })
-    const path = corners.reduce((path, corner) => extend(c, 0, path, corner, () => true), [first])
-    return draw(sofar, text.startsWith('_') ? 1 : 0, path)
-  }, c)
+/** A grid point written as "3,0", by column and row. */
+export const spot = (b: Pcb, name: string): number => {
+  const [col, row] = name.split(',').map(Number)
+  return pointAt(b, col, row)
+}
 
-/** Puts parts on a circuit board, in the order of the parts: "2 0" is the place of the first pad, "2 0 90" also turns the part. */
+/** The points of a line written as "3,0 3,4 7,4". */
+const pathOf = (c: Circuit, text: string): number[] => {
+  const [first, ...corners] = text.replace('_', '').split(' ').map((corner) => spot(c.pcb!, corner))
+  return corners.reduce((path, corner) => extend(c, 0, path, corner, () => true), [first])
+}
+
+/** Copper lines from corner to corner. With a leading "_" they are on the bottom side. */
+export const lines = (c: Circuit, ...list: string[]): Circuit =>
+  list.reduce((sofar, text) => draw(sofar, text.startsWith('_') ? 1 : 0, pathOf(c, text)), c)
+
+/** Breaks a line on the inside. */
+const withCrack = (at: string, c: Circuit): Circuit => crack(c, 0, pathOf(c, at))
+
+/**
+ * Puts parts on a circuit board, in the order of the parts: "2 0" is the place of the first pad, "2 0 90" also turns the part.
+ * For a multimeter these are the pads that its probes touch, as in "3,0 7,4", or "-" for a probe that lies beside the board.
+ */
 export function pcb([cols, rows, sides = 1]: [number, number, (1 | 2)?], parts: Part[], spots: string[], ...copper: string[]): Circuit {
   const bare: Pcb = { cols, rows, sides, copper: [] }
   const placed = parts.map((p, i) => {
+    if (p.type === 'meter') return { ...p, tips: spots[i].split(' ').map((tip) => (tip === '-' ? -1 : spot(bare, tip))) }
     const [col, row, turn = 0] = spots[i].split(' ').map(Number)
     return { ...p, pads: padsAt(bare, p.type, col, row, turn as Rotation)! }
   })
@@ -873,6 +887,67 @@ export const chapters: Chapter[] = [
         plan: LOOP,
         stock: { battery: 1, lamp: 1 },
         rows: [{ lamps: ['lit'] }],
+      },
+    ],
+  },
+  {
+    title: 'Repair a circuit board',
+    levels: [
+      {
+        id: 'pcb-probe',
+        title: 'Touch the pads',
+        task: 'Make the multimeter show 4.5 V.',
+        learned: 'A thin coat covers the copper lines. Only the pads are bare metal, so that is where the probes touch.',
+        start: pcb(
+          [11, 8],
+          [battery, part('l1', 'lamp', 0, -140), part('l2', 'lamp', 200, 0, 90), part('m1', 'meter', 0, 100, 0, { mode: 'V' })],
+          ['3 0', '1 3 90', '9 7 270', '- 1,7'], '3,0 3,1 1,1 1,3', '1,7 9,7', '9,3 9,1 7,1 7,0',
+        ),
+        stock: { battery: 1, lamp: 2, meter: 1 },
+        rows: [{ meters: ['4.5 V'] }],
+        hint: { kind: 'touch', pin: 0, to: [3, 0] },
+      },
+      {
+        id: 'pcb-crack',
+        title: 'Broken line',
+        task: 'Find the broken copper line and draw it again.',
+        learned: 'The multimeter shows 4.5 V between the two ends of the broken line, and 0 V at the good ones.',
+        start: withCrack('8,8 9,8', pcb(
+          [11, 9],
+          [battery, part('l1', 'lamp', -60, -140), part('l2', 'lamp', 120, -140), part('l3', 'lamp', 240, 0, 90), part('m1', 'meter', 40, 60, 0, { mode: 'V' })],
+          ['3 0', '1 2 90', '3 8', '9 6 270', '- -'], '3,0 3,1 1,1 1,2', '1,6 1,8 3,8', '7,8 9,8 9,6', '9,2 9,1 7,1 7,0',
+        )),
+        stock: { battery: 1, lamp: 3, meter: 1 },
+        rows: [{ lamps: ['lit', 'lit', 'lit'] }],
+      },
+      {
+        id: 'pcb-current',
+        title: 'Cut to measure',
+        task: 'Measure the current of the LED.',
+        learned: 'Without the line, the current has only one way left. It leads through the multimeter.',
+        start: pcb(
+          [11, 8],
+          [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 220 }), part('d1', 'led', 200, 0, 90), part('m1', 'meter', 0, 60, 0, { mode: 'A' })],
+          ['3 0', '1 2 90', '9 6 270', '- -'], '3,0 3,1 1,1 1,2', '1,6 1,7 9,7 9,6', '9,3 9,1 7,1 7,0',
+        ),
+        stock: { battery: 1, resistor: 1, led: 1, meter: 1 },
+        rows: [{ leds: ['lit'], meters: ['11 mA'] }],
+      },
+      {
+        id: 'pcb-largest',
+        title: 'Too much resistance',
+        task: 'Replace the largest resistor with a copper line.',
+        learned: 'The same current flows through all of them, so the largest resistor has the largest voltage.',
+        start: pcb(
+          [13, 9],
+          [
+            battery, ...[47, 470, 47].map((ohms, i) => part(`r${i + 1}`, 'resistor', -80 + 140 * i, -140, 0, { ohms, unmarked: true })),
+            part('d1', 'led', 280, 20, 90), part('m1', 'meter', 60, 60, 0, { mode: 'V' }),
+          ],
+          ['4 0', '1 2 90', '2 8', '7 8', '11 6 270', '- -'], '4,0 4,1 1,1 1,2', '1,6 1,8 2,8', '6,8 7,8', '11,8 11,6', '11,3 11,1 8,1 8,0',
+        ),
+        stock: { battery: 1, resistor: 3, led: 1, meter: 1 },
+        rows: [{ leds: ['bright'] }],
       },
     ],
   },

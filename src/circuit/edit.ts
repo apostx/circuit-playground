@@ -1,6 +1,6 @@
 import { nearestFree, shapeOf, type Box } from './geometry'
 import { HOLE, isHole, plugged } from './holes'
-import { etch, isPcb, validPads } from './pcb'
+import { etch, isPcb, validPads, validTips } from './pcb'
 import {
   BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, RESISTOR_VALUES, sameTerminal,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
@@ -53,7 +53,7 @@ export const rotatePart = (c: Circuit, id: string, bounds?: Box): Circuit =>
  */
 export function flipPart(c: Circuit, id: string): Circuit {
   // On a circuit board the copper stays, and the drawing only changes its lines.
-  if (c.pcb) return updatePart(c, id, (p) => ({ ...p, pads: p.pads?.toReversed() }))
+  if (c.pcb) return updatePart(c, id, (p) => (p.tips ? { ...p, tips: p.tips.toReversed() } : { ...p, pads: p.pads?.toReversed() }))
   const swap = (t: Terminal): Terminal => (t.part === id ? { part: id, pin: t.pin === 0 ? 1 : 0 } : t)
   const turned = updatePart(c, id, (p) => ({ ...p, rot: ((p.rot + 180) % 360) as Rotation, ...(p.holes && { holes: p.holes.toReversed() }) }))
   return { ...turned, wires: c.wires.map((w) => ({ ...w, a: swap(w.a), b: swap(w.b) })) }
@@ -119,11 +119,11 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
     if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== 2 || !p.holes.every(isHole) : p.holes) return null
-    if (pcb ? !validPads(pcb, p) : p.pads) return null
+    if (pcb ? !(p.type === 'meter' ? validTips(p, parts) : validPads(pcb, p)) : p.pads || p.tips) return null
     ids.set(p.id, p.type)
   }
   if (pcb) {
-    const pads = parts.flatMap((p) => p.pads!)
+    const pads = parts.flatMap((p) => p.pads ?? [])
     return new Set(pads).size === pads.length ? etch(parts, pcb) : null
   }
   const pinOk = (t: Terminal | undefined) => {

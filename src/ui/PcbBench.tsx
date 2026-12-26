@@ -1,15 +1,18 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { toggleSwitch } from '../circuit/edit'
 import {
-  addToPcb, checkPcb, cut, draw, extend, hasMetal, moveOnPcb, nearestPoint, neighbour, netAt, PITCH, pointAt, positionOf, runThrough, takeOff, turnOnPcb,
+  addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runThrough,
+  takeOff, touch, turnOnPcb,
 } from '../circuit/pcb'
+import { readingOf } from '../circuit/meter'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, PartType, Pcb, Point } from '../circuit/types'
 import { formatValue } from '../parts/art'
 import { partText, ui } from '../texts'
 import { PullHand } from './Bench'
 import { Question, Rotate, Scissors, Trash } from './Icons'
-import { copperPath, PcbLayers, placementOn, regionOf } from './PcbView'
+import type { MeterSide } from './BoardView'
+import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
 import { Backdrop, fit, PartTools, Tool, useSize, type Size } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture } from './useGesture'
@@ -19,33 +22,65 @@ const MAX_SCALE = 2.6
 /** Grid steps smaller than this many pixels are hard to hit, so the board also uses the room of the toolbar. */
 const SMALL_STEP = 26
 
-function fitBoard(b: Pcb, size: Size, timed?: boolean) {
-  const best = fit(regionOf(b), size, timed, undefined, MAX_SCALE)
-  return best.scale * PITCH < SMALL_STEP ? fit(regionOf(b), size, timed, 14, MAX_SCALE) : best
+function fitBoard(b: Pcb, size: Size, timed?: boolean, measures?: boolean) {
+  const place = (meters?: MeterSide) => {
+    const best = fit(regionOf(b, meters), size, timed, undefined, MAX_SCALE)
+    // A multimeter below the board must stay clear of the toolbar, because that turns its knob.
+    return { ...(best.scale * PITCH < SMALL_STEP && meters !== 'below' ? fit(regionOf(b, meters), size, timed, 14, MAX_SCALE) : best), meters }
+  }
+  if (!measures) return place()
+  const [right, below] = [place('right'), place('below')]
+  return below.scale > right.scale ? below : right
 }
 
 /** On small phones the bench gets as high as a board that fills the width needs, and the page scrolls. */
-export const roomFor = (b: Pcb, timed: boolean) => {
-  const { width, height } = regionOf(b)
-  return { '--room': `calc(${(100 * height / width).toFixed(1)}vw + ${timed ? 122 : 74}px)` } as React.CSSProperties
+export const roomFor = (b: Pcb, timed: boolean, measures: boolean) => {
+  const { width, height } = regionOf(b, measures ? 'below' : undefined)
+  return { '--room': `calc(${(100 * height / width).toFixed(1)}vw + ${74 + (timed ? 48 : 0) + (measures ? 58 : 0)}px)` } as React.CSSProperties
 }
 
 /** A line between two taps goes around everything in its way if there is any way at all. */
 const FAR = 60
 
+/** How close a probe has to come to a pad to touch it. */
+const REACH = 26
+/** From the tip of a probe to the middle of its handle. */
+const HANDLE = 22
+
+/** The point at a distance from the start of a path. */
+function along(points: Point[], distance: number): Point {
+  for (let i = 1, left = distance; i < points.length; i++) {
+    const [p, q] = [points[i - 1], points[i]]
+    const step = Math.hypot(q.x - p.x, q.y - p.y)
+    if (step >= left) return { x: p.x + ((q.x - p.x) * left) / step, y: p.y + ((q.y - p.y) * left) / step }
+    left -= step
+  }
+  return points[points.length - 1]
+}
+
+interface Probe {
+  id: string
+  pin: number
+}
+
 type Gesture =
   | { kind: 'line'; path: number[]; start: Point; moved: boolean }
   | { kind: 'part'; id: string; start: Point; at: Point; moved: boolean }
+  /** `under` is the copper that the handle covers. */
+  | { kind: 'probe'; probe: Probe; under: number | null; start: Point; grab: Point; at: Point; moved: boolean }
 
-export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, onNet, ref }: WorkbenchProps) {
+export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, onNet, ref }: WorkbenchProps) {
   const b = circuit.pcb!
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
-  const { scale, viewBox } = useMemo(() => fitBoard(b, size, timed), [b.cols, b.rows, size, timed])
+  const measures = circuit.parts.some((p) => p.type === 'meter')
+  const { scale, viewBox, meters } = useMemo(() => fitBoard(b, size, timed, measures), [b.cols, b.rows, size, timed, measures])
   const [gesture, now, setGesture] = useGesture<Gesture>()
   /** A line that is drawn with single taps or with the arrow keys. */
   const [pen, setPen] = useState<number[] | null>(null)
+  /** A probe that was tapped and waits for its pad. */
+  const [pending, setPending] = useState<Probe | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const [cursor, setCursor] = useState(() => pointAt(b, 0, 0))
@@ -54,10 +89,13 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
   const before = useMemo(() => (plan ? checkPcb(circuit, plan) : null), [circuit, plan])
   const line = gesture?.kind === 'line' && gesture.moved ? gesture.path : pen
   const dragged = gesture?.kind === 'part' && gesture.moved ? gesture : null
+  const held = gesture?.kind === 'probe' && gesture.moved ? { ...gesture.probe, at: gesture.at } : null
+  const target = held ? padNear(circuit, held.id, held.pin, held.at, REACH) : -1
   const shown = useMemo(() => {
+    if (held) return touch(circuit, held.id, held.pin, target)
     if (dragged) return moveOnPcb(circuit, dragged.id, dragged.at.x - dragged.start.x, dragged.at.y - dragged.start.y)
     return line ? draw(circuit, side, line) : circuit
-  }, [circuit, side, dragged, line])
+  }, [circuit, side, dragged, line, held?.id, held?.pin, target])
   const check = useMemo(() => (plan && shown !== circuit ? checkPcb(shown, plan) : before), [shown, plan, before])
   // What a line does shows up while it is drawn, before the finger lets go.
   const visible = useMemo<Sim>(() => {
@@ -76,13 +114,15 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
 
   const edit = (next: Circuit) => {
     setPen(null)
+    setPending(null)
     if (next !== circuit) onEdit?.(next)
   }
 
   function place(type: PartType, at?: Point) {
-    const next = addToPcb(circuit, type, at, plan)
+    const next = addToPcb(circuit, type, at, plan, kept)
     edit(next)
-    if (next !== circuit) setSelected(next.parts.at(-1)!.id)
+    // On small screens the toolbar would cover the probes, which come first.
+    if (next !== circuit) setSelected(type === 'meter' && scale * PITCH < SMALL_STEP ? null : next.parts.at(-1)!.id)
   }
 
   useImperativeHandle(ref, () => ({
@@ -96,7 +136,7 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
     add: (type) => place(type),
   }))
 
-  const isPad = (point: number) => circuit.parts.some((p) => p.pads!.includes(point))
+  const isPad = (point: number) => circuit.parts.some((p) => p.pads?.includes(point))
   const distanceTo = (p: Point, point: number) => {
     const at = positionOf(b, point)
     return Math.hypot(at.x - p.x, at.y - p.y)
@@ -108,9 +148,24 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
 
   const bodyAt = (p: Point) =>
     circuit.parts.findLast((part) => {
-      const { body, half } = placementOn(b, part)
+      const { body, half } = placementOn(b, part, meters)
       return Math.abs(p.x - body.x) <= half.x + 2 && Math.abs(p.y - body.y) <= half.y + 2
     })
+
+  const probes = circuit.parts.filter((p) => p.type === 'meter').flatMap(({ id }, _, [part]) => {
+    const { leads } = placementOn(b, part, meters)
+    return tipsOf(leads).map((tip, pin) => ({ id, pin, tip, handle: along(pin === 0 ? leads[0].points : leads[1].points.toReversed(), HANDLE) }))
+  })
+
+  /** The probe that a pointer means, by its tip or its handle, unless another pad is closer. */
+  function probeAt(p: Point) {
+    const far = (q: Point) => Math.hypot(q.x - p.x, q.y - p.y)
+    const near = probes.map((probe) => ({ probe, distance: Math.min(far(probe.tip), far(probe.handle)) })).sort((a, z) => a.distance - z.distance)[0]
+    if (!near || near.distance > Math.max(11, 14 / scale)) return null
+    const point = nearestPoint(b, p)
+    const taken = probes.some(({ tip }) => tip.x === positionOf(b, point).x && tip.y === positionOf(b, point).y)
+    return isPad(point) && !taken && distanceTo(p, point) < near.distance ? null : near.probe
+  }
 
   /** The pad or copper that a pointer means. */
   function metalAt(p: Point): number | null {
@@ -122,7 +177,7 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
   }
 
   // Where the page scrolls, a finger on the bare board moves it. On parts and copper it must not.
-  const grabs = (p: Point) => metalAt(p) !== null || !!bodyAt(p)
+  const grabs = (p: Point) => metalAt(p) !== null || !!bodyAt(p) || !!probeAt(p)
   const latest = useRef({ grabs, toLocal })
   latest.current = { grabs, toLocal }
   useLayoutEffect(() => {
@@ -140,6 +195,20 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
     const p = toLocal(e.clientX, e.clientY)
     svg.current!.setPointerCapture(e.pointerId)
     setHover(null)
+    const probe = pen ? null : probeAt(p)
+    if (probe) {
+      const byTip = Math.hypot(probe.tip.x - p.x, probe.tip.y - p.y) < PITCH / 2
+      setGesture({ kind: 'probe', probe: { id: probe.id, pin: probe.pin }, under: byTip ? null : metalAt(p), start: p, grab: { x: probe.tip.x - p.x, y: probe.tip.y - p.y }, at: probe.tip, moved: false })
+      return
+    }
+    if (pending) {
+      const pad = padNear(circuit, pending.id, pending.pin, p, REACH)
+      setPending(null)
+      if (pad >= 0) {
+        edit(touch(circuit, pending.id, pending.pin, pad))
+        return
+      }
+    }
     const metal = metalAt(p)
     if (metal !== null) {
       setGesture({ kind: 'line', path: [metal], start: p, moved: false })
@@ -168,6 +237,16 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
       setGesture({ ...gesture, at: p, moved })
       return
     }
+    if (gesture.kind === 'probe') {
+      // A finger covers what it points at, so the tip stays a little above it.
+      const up = e.pointerType === 'touch' ? Math.min(gesture.grab.y, -26 / scale) : gesture.grab.y
+      setGesture({ ...gesture, at: { x: p.x + gesture.grab.x, y: p.y + up }, moved })
+      if (moved) {
+        setPending(null)
+        setSelected(null)
+      }
+      return
+    }
     if (moved && !gesture.moved) {
       setPen(null)
       setSelected(null)
@@ -183,13 +262,25 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
     const gesture = now.current
     if (!gesture) return
     setGesture(null)
-    if (gesture.kind === 'part') {
+    if (gesture.kind === 'probe') {
+      const { id, pin } = gesture.probe
+      if (gesture.moved) edit(touch(circuit, id, pin, padNear(circuit, id, pin, gesture.at, REACH)))
+      else if (gesture.under !== null) tapPoint(gesture.under)
+      else pick(gesture.probe)
+    } else if (gesture.kind === 'part') {
       if (gesture.moved) {
         edit(moveOnPcb(circuit, gesture.id, gesture.at.x - gesture.start.x, gesture.at.y - gesture.start.y))
         setSelected(gesture.id)
       } else tapPart(gesture.id)
     } else if (gesture.moved) edit(draw(circuit, side, gesture.path))
     else tapPoint(gesture.path[0])
+  }
+
+  /** Takes a probe in the hand, or puts it back. The next pad gets it. */
+  function pick(probe: Probe) {
+    const same = pending?.id === probe.id && pending.pin === probe.pin
+    setPending(same ? null : probe)
+    setSelected(null)
   }
 
   function tapPoint(point: number) {
@@ -210,6 +301,7 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
 
   function tapPart(id: string) {
     setPen(null)
+    setPending(null)
     setSelected(id)
     // A switch is meant to be flipped back and forth quickly, so two taps never remove it.
     if (isSwitch(id)) onOperate?.(toggleSwitch(circuit, id))
@@ -225,6 +317,7 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Escape') {
       setPen(null)
+      setPending(null)
       setSelected(null)
       setGesture(null)
     } else if (selected && (e.key === 'Delete' || e.key === 'Backspace')) {
@@ -246,12 +339,13 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
   }
 
   function press() {
-    if (pen && pen.length > 1) edit(draw(circuit, side, pen))
+    if (pending) edit(touch(circuit, pending.id, pending.pin, isPad(cursor) ? cursor : -1))
+    else if (pen && pen.length > 1) edit(draw(circuit, side, pen))
     else tapPoint(cursor)
   }
 
   const contents = (point: number) => {
-    const part = circuit.parts.find((p) => p.pads!.includes(point))
+    const part = circuit.parts.find((p) => p.pads?.includes(point))
     if (part) return `${partText[part.type].name} ${part.pads!.indexOf(point) === 0 ? '+' : '−'}`
     return hasMetal(circuit, side, point) ? partText.wire.name : ''
   }
@@ -270,38 +364,61 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
     const p = positionOf(b, point)
     return { cx: p.x, cy: p.y }
   }
-  const hinted = hint?.kind === 'draw' ? [hint.from, hint.to].map(([col, row]) => positionOf(b, pointAt(b, col, row))) : null
+  const spot = ([col, row]: [number, number]) => positionOf(b, pointAt(b, col, row))
+  const hinted = hint?.kind === 'draw' ? [spot(hint.from), spot(hint.to)] : hint?.kind === 'touch' && probes.length > 0 ? [probes[hint.pin].tip, spot(hint.to)] : null
+  // With a schematic the missing lines themselves stand out.
+  const loose = gaps && !plan ? looseOnPcb(circuit).filter((t) => gaps.includes(t.part)).map(({ part, pin }) => {
+    const point = circuit.parts.find((p) => p.id === part)!.pads?.[pin]
+    return point === undefined ? probes.find((q) => q.id === part && q.pin === pin)!.tip : positionOf(b, point)
+  }) : []
 
   return (
     <div className="bench picture on-board on-pcb" ref={box} tabIndex={-1} onKeyDown={onKeyDown}>
       <svg
         ref={svg} viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`} role="group" aria-label={partText.pcb.name}
-        className={dragged ? 'dragging' : ''}
+        className={dragged || held ? 'dragging' : ''}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => setGesture(null)} onPointerLeave={() => setHover(null)}
       >
         <Backdrop box={viewBox} view="picture" />
-        <PcbLayers circuit={shown} sim={visible} side={side} check={check} selected={selected} badges={badges} marked={marked} gaps={!!gaps} parts={side === 1 || line ? 'faint' : 'solid'} />
+        <PcbLayers circuit={shown} sim={visible} side={side} check={check} selected={selected} badges={badges} marked={marked} gaps={!!gaps} parts={side === 1 || line ? 'faint' : 'solid'} meters={meters} held={held} />
 
         {partners.map((point) => <circle key={point} className="partner" {...at(point)} r="13" />)}
         {line && line.length > 1 && <path className="drawn" d={copperPath(b, line)} />}
         {line && [line[0], line[line.length - 1]].map((point, i) => <circle key={i} className="picked" {...at(point)} r="13" />)}
         {!line && hover !== null && <circle className="picked" {...at(hover)} r="13" />}
-        {!gesture && !pen && !selected && hinted && <PullHand a={hinted[0]} b={hinted[1]} size={13} />}
+        {target >= 0 && <circle className="picked" {...at(target)} r="13" />}
+        {pending && probes.filter((q) => q.id === pending.id && q.pin === pending.pin).map(({ tip }) => <circle key={pending.pin} className="picked" cx={tip.x} cy={tip.y} r="13" />)}
+        {loose.map(({ x, y }) => <circle key={`${x},${y}`} className="gap" cx={x} cy={y} r="13" />)}
+        {!gesture && !pen && !pending && !selected && hinted && <PullHand a={hinted[0]} b={hinted[1]} size={13} />}
 
         {/* Pointers are handled on the whole board. These targets serve the keyboard and screen readers. */}
         <g className="keys">
           {circuit.parts.map((p) => {
-            const { body, half } = placementOn(b, p)
-            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : formatValue(p)
+            const { body, half } = placementOn(b, p, meters)
+            const state = p.type === 'switch' ? (p.closed ? '●' : '○') : p.type === 'meter' ? readingOf(p, partSim(sim, p.id)) : formatValue(p)
             return (
               <rect
                 key={p.id} x={body.x - half.x} y={body.y - half.y} width={2 * half.x} height={2 * half.y} rx="8" tabIndex={0} role="button"
-                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${p.pads!.map(nameOf).join('; ')}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
+                aria-label={`${partText[p.type].name} ${badges?.[p.id] ?? ''} ${state} ${(p.pads ?? []).map(nameOf).join('; ')}`} aria-pressed={p.type === 'switch' ? !!p.closed : undefined}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setSelected(p.id)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return
                   e.preventDefault()
                   tapPart(p.id)
+                }}
+              />
+            )
+          })}
+          {probes.map((q) => {
+            const point = circuit.parts.find((p) => p.id === q.id)!.tips![q.pin]
+            return (
+              <circle
+                key={q.pin} className="probe-key" cx={q.tip.x} cy={q.tip.y} r="11" tabIndex={0} role="button" aria-pressed={pending?.pin === q.pin}
+                aria-label={`${partText.meter.name} ${q.pin === 0 ? '+' : '−'} ${point < 0 ? '' : `${nameOf(point)} ${contents(point)}`}`}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  pick({ id: q.id, pin: q.pin })
                 }}
               />
             )
@@ -322,7 +439,7 @@ export function PcbBench({ circuit, sim, side, plan, onEdit, onOperate, onInfo, 
       {!gesture && selectedPart && (
         <div className="toolbar" role="toolbar">
           <PartTools circuit={circuit} part={selectedPart} onEdit={edit} onOperate={onOperate} />
-          {selectedPart.type !== 'battery' && <Tool label={ui.rotate} onClick={() => edit(turnOnPcb(circuit, selectedPart.id))}><Rotate /></Tool>}
+          {selectedPart.pads && selectedPart.type !== 'battery' && <Tool label={ui.rotate} onClick={() => edit(turnOnPcb(circuit, selectedPart.id))}><Rotate /></Tool>}
           <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
           <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
         </div>

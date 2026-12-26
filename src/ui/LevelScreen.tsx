@@ -175,8 +175,9 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
     : reason === 'bypass' ? shown.wires.filter((w) => Math.abs(sim.wires[w.id]?.current ?? 0) > 0.001).map((w) => w.id)
     : undefined
   // Safety joins the goals once the short-circuit level has shown what it means.
-  // On circuit boards two checks of the copper take its place.
-  const layout = !!level.start.pcb
+  // On circuit boards with a schematic two checks of the copper take its place.
+  const copper = !!level.start.pcb
+  const layout = copper && !!level.plan
   const showSafe = layout ? reason === 'overload' : (levels.indexOf(level) >= 3 && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay)
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
@@ -187,11 +188,11 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   // The tray of a circuit board goes away when everything is placed. That leaves more room for drawing.
   // Breadboards only need that on very small screens.
   const items = trayTypes.map((type) => ({ type, left: stockLeft(level, shown, type), ohms: type === 'resistor' ? planned?.ohms : undefined, unmarked: !!spare(shown, type, kept) }))
-  const placed = !!level.plan && items.every((item) => item.left <= 0)
-  const drawing = layout && placed
+  const placed = (copper || !!level.plan) && items.every((item) => item.left <= 0)
+  const drawing = copper && placed
 
   return (
-    <main className={`screen ${view}${layout ? ' copper' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(layout && roomFor(level.start.pcb!, timedLevel)) }}>
+    <main className={`screen ${view}${copper ? ' copper' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(copper && roomFor(level.start.pcb!, timedLevel, !!level.stock.meter)) }}>
       <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}

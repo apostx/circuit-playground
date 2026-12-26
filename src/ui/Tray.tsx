@@ -32,6 +32,19 @@ interface Drag {
   moved: boolean
 }
 
+/**
+ * A touch also sends a click a moment later. By then the tray may be gone,
+ * and the click would hit the toolbar that takes its place.
+ */
+function skipClick() {
+  const stop = (e: MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  addEventListener('click', stop, { capture: true, once: true })
+  setTimeout(() => removeEventListener('click', stop, { capture: true }), 350)
+}
+
 export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const active = useRef<number | null>(null)
@@ -52,7 +65,10 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
     active.current = null
     setDrag(null)
     if (drag.moved || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) onDrop(drag.type, e.clientX, e.clientY)
-    else onAdd(drag.type)
+    else {
+      if (e.pointerType !== 'mouse') skipClick()
+      onAdd(drag.type)
+    }
   }
   const cancel = () => {
     active.current = null

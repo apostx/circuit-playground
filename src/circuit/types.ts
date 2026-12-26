@@ -27,6 +27,8 @@ export interface Part {
   holes?: number[]
   /** On a circuit board: the grid point of the pad under each pin. */
   pads?: number[]
+  /** Multimeters on a circuit board: the pad that each probe touches, or -1 when it lies beside the board. */
+  tips?: number[]
 }
 
 export interface Terminal {
@@ -50,6 +52,8 @@ export interface Pcb {
   /** With two sides, lines can cross each other. */
   sides: 1 | 2
   copper: number[]
+  /** Copper that is cracked. It looks fine but conducts nothing until someone draws over it. */
+  cracks?: number[]
 }
 
 export interface Circuit {
@@ -67,9 +71,8 @@ export interface Point {
 }
 
 export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'resistor', 'led', 'capacitor', 'relay', 'meter']
-/** Relays do not fit the holes of a breadboard, and nobody solders a multimeter to a circuit board. */
+/** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
-export const PCB_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'meter')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
 export const DEFAULT_OHMS = 220
 export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]
