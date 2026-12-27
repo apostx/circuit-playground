@@ -46,6 +46,10 @@ export const TopSide = icon(<><path d="M12 4l9 4.5-9 4.5-9-4.5z" fill="currentCo
 export const BottomSide = icon(<><path d="M12 4l9 4.5-3 1.5M12 4L3 8.5 6 10" /><path d="M12 11l9 4.5-9 4.5-9-4.5z" fill="currentColor" /></>)
 export const Table = icon(<path d="M2.5 8h19M5 8v11M19 8v11M8.5 8V5h7v3" />)
 export const Palette = icon(<path d="M12 3a9 9 0 0 0 0 18c1.6 0 2.2-1 1.9-2.1-.5-1.7.4-2.9 2.1-2.9h2a3 3 0 0 0 3-3C21 7.4 17 3 12 3zM7.5 11.5v.01M10.5 7.5v.01M15 7.7v.01M7.8 15.6v.01" />)
+export const Share = icon(<><circle cx="6" cy="12" r="2.8" /><circle cx="17.5" cy="5.5" r="2.8" /><circle cx="17.5" cy="18.5" r="2.8" /><path d="M8.5 10.6l6.5-3.7M8.5 13.4l6.5 3.7" /></>)
+export const Link = icon(<path d="M10 14a4.5 4.5 0 0 0 6.6.4l3-3a4.6 4.6 0 0 0-6.5-6.5l-1.4 1.4M14 10a4.5 4.5 0 0 0-6.6-.4l-3 3a4.6 4.6 0 0 0 6.5 6.5l1.4-1.4" />)
+export const Camera = icon(<><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.6-2.5h6.8L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /><circle cx="12" cy="12.7" r="3.6" /></>)
+export const Album = icon(<><rect x="3.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.8" /></>)
 export const Ring = icon(<circle cx="12" cy="12" r="8" />)
 export const BrokenRing = icon(<path d="M15 4.6A8 8 0 1 0 19.4 9M14.5 1.5l1.5 4M22 8.5l-4-.5" />)
 

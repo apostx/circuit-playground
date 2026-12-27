@@ -1,35 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ui } from '../texts'
 import { chooseTheme, currentTheme, THEMES } from '../theme'
 import { Palette } from './Icons'
+import { usePopup } from './usePopup'
 
 /** The list stays open after a choice, so the themes can be compared. */
 export function ThemePicker() {
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, box, button } = usePopup()
   const [theme, setTheme] = useState(currentTheme)
-  const box = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const leave = (e: Event) => {
-      if (!box.current!.contains(e.target as Node)) setOpen(false)
-    }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      button.current!.focus()
-    }
-    // Early, because the bench keeps presses to itself.
-    addEventListener('pointerdown', leave, true)
-    addEventListener('focusin', leave)
-    addEventListener('keydown', escape)
-    return () => {
-      removeEventListener('pointerdown', leave, true)
-      removeEventListener('focusin', leave)
-      removeEventListener('keydown', escape)
-    }
-  }, [open])
 
   return (
     <div className="themes" ref={box}>

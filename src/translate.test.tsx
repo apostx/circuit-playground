@@ -55,7 +55,7 @@ describe('browser translation', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
     const screens: ReactNode[] = [
       <Home done={['first-light']} onInfo={nothing} />,
-      ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} />),
+      ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
       <WinCard heading={ui.allDone} learned="It works." next="switch" onPlay={nothing} onClose={nothing} />,
       <HistoryButtons canUndo canRedo onUndo={nothing} onRedo={nothing} onReset={nothing} />,
       <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,

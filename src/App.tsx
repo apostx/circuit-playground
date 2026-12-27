@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Circuit } from './circuit/types'
-import type { InfoTopic } from './texts'
+import { ui, type InfoTopic } from './texts'
 import { chapterOf, chapters, levels } from './levels/levels'
 import { Paints, type View } from './parts/art'
+import { fromCode, SHARED } from './share'
 import { loadDone, loadView, loadXray, saveDone, saveView, saveXray } from './storage'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { isPlace, placeFor, PlayScreen } from './ui/PlayScreen'
+
+/** How long a message stays, in milliseconds. */
+const NOTICE = 5000
 
 export function App() {
   // Hash routes work on GitHub Pages without any server rules.
@@ -16,6 +20,7 @@ export function App() {
   const [xray, setXray] = useState(loadXray)
   const [done, setDone] = useState(loadDone)
   const [info, setInfo] = useState<InfoTopic | null>(null)
+  const [notice, setNotice] = useState('')
   const incoming = useRef<Circuit | null>(null)
 
   useEffect(() => saveView(view), [view])
@@ -35,24 +40,47 @@ export function App() {
     saveDone(id)
     setDone((list) => (list.includes(id) ? list : [...list, id]))
   }, [])
+  /** Brings a circuit to the free bench it belongs to. */
+  const onPlay = (c: Circuit) => {
+    incoming.current = c
+    location.hash = placeFor(c)
+  }
+
+  const code = hash.startsWith(SHARED) ? hash.slice(SHARED.length) : null
+  useEffect(() => {
+    if (code === null) return
+    let current = true
+    void fromCode(code).then((c) => {
+      if (!current) return
+      incoming.current = c
+      if (!c) setNotice(ui.badLink)
+      // The way back must not lead to the link again.
+      location.replace(`#${c ? placeFor(c) : ''}`)
+    })
+    return () => {
+      current = false
+    }
+  }, [code])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), NOTICE)
+    return () => clearTimeout(timer)
+  }, [notice])
+
   const shared = { view, onView: setView, xray, onXray: setXray, onInfo: setInfo }
 
   const index = levels.findIndex((l) => hash === `level-${l.id}`)
-  let screen
+  let screen = null
   if (isPlace(hash)) {
-    screen = <PlayScreen key={hash} {...shared} place={hash} incoming={incoming.current} />
+    screen = <PlayScreen key={hash} {...shared} place={hash} incoming={incoming.current} onPlay={onPlay} />
   } else if (index >= 0) {
     screen = (
       <LevelScreen
         key={levels[index].id} level={levels[index]} next={levels[index + 1]?.id ?? null} allDone={levels.every((l) => done.includes(l.id))}
-        isLast={chapters[chapterOf(levels[index])].levels.every((l) => done.includes(l.id) === (l !== levels[index]))} {...shared} onDone={onDone}
-        onPlay={(c) => {
-          incoming.current = c
-          location.hash = placeFor(c)
-        }}
+        isLast={chapters[chapterOf(levels[index])].levels.every((l) => done.includes(l.id) === (l !== levels[index]))} {...shared} onDone={onDone} onPlay={onPlay}
       />
     )
-  } else screen = <Home done={done} onInfo={setInfo} />
+  } else if (code === null) screen = <Home done={done} onInfo={setInfo} />
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
@@ -63,6 +91,7 @@ export function App() {
     <>
       <Paints />
       {screen}
+      {notice && <p className="notice" role="status">{notice}</p>}
       {info && <InfoCard key={info} topic={info} view={view} onClose={() => setInfo(null)} />}
     </>
   )

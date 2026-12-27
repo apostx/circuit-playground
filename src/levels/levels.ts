@@ -46,7 +46,7 @@ export interface Chapter {
   levels: Level[]
 }
 
-const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, extra: Partial<Part> = {}): Part => ({
+export const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, extra: Partial<Part> = {}): Part => ({
   id, type, x, y, rot, ...extra,
 })
 

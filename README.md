@@ -12,6 +12,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A hint: a hand draws the copper line that is still missing](docs/hint.png)
 
+![Examples for free play, shown as small pictures](docs/examples.png)
+
 ![A multimeter in the shared path of two resistors, showing 90 mA](docs/meter.png)
 
 ![A push button held down: the motor turns right and the LED next to it is lit](docs/motor.png)
@@ -42,6 +44,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
 - **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, LEDs, buzzers, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
+- **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
@@ -93,6 +97,9 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |
 | `src/levels/steps.ts` | The search behind the hints: one step from any circuit towards a solution. |
+| `src/levels/examples.ts` | The examples of free play. |
+| `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |
+| `src/ui/picture.ts` | Turns a drawing on the page into a PNG file. |
 | `src/parts/art.tsx` | Both drawings of every part. |
 | `src/themes.css` | The colours of the three themes as variables. `theme.test.ts` checks that no theme misses one and that text stays readable. |
 | `src/texts.ts` | All other words of the page. `translate.test.tsx` checks that a browser can translate them safely. |
