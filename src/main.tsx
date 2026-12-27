@@ -11,6 +11,8 @@ import { applyTheme, currentTheme } from './theme'
 import { keepUpToDate } from './update'
 
 applyTheme(currentTheme())
+// Every screen decides for itself where it opens.
+history.scrollRestoration = 'manual'
 // Before the app, so that it hears about a new screen first.
 keepUpToDate()
 watchInstall()

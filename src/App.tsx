@@ -23,6 +23,8 @@ export function App() {
   const [info, setInfo] = useState<InfoTopic | null>(null)
   const [notice, setNotice] = useState('')
   const incoming = useRef<Circuit | null>(null)
+  /** The last level on the screen. The map opens there. */
+  const last = useRef<string>(undefined)
 
   useEffect(() => saveView(view), [view])
   useEffect(() => saveXray(xray), [xray])
@@ -82,12 +84,13 @@ export function App() {
       />
     )
   } else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
-  else if (code === null) screen = <Home done={done} onInfo={setInfo} />
+  else if (code === null) screen = <Home done={done} from={last.current} onInfo={setInfo} />
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
     if (isPlace(hash)) incoming.current = null
-  }, [hash])
+    if (index >= 0) last.current = levels[index].id
+  }, [hash, index])
 
   return (
     <>

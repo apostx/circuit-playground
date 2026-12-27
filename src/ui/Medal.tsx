@@ -11,6 +11,11 @@ const EDGE = `M${Array.from({ length: 32 }, (_, i) => {
   return `${(r * Math.cos(angle)).toFixed(1)} ${(r * Math.sin(angle)).toFixed(1)}`
 }).join('L')}Z`
 
+/** What a badge shows: a part, or a sign. */
+export const Sign = ({ badge }: { badge: string }) => (
+  <span className="sign" aria-hidden="true" translate="no">{isTopic(badge) ? <MiniTopic topic={badge} view="picture" /> : badge}</span>
+)
+
 /** The badge of a chapter, or one with another sign in its color. Until it is won, only its outline shows. */
 export function Medal({ chapter, won = true, sign }: { chapter: number; won?: boolean; sign?: string }) {
   const badge = sign ?? chapters[chapter].badge
@@ -25,7 +30,7 @@ export function Medal({ chapter, won = true, sign }: { chapter: number; won?: bo
           </>
         ) : <circle className="medal-slot" r="38" />}
       </svg>
-      {won && <span className="medal-sign">{isTopic(badge) ? <MiniTopic topic={badge} view="picture" /> : badge}</span>}
+      {won && <Sign badge={badge} />}
     </span>
   )
 }

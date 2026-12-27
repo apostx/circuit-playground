@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { chapters, levels } from '../levels/levels'
@@ -7,6 +7,7 @@ import { loadRepairs } from '../storage'
 import { chapterColor } from '../theme'
 import { Flow } from './Flow'
 import { Check, Flask, Install, Wrench } from './Icons'
+import { Jumps } from './Jumps'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
 import { ThemePicker } from './ThemePicker'
@@ -47,7 +48,14 @@ function track(a: Spot, b: Spot, cell: number): { d: string; length: number } {
   }
 }
 
-export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTopic) => void }) {
+interface Props {
+  done: string[]
+  /** The level somebody comes back from. */
+  from?: string
+  onInfo: (topic: InfoTopic) => void
+}
+
+export function Home({ done, from, onInfo }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const install = useInstall()
@@ -61,6 +69,15 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
   const { cell, row, spots, height } = layout(width || 1000)
   const isDone = (i: number) => done.includes(levels[i].id)
   const nextUp = levels.findIndex((_, i) => !isDone(i))
+  const won = chapters.map((c) => c.levels.every((l) => done.includes(l.id)))
+
+  const back = levels.findIndex((l) => l.id === from)
+  const [goal] = useState(back < 0 ? nextUp : back)
+  const drawn = width > 0
+  // Opens where somebody left off, in the middle of the window.
+  useLayoutEffect(() => {
+    if (drawn && goal >= 0) scrollTo(0, board.current!.getBoundingClientRect().top + scrollY + spots[goal].y - innerHeight / 2)
+  }, [drawn])
 
   return (
     <div className="home">
@@ -73,6 +90,7 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
           <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
         </nav>
       </header>
+      <Jumps won={won} map={board} row={row} />
 
       <main>
         <div className="board" ref={board} style={{ height }}>
@@ -95,7 +113,7 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
               </svg>
               {chapters.map((c, r) => (
                 <div key={r} className="chapter" style={{ ...chapterColor(r), top: r * row + 10, [r % 2 ? 'right' : 'left']: EDGE + cell * (0.5 - SWING) + 6 }}>
-                  <Medal chapter={r} won={c.levels.every((l) => done.includes(l.id))} />
+                  <Medal chapter={r} won={won[r]} />
                   <h2>{c.title}</h2>
                 </div>
               ))}
