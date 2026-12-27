@@ -61,6 +61,35 @@ test('a circuit goes into a link and comes out of it', async ({ page }) => {
   await expect.poll(async () => await saved(page, 'circuit:play')).toEqual(before)
 })
 
+test('an own circuit becomes a circuit board, and that a plan on paper', async ({ page }) => {
+  await remember(page, { introduced })
+  await page.goto('#play')
+  await press(page, '.extras > .round')
+  await press(page, '.gallery button')
+  await press(page, '.extras > .round:nth-child(2)')
+  await expect(page).toHaveURL(/#board-/)
+  // The circuit has to come out of the link first.
+  await expect(page.locator('.stage .solder')).toHaveCount(2)
+  await fits(page)
+  const [name] = await saved(page, 'boards')
+  await followHints(page, name)
+  // The dialog of the browser would wait for somebody.
+  await page.evaluate(() => (window.print = () => (document.title = 'printed')))
+  await press(page, '.win .primary')
+  await expect(page).toHaveTitle('printed')
+  await expect(page.locator('.sheet')).toBeHidden()
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.sheet h1')).toBeVisible()
+  const sizes = await page.locator('.ruler, .true-size').evaluateAll((all) => all.map((e) => (e.getBoundingClientRect().width / 96) * 25.4))
+  // Twelve steps of a tenth of an inch between the first and the last column, and the edge around them.
+  for (const [i, size] of [36.3, 36.3, 50].entries()) expect(sizes[i]).toBeCloseTo(size, 0)
+  await page.emulateMedia({ media: 'screen' })
+  // The same circuit leads back to the same board.
+  await page.goto('#play')
+  await press(page, '.extras > .round:nth-child(2)')
+  await expect(page.locator('.stage .solder')).toHaveCount((await saved(page, `circuit:${name}`)).parts.length * 2)
+})
+
 test('a circuit becomes a picture', async ({ page }) => {
   await page.goto('#play')
   await press(page, '.extras > .round')

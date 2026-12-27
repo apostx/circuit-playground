@@ -29,6 +29,9 @@ export const lineAt = (c: Circuit, point: string) => runThrough(c, 0, spot(c.pcb
 export const bridgeOf = (l: Level) => checkPcb(l.start, l.plan!).bridges[0]
 
 /** At least one working design per level, plus different designs that must be accepted too. The first one is what the hints lead to. */
+/** What hints lead to. */
+export const designsOf = (level: Level): Circuit[] => level.designs ?? solutions[level.id](level)
+
 export const solutions: Record<string, (l: Level) => Circuit[]> = {
   'first-light': (l) => [make(l, [], 'b1.0 l1.0', 'l1.1 b1.1'), make(l, [], 'b1.0 l1.1', 'l1.0 b1.1')],
   'full-loop': (l) => [make(l, [], 'b1.0 l1.0', 'l1.1 b1.1')],

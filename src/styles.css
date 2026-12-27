@@ -131,12 +131,13 @@ a { color: inherit; text-decoration: none; }
 .history .round { background: var(--panel); box-shadow: var(--lift); }
 
 /* Free play: examples and sharing, in the corner that is left. Tools for a part come first. */
-.extras { grid-area: stage; align-self: end; justify-self: end; z-index: 2; display: flex; gap: 8px; margin: 0 12px 12px 0; }
+.extras { grid-area: stage; align-self: end; justify-self: end; position: relative; z-index: 2; display: flex; gap: 8px; margin: 0 12px 12px 0; }
 .extras > .round, .sharing > .round { background: var(--panel); box-shadow: var(--lift); }
 .stage:has(.toolbar) ~ .extras { visibility: hidden; }
 .sharing { position: relative; }
 .popup { bottom: calc(100% + 8px); }
 .share-list button { padding: 5px 18px 5px 12px; }
+.obstacle { position: absolute; right: 0; bottom: calc(100% + 8px); margin: 0; width: max-content; max-width: min(300px, 90vw); padding: 10px 16px; border-radius: 16px; background: var(--panel); box-shadow: var(--lift); font-weight: 600; text-align: center; pointer-events: none; }
 .share-list input { width: 220px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--field); color: var(--ink); font: inherit; }
 .studio { position: fixed; left: 0; top: 0; width: 800px; opacity: 0; pointer-events: none; }
 .caption { fill: var(--ink); font-size: 15px; font-weight: 700; text-anchor: end; opacity: .7; }
@@ -636,6 +637,7 @@ a { color: inherit; text-decoration: none; }
     .play > .stage:has(.toolbar) ~ .extras { visibility: visible; }
     .extras > .round, .sharing > .round { background: var(--button); box-shadow: none; }
     .extras .popup { right: auto; left: 0; }
+    .obstacle { right: auto; left: 12px; }
   }
   .play .take { white-space: nowrap; touch-action: pan-x; }
   .play .take .long { font-size: .82em; letter-spacing: -.03em; }
@@ -841,4 +843,41 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .smoke circle { opacity: .85; }
+}
+
+/* The plan of a circuit board on paper. */
+.sheet { display: none; }
+@page { margin: 12mm; }
+@media print {
+  html:has(> body > .sheet) { color-scheme: light; }
+  body:has(> .sheet) { background: none; }
+  /* Not gone, because the sheet uses its colors and shades. */
+  body:has(> .sheet) > #root { height: 0; min-height: 0; overflow: hidden; clip-path: inset(100%); }
+  .sheet {
+    --mask: #fff; --mask-dark: #fff; --mask-grid: #ccc; --silk: #444; --trace: #9a9a9a; --canvas: #fff; --ink: #111; --plastic: #fff; --on-plastic: #111;
+    display: block; color: #111; font-size: 11pt; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  .sheet h1 { margin: 0 0 4mm; font-size: 20pt; }
+  .sheet h2, .sheet figcaption { margin: 0 0 2mm; font-size: 11pt; font-weight: 700; }
+  .sheet p { margin: 1mm 0 0; }
+  .sheet-top { display: flex; align-items: flex-start; gap: 8mm; margin-bottom: 8mm; }
+  .sheet-top > .paper { flex: 1; min-width: 0; max-height: 118mm; }
+  .sheet-top > section { flex: none; width: 52mm; }
+  .sheet ul { margin: 0; padding: 0; list-style: none; }
+  .sheet li { display: flex; flex-wrap: wrap; gap: 0 1.5mm; }
+  .sheet .mask { stroke: #444; stroke-width: 1.5; }
+  /* The weather around a sensor is not a part to buy. */
+  .sheet :is(.part-shadow, .around, .value.sensor, .value.thermistor) { display: none; }
+  .sheet .solder circle { stroke: #555; }
+  .sheet .solder .bore { fill: #fff; }
+  .sheet-sides { display: flex; flex-wrap: wrap; gap: 6mm 12mm; margin-bottom: 6mm; }
+  .sheet figure { margin: 0; break-inside: avoid; }
+  .true-size, .ruler { display: block; }
+  .true-size .edge { fill: none; stroke: #000; stroke-width: 1.2; }
+  .true-size .line { fill: none; stroke: #000; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+  .true-size .line.pale { stroke: #ccc; }
+  .true-size .pad { fill: #000; }
+  .true-size .hole { fill: #fff; }
+  .true-size .silk { opacity: 1; stroke-width: 1.2; }
+  .ruler { fill: none; stroke: #000; stroke-width: .25; }
 }

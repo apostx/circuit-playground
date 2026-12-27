@@ -1,0 +1,37 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { Circuit } from '../circuit/types'
+import { ownLevel } from '../levels/maker'
+import { fromCode } from '../share'
+import { openOwn } from '../storage'
+import { ui } from '../texts'
+import { Flask } from './Icons'
+import { LevelScreen, type ScreenProps } from './LevelScreen'
+import { placeFor } from './PlayScreen'
+
+interface Props extends ScreenProps {
+  code: string
+  onLost: () => void
+  onPlay: (c: Circuit) => void
+}
+
+/** Somebody's own circuit, to be built once more on a circuit board. */
+export function OwnScreen({ code, onLost, ...rest }: Props) {
+  const [circuit, setCircuit] = useState<Circuit | null>(null)
+  const level = useMemo(() => circuit && ownLevel(circuit), [circuit])
+  useEffect(() => {
+    let current = true
+    void fromCode(code).then((c) => {
+      if (!current) return
+      const found = c && ownLevel(c)
+      if (!found) return onLost()
+      openOwn(found.id, found.start)
+      setCircuit(c)
+    })
+    return () => {
+      current = false
+    }
+  }, [code])
+  if (!circuit || !level) return null
+  const back = <a className="round" href={`#${placeFor(circuit)}`} aria-label={ui.play} title={ui.play}><Flask /></a>
+  return <LevelScreen {...rest} level={level} own next={null} allDone={false} isLast={false} onDone={() => {}} last={back} />
+}
