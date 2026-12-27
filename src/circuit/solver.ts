@@ -1,7 +1,7 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
 import {
-  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, DISPLAY, LED_VOLTS, POTENTIOMETER, RELAY, SEGMENTS, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
+  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, DISPLAY, LED_VOLTS, POTENTIOMETER, RELAY, SEGMENTS, TIMER, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
 } from './types'
 
 export const BATTERY_VOLTS = 4.5
@@ -51,6 +51,14 @@ const BASE_OHMS = 10
 const BASE_LEAK = 1e-6
 const COLLECTOR_LEAK = 1e-9
 
+// A timer chip like the 555, which got its name from the three resistors of 5 kΩ inside. They divide the supply voltage into thirds.
+const DIVIDER_OHMS = 5000
+const RESET_OHMS = 100_000
+/** Its two switches: `out` leads to + or to −, and `empty` leads to − while the chip is off. */
+const CHIP_OHMS = 12
+// The legs that only look at a voltage take almost nothing.
+const LOOK_LEAK = 1e-7
+
 /** Currents below this are rounding errors. */
 const NOISE_AMPS = 1e-10
 
@@ -60,7 +68,7 @@ export interface Memory {
   dt: number
   /** Voltage each capacitor is charged to. */
   charge: Record<string, number>
-  /** Relays whose lever is held down by the coil. */
+  /** Relays whose lever is held down by the coil, and timer chips that are on. */
   pulled: Record<string, boolean>
   /** Last junction voltages of diodes, LEDs, buzzers and transistors. They are a good first guess, and they decide which of two stable states goes on. */
   junction: Record<string, number>
@@ -76,6 +84,8 @@ export interface PartReading {
   middle?: number
   /** Parts with many legs: current into each of them. */
   pins?: number[]
+  /** Timer chips: the voltage of each leg, seen from the − leg. */
+  levels?: number[]
   /** Multimeters on Ω only: infinite without a path, not a number when something else pushes current. */
   ohms?: number
 }
@@ -213,6 +223,28 @@ function readDisplay(p: Part, at: (pin: number) => number, junction: Record<stri
   return { current: -pins[DISPLAY.common], volts: lowest < -0.5 ? lowest : Math.max(...across), pins }
 }
 
+/** The resistors and switches inside a timer chip, from leg to leg. */
+const insideTimer = (on = false): [from: number, to: number, g: number][] => [
+  [TIMER.plus, TIMER.tune, 1 / DIVIDER_OHMS],
+  [TIMER.tune, TIMER.minus, 1 / (2 * DIVIDER_OHMS)],
+  [TIMER.plus, TIMER.reset, 1 / RESET_OHMS],
+  [TIMER.plus, TIMER.start, LOOK_LEAK],
+  [TIMER.stop, TIMER.minus, LOOK_LEAK],
+  [TIMER.out, on ? TIMER.plus : TIMER.minus, 1 / CHIP_OHMS],
+  [TIMER.empty, TIMER.minus, on ? LOOK_LEAK : 1 / CHIP_OHMS],
+]
+
+function readTimer(at: (pin: number) => number, on?: boolean): PartReading {
+  const pins = Array<number>(8).fill(0)
+  for (const [from, to, g] of insideTimer(on)) {
+    const current = (at(from) - at(to)) * g
+    pins[from] += current
+    pins[to] -= current
+  }
+  const levels = pins.map((_, i) => at(i) - at(TIMER.minus))
+  return { current: pins[TIMER.plus], volts: levels[TIMER.plus], pins, levels }
+}
+
 /** Nodal analysis with Newton iteration for LEDs and transistors, and backward Euler for capacitors. */
 function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solution {
   const node = new Map<string, number>()
@@ -265,6 +297,8 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
         add(pin(p, DISPLAY[bar]), mid, 1 / BAR_OHMS)
         junctionOf(`${p.id}.${bar}`, mid, pin(p, DISPLAY.common), LED.red, 1, LED_LEAK)
       }
+    } else if (p.type === 'timer') {
+      for (const [from, to, g] of insideTimer(memory?.pulled[p.id])) add(pin(p, from), pin(p, to), g)
     } else if (p.type === 'led' || p.type === 'buzzer' || p.type === 'diode') {
       const mid = n++
       add(a, mid, 1 / seriesOhms(p))
@@ -398,6 +432,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   }
   const junction: Solution['junction'] = {}
   for (const j of junctions) junction[j.key] = j.v
+  for (const p of circuit.parts) if (p.type === 'timer') parts[p.id] = readTimer((i) => volts[pin(p, i)], memory?.pulled[p.id])
   for (const p of circuit.parts) if (p.type === 'display') parts[p.id] = readDisplay(p, (i) => volts[pin(p, i)], junction)
   for (const d of oneWay) parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / seriesOhms(d.part)
   for (const { part: p, inner, collector, emitter, be, bc } of transistors) {

@@ -225,6 +225,14 @@ const FIRE: Circuit = {
     'b1.0 h1.0', 'h1.1 t1.1', 'h1.1 r1.0', 'r1.1 b1.1', 'h1.0 z1.0', 'z1.1 t1.0', 'z1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 r1.1',
   ),
 }
+/** The timer chip fills and empties the capacitor through its own out leg. */
+const BEEPER: Circuit = {
+  parts: [
+    part('b1', 'battery', -280, 0, 90), part('u1', 'timer', -80, 0), part('r1', 'resistor', 80, 0, 90, { ohms: 220 }),
+    part('c1', 'capacitor', 180, 0, 90, { uf: 2200 }), part('z1', 'buzzer', 280, 0, 90),
+  ],
+  wires: wires('b1.0 u1.7', 'u1.7 u1.3', 'b1.1 u1.0', 'u1.5 u1.1', 'u1.5 r1.0', 'r1.0 c1.0', 'u1.2 r1.1', 'r1.1 z1.0', 'c1.1 z1.1', 'z1.1 b1.1'),
+}
 /** C and H share two bars. The contacts of the relay give the current to the other ones. */
 const C_OR_H: Circuit = {
   parts: [
@@ -2352,6 +2360,76 @@ export const chapters: Chapter[] = [
           { switches: [false], shows: ['C'] },
           { switches: [true], shows: ['H'] },
         ],
+      },
+    ],
+  },
+  {
+    title: 'Timer chip',
+    badge: 'timer',
+    levels: [
+      {
+        id: 'first-chip',
+        title: 'The first chip',
+        task: 'Fill and empty the capacitor, so that the LED blinks.',
+        learned: 'The out leg fills the capacitor. At the upper mark, the chip turns off and empties it again.',
+        introduces: 'timer',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, -20, 90), part('u1', 'timer', -100, -20), part('c1', 'capacitor', 160, -20, 90, { uf: 2200 }),
+            part('r1', 'resistor', 40, 140, 0, { ohms: 220 }), part('d1', 'led', 220, 140),
+          ],
+          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 d1.1', 'u1.2 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, timer: 1, capacitor: 1, resistor: 2, led: 1 },
+        rows: [{ leds: ['blink'] }],
+      },
+      {
+        id: 'take-turns-chip',
+        title: 'Two LEDs, one chip',
+        task: 'A second LED must shine while the first one is dark.',
+        learned: 'When the chip is off, its out leg leads to −. So an LED between + and out shines then.',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, -20, 90), part('u1', 'timer', -120, -20), part('r2', 'resistor', 40, -20, 90, { ohms: 220 }),
+            part('c1', 'capacitor', 180, -20, 90, { uf: 2200 }), part('r1', 'resistor', 0, 140, 0, { ohms: 220 }), part('d1', 'led', 180, 140, 0, { tint: 'green' }),
+          ],
+          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 r2.0', 'r2.0 c1.0', 'c1.1 d1.1', 'u1.2 r2.1', 'u1.2 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, timer: 1, capacitor: 1, resistor: 3, led: 2 },
+        rows: [{ leds: ['blink', 'blink'], alternate: true }],
+      },
+      {
+        id: 'stairway-light',
+        title: 'Stairway light',
+        task: 'After one press, the LED must shine for a while.',
+        learned: 'The button turns the chip on. When the capacitor is full, the chip turns off and empties it for the next time.',
+        start: board(
+          [
+            part('b1', 'battery', -280, 0, 90), part('u1', 'timer', -60, 0), part('r1', 'resistor', -120, 160, 0, { ohms: 1000 }), part('r2', 'resistor', 100, -140, 0, { ohms: 470 }),
+            part('c1', 'capacitor', 200, 0, 90, { uf: 4700 }), part('r3', 'resistor', 60, 160, 0, { ohms: 220 }), part('d1', 'led', 200, 160),
+          ],
+          ['+1 -1', 'f6 f7 f8 f9 e9 e8 e7 e6', 'g2 g7', 'c2 c8', 'b8 b11', 'h8 h11', 'i11 i13'],
+          '+2 a2', 'e2 f2', '-4 a4', 'e4 f4', 'j4 j6', '+6 a6', '-11 a11', '-13 a13', 'e13 f13',
+        ),
+        stock: { battery: 1, timer: 1, button: 1, resistor: 3, capacitor: 1, led: 1 },
+        rows: [
+          { buttons: [false], leds: ['dark'] },
+          { buttons: [true], leds: ['lit'] },
+          { buttons: [false], leds: ['fading'], glow: 1 },
+        ],
+      },
+      {
+        id: 'pcb-chip-alarm',
+        title: 'Alarm clock',
+        task: 'Build the circuit that beeps on and off.',
+        learned: 'One chip, one resistor and one capacitor are enough to beep.',
+        start: pcb(
+          [16, 14], ['b1', 'u1', 'z1'].map((id) => BEEPER.parts.find((p) => p.id === id)!), ['5 0', '5 8', '10 10'],
+          '5,0 5,4', '5,2 13,2 13,8 11,8', '9,0 15,0 15,13 1,13 1,8 5,8', '14,10 15,10', '9,4 9,6 7,6 7,8',
+        ),
+        plan: BEEPER,
+        stock: { battery: 1, timer: 1, resistor: 1, capacitor: 1, buzzer: 1 },
+        rows: [{ buzzers: ['pulses'] }],
       },
     ],
   },

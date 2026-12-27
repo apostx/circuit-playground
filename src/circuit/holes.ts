@@ -39,7 +39,7 @@ export const STRIPS: ReadonlyMap<string, number[]> = (() => {
 })()
 
 /** Parts with two rows of four stiff legs, and how many rows apart these are. They only fit across the trench. */
-const STIFF: Partial<Record<PartType, number>> = { display: 5 }
+const STIFF: Partial<Record<PartType, number>> = { display: 5, timer: 1 }
 export const isStiff = (type: PartType) => type in STIFF
 
 /** Where every leg is as seen from the first one, in rows and columns. */

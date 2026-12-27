@@ -9,6 +9,8 @@ export const ui = {
   chapters: 'Chapters',
   level: 'level',
   done: 'done',
+  on: 'on',
+  off: 'off',
   picture: 'Picture',
   schematic: 'Schematic',
   undo: 'Undo',
@@ -323,6 +325,12 @@ export const partText = {
     'Press the switch. Only a small current flows through it, but the lamp gets a large one.',
     'The legs are called collector (C), base (B) and emitter (E). The current into C can be 200 times the current into B. The base needs a resistor in its path. Without one, too much current flows and destroys the transistor. A computer chip contains billions of tiny transistors.',
   ),
+  timer: explain(
+    'Timer chip',
+    'A timer chip watches how full a capacitor is. When the capacitor is almost empty, the chip switches its out leg on. When it is almost full, the chip switches it off.',
+    'Press + and −. More resistance fills the capacitor more slowly, so the LED blinks more slowly.',
+    'The start leg turns the chip on below one third of the voltage. The stop leg turns it off above two thirds. While the chip is off, the empty leg lets charge flow to −. The reset leg stops the chip when you connect it to −. A real chip only has numbers, from 1 at the − leg to 8 at the + leg. Its name is 555, and many hundreds of transistors fit on it.',
+  ),
   meter: explain(
     'Multimeter',
     'A multimeter measures what you cannot see and shows it as a number. Its knob has three positions: V measures voltage, A measures current, Ω measures resistance.',
@@ -356,6 +364,7 @@ export const pinNames: { [type: string]: string[] | undefined } = {
   potentiometer: ['left', 'middle', 'right'],
   diode: ['in', 'out'],
   display: ['e', 'd', '−', 'c', 'b', 'a', 'f', 'g'],
+  timer: ['−', 'start', 'out', 'reset', 'tune', 'stop', 'empty', '+'],
 }
 
 export type InfoTopic = keyof typeof partText

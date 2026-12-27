@@ -8,7 +8,7 @@ import {
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', display: 'n', buzzer: 'z', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', display: 'n', buzzer: 'z', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', timer: 'u', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))

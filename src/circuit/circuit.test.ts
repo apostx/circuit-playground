@@ -11,7 +11,7 @@ import { readingOf } from './meter'
 import { route } from './router'
 import { IDLE, simulate } from './simulate'
 import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, MOTOR_OHMS, solve } from './solver'
-import { DISPLAY, BOARD_PARTS, EMPTY, PART_TYPES, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from './types'
+import { DISPLAY, TIMER, BOARD_PARTS, EMPTY, PART_TYPES, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from './types'
 
 const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
 const circuit = (parts: Part[], ...list: string[]): Circuit => ({ parts, wires: wires(...list) })
@@ -574,14 +574,16 @@ describe('breadboard', () => {
   it('puts new parts where they touch and cover nothing', () => {
     // All of them together would fill the board, so a few of them at a time.
     const types = BOARD_PARTS.slice(1)
-    for (const some of [0, 3, 6, 9, 12].map((from) => types.slice(from, from + 3))) {
+    for (const some of [[0, 3], [3, 6], [6, 9], [9, 12], [12, 14], [14, 16]].map(([from, to]) => types.slice(from, to))) {
       let c: Circuit = working
       for (const type of some) {
         const before = simulate(c)
         c = addToBoard(c, type)
         const { holes } = c.parts.at(-1)!
-        // Only one leg of a number display has to be connected.
-        expect(looseHoles(c), type).toEqual(expect.arrayContaining(type === 'display' ? [holes![DISPLAY.common]] : holes!))
+        // Number displays and timer chips have legs that nobody needs.
+        const { display, timer }: Record<string, number[]> = { display: [DISPLAY.common], timer: [TIMER.plus, TIMER.minus, TIMER.start, TIMER.stop] }
+        const legs = type === 'display' ? display : type === 'timer' ? timer : holes!.map((_, i) => i)
+        expect(looseHoles(c), type).toEqual(expect.arrayContaining(legs.map((i) => holes![i])))
         expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
       }
       expect(c.parts).toHaveLength(working.parts.length + some.length)

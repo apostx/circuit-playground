@@ -1,6 +1,17 @@
 import { backwardsLimit, burn, readPart, readWire, statusOf, type PartSim, type Sim, type Status } from './simulate'
 import { solve, type Memory } from './solver'
-import type { Circuit } from './types'
+import { TIMER, type Circuit } from './types'
+
+/**
+ * A timer chip compares two of its legs with parts of the supply voltage. A low `start` turns it on, a high `stop` turns it off,
+ * and in between it stays as it is. `tune` holds the upper mark, and the lower one is half of that. A low `reset` always wins.
+ */
+const RESET_BELOW = 0.16
+function isOn(levels: number[], was: boolean): boolean {
+  if (levels.length === 0 || levels[TIMER.reset] < RESET_BELOW) return false
+  if (levels[TIMER.start] < levels[TIMER.tune] / 2) return true
+  return was && levels[TIMER.stop] < levels[TIMER.tune]
+}
 
 export const STEP = 0.004
 
@@ -155,6 +166,7 @@ export class Engine {
         }
         now.pulled = memory.pulled[p.id] ?? false
       }
+      if (p.type === 'timer') now.pulled = memory.pulled[p.id] = isOn(now.levels, memory.pulled[p.id] ?? false)
       this.heat[p.id] = Math.max(0, Math.min(HEAT_MAX, (this.heat[p.id] ?? 0) + (now.over ? dt : -dt)))
       now.over = this.heat[p.id] > (surges || p.type !== 'battery' ? HEAT_LIMIT : 0)
       if (was) {

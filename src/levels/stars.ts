@@ -158,6 +158,14 @@ export const stars: Star[] = [
       { switches: [false, true], shows: ['4'] },
     ],
   },
+  {
+    level: 'first-chip', task: 'A closed switch must stop the blinking.',
+    learned: 'The reset leg stops the chip while it is connected to −.', stock: { switch: 1 },
+    rows: [
+      { switches: [false], leds: ['blink'] },
+      { switches: [true], leds: ['dark'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)
