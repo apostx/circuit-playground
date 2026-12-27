@@ -12,7 +12,7 @@ import { FIRM, LOOSE, PullHand, TapHand } from './Bench'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
 import { toPicture, type MeterSide } from './BoardView'
 import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
-import { Backdrop, fit, PartTools, stateOf, Tool, Toolbar, useSize, type Size } from './stage'
+import { Backdrop, fit, isShown, PartTools, stateOf, Tool, Toolbar, useSize, type Size } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -200,6 +200,11 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     const p = toLocal(e.clientX, e.clientY)
     svg.current!.setPointerCapture(e.pointerId)
     setHover(null)
+    if (hint?.kind === 'wire' && pointedRun && isShown(p, along(pointedRun, lengthOf(pointedRun) / 2), scale)) {
+      setPending(null)
+      tapRun(hint.id)
+      return
+    }
     const probe = pen ? null : probeAt(p)
     if (probe) {
       const byTip = Math.hypot(probe.tip.x - p.x, probe.tip.y - p.y) < PITCH / 2
@@ -305,7 +310,11 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
         setSelected(gesture.id)
       } else tapPart(gesture.id)
     } else if (gesture.moved) edit(draw(circuit, side, gesture.path))
-    else tapPoint(gesture.path[0])
+    else {
+      const short = pen ? null : shortRunAt(gesture.start)
+      if (short) tapRun(short)
+      else tapPoint(gesture.path[0])
+    }
   }
 
   /** Takes a probe in the hand, or puts it back. The next pad gets it. */
@@ -325,8 +334,22 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     if (!run) {
       setSelected(null)
       if (isPad(point)) setPen([point])
-    } else if (isSecondTap(run.id)) remove(run.id)
-    else setSelected(run.id)
+    } else tapRun(run.id)
+  }
+
+  function tapRun(id: string) {
+    setPen(null)
+    if (isSecondTap(id)) remove(id)
+    else setSelected(id)
+  }
+
+  /** A line between two neighboring pads has no point of its own. Its middle still means the line. */
+  function shortRunAt(p: Point): string | null {
+    const run = runsOf(circuit).find(({ side: on, points }) => {
+      const [q, r] = points.map((point) => positionOf(b, point))
+      return on === side && points.length === 2 && Math.hypot((q.x + r.x) / 2 - p.x, (q.y + r.y) / 2 - p.y) < Math.min(distanceTo(p, points[0]), distanceTo(p, points[1]))
+    })
+    return run?.id ?? null
   }
 
 

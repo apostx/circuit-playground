@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { chapters, levels } from '../levels/levels'
+import { loadRepairs } from '../storage'
 import { chapterColor } from '../theme'
 import { Flow } from './Flow'
-import { Check, Flask } from './Icons'
+import { Check, Flask, Wrench } from './Icons'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
 import { ThemePicker } from './ThemePicker'
+import { REPAIR } from './Workshop'
 
 const COLS = 4
 /** Room for the rounded ends of the rows. */
@@ -47,6 +49,7 @@ function track(a: Spot, b: Spot, cell: number): { d: string; length: number } {
 export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTopic) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
+  const [repaired] = useState(() => loadRepairs().count)
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
     observer.observe(board.current!)
@@ -62,7 +65,10 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
       <header className="home-top">
         <h1 translate="no">Circuit Playground</h1>
         <ThemePicker />
-        <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
+        <nav>
+          <a className="primary second" href={`#${REPAIR}`}><Wrench /><span>{ui.workshop}</span>{repaired > 0 && <b translate="no">{repaired}</b>}</a>
+          <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
+        </nav>
       </header>
 
       <main>

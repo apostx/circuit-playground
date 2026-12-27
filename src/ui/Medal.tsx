@@ -11,9 +11,9 @@ const EDGE = `M${Array.from({ length: 32 }, (_, i) => {
   return `${(r * Math.cos(angle)).toFixed(1)} ${(r * Math.sin(angle)).toFixed(1)}`
 }).join('L')}Z`
 
-/** The badge of a chapter. Until it is won, only its outline shows. */
-export function Medal({ chapter, won = true }: { chapter: number; won?: boolean }) {
-  const { badge } = chapters[chapter]
+/** The badge of a chapter, or one with another sign in its color. Until it is won, only its outline shows. */
+export function Medal({ chapter, won = true, sign }: { chapter: number; won?: boolean; sign?: string }) {
+  const badge = sign ?? chapters[chapter].badge
   return (
     <span className={`medal${won ? '' : ' open'}`} style={chapterColor(chapter)} aria-hidden="true" translate="no">
       <svg viewBox="-50 -50 100 122">

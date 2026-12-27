@@ -1,5 +1,5 @@
 import { canPlug, isBeside, middle, plug, schematicOf, turnOnBoard } from '../circuit/board'
-import { flipPart, valueOf } from '../circuit/edit'
+import { canConnect, flipPart, valueOf } from '../circuit/edit'
 import { terminalPosition } from '../circuit/geometry'
 import { groups } from '../circuit/groups'
 import { end, endNode, HOLE, holePosition, pinNode, plugged, STRIPS, type Lead } from '../circuit/holes'
@@ -285,7 +285,10 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
     if (!c.board) {
       const [p, q] = lowest(pairs.map((pair) => pair.map((node) => metal.pins.find((pin) => pin.node === node)!)), ([p, q]) =>
         distance(terminalPosition(c, { part: p.part.id, pin: p.pin })!, terminalPosition(c, { part: q.part.id, pin: q.pin })!))!
-      return { kind: 'connect', from: { part: p.part.id, pin: p.pin }, to: { part: q.part.id, pin: q.pin } }
+      const [from, to] = [p, q].map((end): Terminal => ({ part: end.part.id, pin: end.pin }))
+      // A wire that is broken inside has to go before a new one can take its place.
+      const dud = c.wires.find((w) => w.fault && !canConnect({ ...c, wires: [w] }, from, to))
+      return dud ? { kind: 'cut', wire: dud.id } : { kind: 'connect', from, to }
     }
     const strips = pairs.map((pair) => pair.map((node) => node.slice(HOLE.length)))
     const ways = strips.flatMap(([p, q]) => {

@@ -14,6 +14,7 @@ import { PlayScreen } from './ui/PlayScreen'
 import { Gallery, ShareList } from './ui/PlayTools'
 import { TimeBar } from './ui/TimeBar'
 import { WinCard } from './ui/WinCard'
+import { Workshop } from './ui/Workshop'
 
 const nothing = () => {}
 const looks = { view: 'picture' as const, onView: nothing, xray: true, onXray: nothing, onInfo: nothing }
@@ -66,6 +67,8 @@ describe('browser translation', () => {
       <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,
       ...(Object.keys(statusText) as (keyof typeof statusText)[]).map((status) => <StatusChip status={status} rate={2} />),
       ...(Object.keys(partText) as InfoTopic[]).map((topic) => <InfoCard topic={topic} view="picture" onClose={nothing} />),
+      <Workshop {...looks} done={[]} onPlay={nothing} />,
+      <WinCard heading={ui.repaired} learned="It works." next={null} repair={{ chapter: 0, count: 3, onNext: nothing }} onPlay={nothing} onClose={nothing} />,
       <Gallery onOpen={nothing} />,
       <ShareList circuit={levels[0].start} onPicture={nothing} />,
     ])

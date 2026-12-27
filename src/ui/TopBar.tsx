@@ -45,9 +45,11 @@ interface Props extends ViewProps {
   task?: string
   play?: boolean
   children?: ReactNode
+  /** Takes the place of the way to free play. */
+  last?: ReactNode
 }
 
-export function TopBar({ title, task, play, children, ...looks }: Props) {
+export function TopBar({ title, task, play, children, last, ...looks }: Props) {
   return (
     <header className="top">
       <a className="round" href="#" aria-label={ui.map} title={ui.map}><Home /></a>
@@ -58,7 +60,7 @@ export function TopBar({ title, task, play, children, ...looks }: Props) {
       {children}
       <ViewToggle {...looks} />
       <ThemePicker />
-      {!play && <a className="round" href="#play" aria-label={ui.play} title={ui.play}><Flask /></a>}
+      {last ?? (!play && <a className="round" href="#play" aria-label={ui.play} title={ui.play}><Flask /></a>)}
     </header>
   )
 }

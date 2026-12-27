@@ -9,6 +9,7 @@ import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { isPlace, placeFor, PlayScreen } from './ui/PlayScreen'
+import { REPAIR, Workshop } from './ui/Workshop'
 
 /** How long a message stays, in milliseconds. */
 const NOTICE = 5000
@@ -80,7 +81,8 @@ export function App() {
         isLast={chapters[chapterOf(levels[index])].levels.every((l) => done.includes(l.id) === (l !== levels[index]))} {...shared} onDone={onDone} onPlay={onPlay}
       />
     )
-  } else if (code === null) screen = <Home done={done} onInfo={setInfo} />
+  } else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
+  else if (code === null) screen = <Home done={done} onInfo={setInfo} />
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
