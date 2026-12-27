@@ -29,6 +29,8 @@ export interface Row {
   knobs?: number[]
   /** How much light falls on the light sensors, from 0 in the dark to 1 in sunshine. */
   sensors?: number[]
+  /** How hot it is at the heat sensors, from 0 at 0 °C to 1 at 100 °C. */
+  heats?: number[]
   /** Indexes of lamps whose bulb is unscrewed. */
   out?: number[]
   lamps?: (Light | null)[]
@@ -74,6 +76,7 @@ export interface Roles {
   buttons: string[]
   knobs: string[]
   sensors: string[]
+  thermistors: string[]
   lamps: string[]
   leds: string[]
   buzzers: string[]
@@ -140,6 +143,7 @@ export const naturalRoles = (c: Circuit): Roles => ({
   buttons: idsOf(c, 'button'),
   knobs: idsOf(c, 'potentiometer'),
   sensors: idsOf(c, 'sensor'),
+  thermistors: idsOf(c, 'thermistor'),
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
   buzzers: idsOf(c, 'buzzer'),
@@ -159,6 +163,7 @@ export function applyRow(built: Circuit, row: Row, roles: Roles): Circuit {
       if (p.type === 'button') return { ...p, closed: row.buttons?.[roles.buttons.indexOf(p.id)] || undefined }
       if (p.type === 'potentiometer') return { ...p, knob: row.knobs?.[roles.knobs.indexOf(p.id)] ?? p.knob }
       if (p.type === 'sensor') return { ...p, shine: row.sensors?.[roles.sensors.indexOf(p.id)] ?? p.shine }
+      if (p.type === 'thermistor') return { ...p, heat: row.heats?.[roles.thermistors.indexOf(p.id)] ?? p.heat }
       if (p.type === 'lamp') return { ...p, out: (row.out ?? []).includes(roles.lamps.indexOf(p.id)) }
       return p
     }),
@@ -446,7 +451,7 @@ export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
 
 function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
-  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0)))
+  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0))) || rows.some((r) => natural.thermistors.length < (r.heats?.length ?? 0))
   if (lacks) {
     return {
       passed: false,

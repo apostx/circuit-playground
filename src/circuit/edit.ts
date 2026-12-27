@@ -8,7 +8,7 @@ import {
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', diode: 'g', led: 'd', buzzer: 'z', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', buzzer: 'z', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -26,6 +26,7 @@ export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
   if (type === 'potentiometer') Object.assign(part, { ohms: DEFAULT_POTENTIOMETER_OHMS, knob: 0.5 })
   if (type === 'sensor') part.shine = 1
+  if (type === 'thermistor') part.heat = 0.2
   if (type === 'capacitor') part.uf = DEFAULT_UF
   if (type === 'meter') part.mode = 'V'
   return part
@@ -82,7 +83,7 @@ export const toggleSwitch = (c: Circuit, id: string): Circuit => updatePart(rele
 export const toggleBulb = (c: Circuit, id: string): Circuit => updatePart(release(c), id, (p) => ({ ...p, out: !p.out }))
 
 /** Sets something that goes from 0 to 1, in steps of one hundredth. */
-function slide(c: Circuit, id: string, what: 'knob' | 'shine', to: number): Circuit {
+function slide(c: Circuit, id: string, what: 'knob' | 'shine' | 'heat', to: number): Circuit {
   const value = Math.round(100 * Math.max(0, Math.min(1, to))) / 100
   return c.parts.find((p) => p.id === id)?.[what] === value ? c : updatePart(release(c), id, (p) => ({ ...p, [what]: value }))
 }
@@ -93,10 +94,14 @@ export const turnKnob = (c: Circuit, id: string, to: number): Circuit => slide(c
 /** Changes how much light falls on a light sensor. */
 export const setShine = (c: Circuit, id: string, to: number): Circuit => slide(c, id, 'shine', to)
 
-/** What a tap on a part does, if it does anything: flips a switch, or makes it dark or bright around a light sensor. */
+/** Heats or cools a heat sensor. */
+export const setHeat = (c: Circuit, id: string, to: number): Circuit => slide(c, id, 'heat', to)
+
+/** What a tap on a part does, if it does anything: flips a switch, or changes the light around a light sensor or the heat around a heat sensor. */
 export function tap(c: Circuit, id: string): Circuit | null {
   const part = c.parts.find((p) => p.id === id)
   if (part?.type === 'switch') return toggleSwitch(c, id)
+  if (part?.type === 'thermistor') return setHeat(c, id, part.heat! < 0.5 ? 1 : 0)
   return part?.type === 'sensor' ? setShine(c, id, part.shine! < 0.5 ? 1 : 0) : null
 }
 
@@ -156,6 +161,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'potentiometer' && !(POTENTIOMETER_VALUES.includes(p.ohms as number) && isShare(p.knob))) return null
     if (p.type === 'sensor' && !isShare(p.shine)) return null
+    if (p.type === 'thermistor' && !isShare(p.heat)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (p.tint !== undefined && !(p.type === 'led' && TINTS.includes(p.tint))) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
@@ -192,7 +198,7 @@ export interface History {
 
 export type HistoryAction =
   | { type: 'edit'; circuit: Circuit }
-  /** Flipping a switch, turning a knob, changing the light or unscrewing a bulb: operating the circuit is not an undo step. */
+  /** Flipping a switch, turning a knob, changing the light, heating or unscrewing a bulb: operating the circuit is not an undo step. */
   | { type: 'operate'; circuit: Circuit }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -200,9 +206,9 @@ export type HistoryAction =
 
 const LIMIT = 60
 
-const OPERATED = ['closed', 'out', 'knob', 'shine'] as const
+const OPERATED = ['closed', 'out', 'knob', 'shine', 'heat'] as const
 
-/** Undo restores the build but leaves switches, knobs, bulbs and the light the way the learner last set them. */
+/** Undo restores the build but leaves switches, knobs, bulbs, the light and the heat the way the learner last set them. */
 function keepOperated(target: Circuit, current: Circuit): Circuit {
   const now = new Map(release(current).parts.map((p) => [p.id, p]))
   return {

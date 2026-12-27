@@ -215,6 +215,16 @@ const BARRIER: Circuit = {
     'b1.0 r1.0', 'r1.1 t1.1', 'r1.1 o1.0', 'o1.1 b1.1', 'r1.0 l1.0', 'l1.1 t1.0', 'l1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 o1.1',
   ),
 }
+/** Heat opens the transistor. From then on the relay takes the buzzer to − by itself. */
+const FIRE: Circuit = {
+  parts: [
+    part('b1', 'battery', -320, 0, 90), part('h1', 'thermistor', -180, -100, 90, { heat: 0 }), { ...R1, x: -180, y: 60, rot: 90, ohms: 220 },
+    part('t1', 'transistor', -40, -40), part('k1', 'relay', 140, -80, 90), part('z1', 'buzzer', -20, -180, 90),
+  ],
+  wires: wires(
+    'b1.0 h1.0', 'h1.1 t1.1', 'h1.1 r1.0', 'r1.1 b1.1', 'h1.0 z1.0', 'z1.1 t1.0', 'z1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 r1.1',
+  ),
+}
 /** While the capacitor fills up, no current flows into the transistor. */
 const FRIDGE: Circuit = {
   parts: [
@@ -2191,6 +2201,81 @@ export const chapters: Chapter[] = [
         rows: [
           { turned: [false], motors: ['right'] },
           { turned: [true], motors: ['right'] },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Heat sensors',
+    badge: 'thermistor',
+    levels: [
+      {
+        id: 'hot-fan',
+        title: 'Fan for hot days',
+        task: 'The fan must start by itself when it gets hot.',
+        learned: 'When it is hot, the sensor leads enough current into B. When it is cold, the resistor keeps B close to −.',
+        introduces: 'thermistor',
+        start: {
+          parts: [part('b1', 'battery', -240, 0, 90), part('t1', 'transistor', 100, 40), part('e1', 'motor', 120, -120, 90)],
+          wires: wires('b1.0 e1.0', 'e1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, thermistor: 1, resistor: 1, transistor: 1, motor: 1 },
+        rows: [
+          { heats: [0], motors: ['still'] },
+          { heats: [1], motors: ['right'] },
+        ],
+      },
+      {
+        id: 'blue-or-red',
+        title: 'Blue or red',
+        task: 'Blue light when it is cold, red light when it is hot.',
+        learned: 'When the sensor is hot, the red LED keeps the voltage too low for the blue one.',
+        start: {
+          parts: [
+            part('b1', 'battery', -240, 0, 90), part('r1', 'resistor', -100, -120, 0, { ohms: 220 }),
+            part('d1', 'led', 40, 20, 90, { tint: 'blue' }), part('d2', 'led', 220, 20, 90, { tint: 'red' }),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 'd2.1 d1.1'),
+        },
+        stock: { battery: 1, resistor: 1, thermistor: 1, led: 2 },
+        rows: [
+          { heats: [0], leds: ['lit', 'dark'] },
+          { heats: [1], leds: ['dark', 'lit'] },
+        ],
+      },
+      {
+        id: 'too-early',
+        title: 'Too early',
+        task: 'The fire alarm beeps on warm days too. Repair it.',
+        learned: 'A smaller resistor gets a smaller share of the voltage. So it takes more heat to turn on the transistor.',
+        start: board(
+          [
+            part('b1', 'battery', -240, 0, 90), part('h1', 'thermistor', -80, -100, 90, { heat: 0.3 }), part('r1', 'resistor', -80, 100, 90, { ohms: 1000 }),
+            part('t1', 'transistor', 120, 0), part('z1', 'buzzer', 140, -140, 90),
+          ],
+          ['+1 -1', 'c5 c8', 'd8 d12', 'h7 h8 h9', 'h2 h5'], '+5 a5', '-12 a12', 'e8 f8', 'j9 j13', 'e13 f13', '-13 a13', 'j5 j7', '+2 a2', 'e2 f2',
+        ),
+        stock: { battery: 1, thermistor: 1, resistor: 1, transistor: 1, buzzer: 1 },
+        rows: [
+          { heats: [0.3], buzzers: ['silent'] },
+          { heats: [1], buzzers: ['loud'] },
+        ],
+      },
+      {
+        id: 'pcb-fire-alarm',
+        title: 'Fire alarm',
+        task: 'The alarm must keep beeping when it cools down.',
+        learned: 'The heat only starts the relay. After that, the relay holds itself. You designed a real fire alarm!',
+        start: pcb(
+          [15, 12, 2], ['b1', 'k1', 't1'].map((id) => FIRE.parts.find((p) => p.id === id)!), ['5 0', '2 8', '8 8'],
+          '5,0 5,1 0,1 0,8 2,8', '6,8 8,8', '9,0 14,0 14,8 12,8',
+        ),
+        plan: FIRE,
+        stock: { battery: 1, relay: 1, transistor: 1, resistor: 1, thermistor: 1, buzzer: 1 },
+        rows: [
+          { heats: [0], buzzers: ['silent'] },
+          { heats: [1], buzzers: ['loud'] },
+          { heats: [0], buzzers: ['loud'] },
         ],
       },
     ],

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { schematicOf, schematicSim } from '../circuit/board'
-import { flipPart, nextTint, removeWire, setShine, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { flipPart, nextTint, removeWire, setHeat, setShine, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { toPart } from '../circuit/geometry'
 import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
@@ -14,7 +14,7 @@ import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
 import { Mini, MiniTopic } from './Mini'
 import { PcbLayers, regionOf } from './PcbView'
 import { useSound } from './sound'
-import { KnobSlider, ShineSlider, Swatch } from './stage'
+import { HeatSlider, KnobSlider, ShineSlider, Swatch } from './stage'
 import { usePress } from './usePress'
 import { useSim } from './useSim'
 
@@ -52,6 +52,10 @@ const DEMO: Record<InfoTopic, Circuit> = {
   sensor: {
     parts: [battery, part('o1', 'sensor', 0, -120, 0, { shine: 1 }), part('d1', 'led', 120, 0, 90)],
     wires: wires('b1.0 o1.0', 'o1.1 d1.0', 'd1.1 b1.1'),
+  },
+  thermistor: {
+    parts: [battery, part('h1', 'thermistor', 0, -120, 0, { heat: 0 }), part('d1', 'led', 120, 0, 90)],
+    wires: wires('b1.0 h1.0', 'h1.1 d1.0', 'd1.1 b1.1'),
   },
   diode: {
     parts: [battery, part('g1', 'diode', 0, -120), lamp],
@@ -145,7 +149,8 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   const switched = circuit.parts.find((p) => p.type === 'switch')
   const knob = circuit.parts.find((p) => p.type === 'potentiometer')
   const sensor = circuit.parts.find((p) => p.type === 'sensor')
-  const operable = topic === 'lamp' ? 'l1' : topic === 'button' ? 'p1' : (switched ?? sensor)?.id
+  const heater = circuit.parts.find((p) => p.type === 'thermistor')
+  const operable = topic === 'lamp' ? 'l1' : topic === 'button' ? 'p1' : (switched ?? sensor ?? heater)?.id
   const operate = (id: string) => {
     if (id === operable && topic !== 'button') setCircuit(topic === 'lamp' ? toggleBulb(circuit, id) : tap(circuit, id)!)
   }
@@ -201,6 +206,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     resistor: stepper('r1'),
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     sensor: sensor && <ShineSlider part={sensor} onShine={(to) => setCircuit(setShine(circuit, sensor.id, to))} />,
+    thermistor: heater && <HeatSlider part={heater} onHeat={(to) => setCircuit(setHeat(circuit, heater.id, to))} />,
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
     transistor: flick,

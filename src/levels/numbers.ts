@@ -14,5 +14,6 @@ export const NUMBERS: readonly string[] = [
   'board-sensor', 'board-volts', 'board-daylight', 'board-dusk', 'board-bell', 'board-volume', 'board-belt', 'board-truck', 'copper-line',
   'copper-detour', 'copper-bridge', 'copper-turn', 'pcb-probe', 'pcb-crack', 'pcb-current', 'pcb-largest', 'pcb-switch', 'pcb-place', 'pcb-sides',
   'pcb-blinker', 'pcb-fader', 'pcb-reversed', 'pcb-alarm', 'pcb-turns', 'pcb-night', 'pcb-daylight', 'pcb-fan', 'pcb-barrier', 'pcb-horn',
-  'pcb-quiet', 'pcb-fridge', 'pcb-burglar', 'one-way-fan', 'spare-battery', 'two-for-one', 'pcb-rectifier',
+  'pcb-quiet', 'pcb-fridge', 'pcb-burglar', 'one-way-fan', 'spare-battery', 'two-for-one', 'pcb-rectifier', 'hot-fan',
+  'blue-or-red', 'too-early', 'pcb-fire-alarm',
 ]

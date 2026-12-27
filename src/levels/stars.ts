@@ -140,6 +140,15 @@ export const stars: Star[] = [
       { turned: [true], motors: ['right'] },
     ],
   },
+  {
+    level: 'hot-fan', task: 'A button must start the fan too, even when it is cold.',
+    learned: 'The button leads the current around the transistor. Only a small current may flow into B.', stock: { button: 1 },
+    rows: [
+      { buttons: [false], heats: [0], motors: ['still'] },
+      { buttons: [true], heats: [0], motors: ['right'] },
+      { buttons: [false], heats: [1], motors: ['right'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

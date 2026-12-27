@@ -1,7 +1,7 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
 import {
-  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, LED_VOLTS, POTENTIOMETER, RELAY, TINTS, TRANSISTOR, sensorOhms, type Circuit, type Part, type Tint,
+  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, LED_VOLTS, POTENTIOMETER, RELAY, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
 } from './types'
 
 export const BATTERY_VOLTS = 4.5
@@ -230,6 +230,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'meter') add(a, b, 1 / meterOhms(p))
     else if (p.type === 'resistor') add(a, b, 1 / (p.ohms ?? DEFAULT_OHMS))
     else if (p.type === 'sensor') add(a, b, 1 / sensorOhms(p))
+    else if (p.type === 'thermistor') add(a, b, 1 / thermistorOhms(p))
     else if (p.type === 'motor') add(a, b, 1 / MOTOR_OHMS)
     else if (joins(p)) add(a, b, 1 / CONTACT_OHMS)
     else if (charging(p)) add(a, b, capacitance(p), capacitance(p) * (memory!.charge[p.id] ?? 0))
@@ -355,6 +356,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'meter') reading.current = v / meterOhms(p)
     else if (p.type === 'resistor') reading.current = v / (p.ohms ?? DEFAULT_OHMS)
     else if (p.type === 'sensor') reading.current = v / sensorOhms(p)
+    else if (p.type === 'thermistor') reading.current = v / thermistorOhms(p)
     else if (p.type === 'motor') reading.current = v / MOTOR_OHMS
     else if (joins(p)) reading.current = v / CONTACT_OHMS
     else if (charging(p)) reading.current = capacitance(p) * (v - (memory!.charge[p.id] ?? 0))

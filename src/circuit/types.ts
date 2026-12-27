@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'diode' | 'led' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -23,6 +23,8 @@ export interface Part {
   knob?: number
   /** Light sensors only: how much light falls on it, from 0 in the dark to 1 in sunshine. */
   shine?: number
+  /** Heat sensors only: how hot it is, from 0 at 0 °C to 1 at 100 °C. */
+  heat?: number
   /** LEDs only. Without a color they are red. */
   tint?: Tint
   /** Capacitors only, in microfarads. */
@@ -78,7 +80,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
@@ -87,6 +89,8 @@ export const POTENTIOMETER_VALUES = [50, 100, 1000, 10000]
 export const DEFAULT_POTENTIOMETER_OHMS = 50
 /** The resistance of a light sensor in the dark and in sunshine. */
 export const SENSOR_OHMS = { dark: 100_000, bright: 100 }
+/** The resistance of a heat sensor at 0 °C and at 100 °C. */
+export const THERMISTOR_OHMS = { cold: 10_000, hot: 100 }
 /** The voltage at which an LED of each color lets 10 mA through. */
 export const LED_VOLTS: Record<Tint, number> = { red: 1.9, yellow: 2.1, green: 2.4, blue: 3.1 }
 export const TINTS = Object.keys(LED_VOLTS) as Tint[]
@@ -108,6 +112,10 @@ export const POTENTIOMETER = { first: 0, contact: 1, last: 2 }
  */
 export const sensorOhms = ({ shine = 1 }: Part): number =>
   Number((SENSOR_OHMS.dark * (SENSOR_OHMS.bright / SENSOR_OHMS.dark) ** shine).toPrecision(2))
+
+/** The same for every degree. A real one of this size has 10 kΩ at 0 °C, 1 kΩ at 50 °C and 200 Ω at 100 °C. */
+export const thermistorOhms = ({ heat = 0 }: Part): number =>
+  Number((THERMISTOR_OHMS.cold * (THERMISTOR_OHMS.hot / THERMISTOR_OHMS.cold) ** heat).toPrecision(2))
 
 export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }

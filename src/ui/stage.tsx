@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { flipPart, nextTint, setMode, setShine, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { flipPart, nextTint, setHeat, setMode, setShine, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
@@ -7,7 +7,7 @@ import { partSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type Tint, type Point } from '../circuit/types'
 import { ui } from '../texts'
 import { formatValue, tintClass, type View } from '../parts/art'
-import { Flip, Minus, Moon, Plus, Sun, Unscrew } from './Icons'
+import { Flame, Flip, Minus, Moon, Plus, Snow, Sun, Unscrew } from './Icons'
 
 const MAX_SCALE = 1.7
 
@@ -139,17 +139,19 @@ export function Backdrop({ box, view }: { box: Box; view: View }) {
 export function stateOf(part: Part, sim: Sim): string {
   if (part.type === 'switch' || part.type === 'button') return part.closed ? '●' : '○'
   if (part.type === 'meter') return readingOf(part, partSim(sim, part.id))
+  if (part.type === 'thermistor') return `${formatValue(part)} ${degrees(part.heat!)}`
   const share = part.type === 'potentiometer' ? part.knob : part.shine
   return share === undefined ? formatValue(part) : `${formatValue(part)} ${percent(share)}`
 }
 
 const percent = (share: number) => `${Math.round(100 * share)} %`
+const degrees = (heat: number) => `${Math.round(100 * heat)} °C`
 
-function Slider({ value, label, onSlide }: { value: number; label: string; onSlide: (to: number) => void }) {
+function Slider({ value, label, spoken = percent, onSlide }: { value: number; label: string; spoken?: (value: number) => string; onSlide: (to: number) => void }) {
   const hinted = useContext(Hinted) === label
   return (
     <input
-      type="range" className={`slider${hinted ? ' hinted' : ''}`} min="0" max="100" value={Math.round(100 * value)} aria-label={label} aria-valuetext={percent(value)}
+      type="range" className={`slider${hinted ? ' hinted' : ''}`} min="0" max="100" value={Math.round(100 * value)} aria-label={label} aria-valuetext={spoken(value)}
       onChange={(e) => onSlide(Number(e.target.value) / 100)}
       // On the bench the arrow keys move parts.
       onKeyDown={(e) => e.key.startsWith('Arrow') && e.stopPropagation()}
@@ -164,6 +166,10 @@ export const KnobSlider = ({ part, onTurn }: { part: Part; onTurn: (knob: number
 /** A tap on a light sensor changes between dark and bright. This is for everything in between. */
 export const ShineSlider = ({ part, onShine }: { part: Part; onShine: (shine: number) => void }) =>
   <span className="shine"><Moon /><Slider value={part.shine!} label={ui.shine} onSlide={onShine} /><Sun /></span>
+
+/** The same for the heat. */
+export const HeatSlider = ({ part, onHeat }: { part: Part; onHeat: (heat: number) => void }) =>
+  <span className="shine heat"><Snow /><Slider value={part.heat!} label={ui.heat} spoken={degrees} onSlide={onHeat} /><Flame /></span>
 
 /** In free play, everything about a part can be changed. In a level, the color of an LED belongs to the problem. */
 export const Free = createContext(false)
@@ -186,6 +192,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
       )}
       {part.type === 'potentiometer' && <KnobSlider part={part} onTurn={(knob) => onOperate?.(turnKnob(circuit, part.id, knob))} />}
       {part.type === 'sensor' && <ShineSlider part={part} onShine={(shine) => onOperate?.(setShine(circuit, part.id, shine))} />}
+      {part.type === 'thermistor' && <HeatSlider part={part} onHeat={(heat) => onOperate?.(setHeat(circuit, part.id, heat))} />}
       {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}

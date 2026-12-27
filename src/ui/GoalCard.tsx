@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Tint } from '../circuit/types'
-import { knobText, lightText, partText, shineText, soundText, tintText, turnedText, turnText, ui } from '../texts'
+import { heatText, knobText, lightText, partText, shineText, soundText, tintText, turnedText, turnText, ui } from '../texts'
 import { AS_LIGHT, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
@@ -57,6 +57,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
             .map((shine, s) => ({ shine, n: numbers[roles.sensors[s]] ?? s + 1 }))
             .sort((a, b) => a.n - b.n)
             .map(({ shine, n }) => <Mini tight key={`o${n}`} type="sensor" view={view} shine={shine} badge={row.sensors!.length > 1 ? n : undefined} />),
+          ...(row.heats ?? []).map((heat, h) => <Mini tight key={`h${h}`} type="thermistor" view={view} heat={heat} />),
           ...(row.out ?? []).map((l) => <Mini tight key={`l${l}`} type="lamp" view={view} out badge={numbers[roles.lamps[l]] ?? l + 1} />),
         ]
         const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, tint: undefined, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
@@ -71,6 +72,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
           ...(row.buttons ?? []).map((closed, s) => `${partText.button.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...(row.knobs ?? []).map((knob, s) => `${partText.potentiometer.name} ${s + 1}: ${knobText(knob)}`),
           ...(row.sensors ?? []).map((shine, s) => `${partText.sensor.name} ${s + 1}: ${shineText(shine)}`),
+          ...(row.heats ?? []).map((heat) => `${partText.thermistor.name}: ${heatText(heat)}`),
           ...buzzers.map((sound) => `${partText.buzzer.name}: ${soundText[sound]}`),
           ...motors.map((turn) => `${partText.motor.name}: ${turnText[turn]}`),
           ...outputs.map((o) => `${partText[o.type].name} ${o.tint ? tintText[o.tint] : o.many ? o.n : ''}: ${lightText[o.light!]}`),

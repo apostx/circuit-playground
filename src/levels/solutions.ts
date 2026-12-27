@@ -494,6 +494,23 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
       '4,0 4,1', '8,0 11,0 11,1', '4,5 4,6 6,6', '6,10 11,10 11,5', '8,0 8,1', '8,5 8,6 6,6', '1,1 4,1', '1,5 1,10 6,10',
     ),
   ],
+  'hot-fan': (l) => [1000, 100].map((ohms) =>
+    more(l.start, [extra('h1', 'thermistor', { heat: 0 }), extra('r1', 'resistor', { ohms })], 'b1.0 h1.0', 'h1.1 t1.1', 't1.1 r1.0', 'r1.1 b1.1')),
+  'blue-or-red': (l) => [
+    more(l.start, [extra('h1', 'thermistor', { heat: 0 })], 'r1.1 h1.0', 'h1.1 d2.0'),
+    { ...l.start, parts: [...l.start.parts, extra('h1', 'thermistor', { heat: 0 })], wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 'r1.1 d2.0', 'd2.1 h1.0', 'h1.1 b1.1') },
+  ],
+  'too-early': (l) => [100, 47, 220].map((ohms) => updatePart(l.start, 'r1', (p) => ({ ...p, ohms }))),
+  'pcb-fire-alarm': (l) => [
+    pcb(
+      [15, 12, 2], l.plan!.parts, ['5 0', '13 2 180', '9 5', '8 8', '2 8', '1 2'],
+      '5,0 5,1 0,1 0,8 2,8', '6,8 8,8', '9,0 14,0 14,8 12,8', '0,2 1,2', '5,1 13,1 13,2', '9,2 9,5', '9,5 9,9 10,9', '13,5 14,5', '5,2 5,3 2,3 2,4',
+      '_2,4 2,6 4,6 4,8 6,8', '_6,6 7,6 7,7 12,7 12,8',
+    ),
+  ],
+  'star-hot-fan': (l) => [
+    more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('p1', 'button')], 't1.0 p1.0', 'p1.1 t1.2'),
+  ],
   'star-one-way-fan': (l) => [
     make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
   ],

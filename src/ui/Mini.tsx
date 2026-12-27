@@ -29,6 +29,8 @@ interface Props {
   knob?: number
   /** How much light falls on a light sensor. */
   shine?: number
+  /** How hot it is at a heat sensor. */
+  heat?: number
   /** What a multimeter shows. */
   reading?: Reading
   /** Cropped close and without the mounting plate, for small sizes. */
@@ -43,6 +45,7 @@ const CROP: Record<PartType, string> = {
   resistor: '-54 -36 108 72',
   potentiometer: '-50 -48 100 78',
   sensor: '-50 -50 78 74',
+  thermistor: '-50 -50 78 74',
   diode: '-54 -36 108 72',
   led: '-54 -58 108 94',
   buzzer: '-50 -33 100 66',
@@ -57,8 +60,8 @@ const CROP: Record<PartType, string> = {
 const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, reading = '0 V', tight = false, second = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, mode: modeFor(reading) }
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, heat = 0.9, reading = '0 V', tight = false, second = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = type === 'buzzer' && light === 'dim' ? 0.4 : LIGHT[light]
@@ -73,7 +76,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
       {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
       {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (
-        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' || type === 'button' || type === 'potentiometer' ? 'translate(-34 -24)' : type === 'sensor' ? 'translate(11 -33)' : 'translate(29 -42)'}>
+        <g className="badge" transform={!tight ? 'translate(48 -40)' : type === 'switch' || type === 'button' || type === 'potentiometer' ? 'translate(-34 -24)' : type === 'sensor' || type === 'thermistor' ? 'translate(11 -33)' : 'translate(29 -42)'}>
           <circle r="16" />
           <text y="7" style={{ fontSize: 21 }}>{badge}</text>
         </g>
