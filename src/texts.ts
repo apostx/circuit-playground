@@ -15,6 +15,7 @@ export const ui = {
   restart: 'Start over',
   clear: 'Clear all',
   test: 'Test',
+  hint: 'Hint',
   next: 'Next level',
   tryFree: 'Continue in free play',
   close: 'Close',
@@ -42,6 +43,7 @@ export const ui = {
   workspace: 'Workbench',
   tray: 'Available parts',
   allDone: 'Every level is solved!',
+  badge: 'You won a badge!',
   deeper: 'More details',
   pin: 'contact',
   pause: 'Pause',
@@ -65,7 +67,7 @@ export const statusText = {
   open: 'Open circuit',
   blocked: 'No electric current',
   closed: 'Closed circuit',
-  stored: 'Running on stored charge',
+  stored: 'Using stored charge',
   measuring: 'Measuring',
   live: 'Disconnect the battery',
   blinking: 'Blinking',
@@ -75,6 +77,28 @@ export const statusText = {
   overload: 'Overload!',
   polarity: 'Capacitor is backwards!',
   unknown: 'This circuit cannot be calculated',
+}
+
+/** What a hint says about the next step, while a hand shows it. */
+export const stepText = {
+  take: 'You still need this part.',
+  remove: 'This part does not belong here.',
+  flip: 'Turn this part around.',
+  turn: 'Rotate this part.',
+  move: 'Move this part.',
+  cut: 'This connection is wrong.',
+  connect: 'Connect these two points.',
+  leg: 'Move this leg.',
+  draw: 'Draw this line.',
+  again: 'This line is broken. Draw it again.',
+  touch: 'Move this probe.',
+  mode: 'Choose another letter on the multimeter.',
+  larger: 'This part needs a larger value.',
+  smaller: 'This part needs a smaller value.',
+  left: 'Turn this knob to the left.',
+  right: 'Turn this knob to the right.',
+  test: 'It works. Press Test.',
+  restart: 'Start over and try again.',
 }
 
 export const reasonText = {

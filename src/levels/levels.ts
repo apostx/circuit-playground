@@ -1,4 +1,4 @@
-import type { Circuit, Part, PartType, Pcb, Pin, Rotation, Tint, Wire } from '../circuit/types'
+import type { Circuit, Part, PartType, Pcb, Pin, Point, Rotation, Tint, Wire } from '../circuit/types'
 import { end, hole } from '../circuit/holes'
 import { crack, draw, etch, extend, padsAt, pointAt } from '../circuit/pcb'
 import type { InfoTopic } from '../texts'
@@ -8,12 +8,16 @@ export type Hint =
   | { kind: 'connect'; from: [string, Pin]; to: [string, Pin] }
   | { kind: 'tray' }
   | { kind: 'wire'; id: string }
-  /** A part to press. */
+  /** A part to press, and what to do with it then. */
   | { kind: 'part'; id: string }
+  /** A part to move. */
+  | { kind: 'shift'; id: string; by: Point }
   /** On a breadboard: from one hole to another, for a leg or a new wire. */
   | { kind: 'plug'; from: string; to: string }
   /** On a circuit board: from one grid point to another. */
   | { kind: 'draw'; from: [number, number]; to: [number, number] }
+  /** The same with every point on the way. */
+  | { kind: 'line'; path: number[] }
   /** On a circuit board: from where a probe lies to a pad. */
   | { kind: 'touch'; pin: Pin; to: [number, number] }
 
@@ -37,6 +41,8 @@ export interface Level {
 
 export interface Chapter {
   title: string
+  /** What the badge for all of its levels shows: a part, or a sign. */
+  badge: string
   levels: Level[]
 }
 
@@ -254,6 +260,7 @@ const TRUCK: Circuit = {
 export const chapters: Chapter[] = [
   {
     title: 'First circuits',
+    badge: 'battery',
     levels: [
       {
         id: 'first-light',
@@ -297,6 +304,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Switches',
+    badge: 'switch',
     levels: [
       {
         id: 'switch',
@@ -353,6 +361,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Two lamps',
+    badge: 'lamp',
     levels: [
       {
         id: 'series',
@@ -412,6 +421,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Resistors and LEDs',
+    badge: 'resistor',
     levels: [
       {
         id: 'dimmer',
@@ -466,6 +476,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Voltage',
+    badge: 'V',
     levels: [
       {
         id: 'measure-battery',
@@ -527,6 +538,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Current',
+    badge: 'A',
     levels: [
       {
         id: 'measure-current',
@@ -579,6 +591,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Resistance',
+    badge: 'Ω',
     levels: [
       {
         id: 'measure-ohms',
@@ -639,6 +652,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Capacitors',
+    badge: 'capacitor',
     levels: [
       {
         id: 'afterglow',
@@ -713,6 +727,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Relays',
+    badge: 'relay',
     levels: [
       {
         id: 'inverse',
@@ -780,6 +795,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Push buttons',
+    badge: 'button',
     levels: [
       {
         id: 'doorbell',
@@ -852,6 +868,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Motors',
+    badge: 'motor',
     levels: [
       {
         id: 'motor-turn',
@@ -919,6 +936,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Potentiometers',
+    badge: 'potentiometer',
     levels: [
       {
         id: 'brightness',
@@ -987,6 +1005,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Colored LEDs',
+    badge: 'led',
     levels: [
       {
         id: 'weak-blue',
@@ -1059,6 +1078,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Transistors',
+    badge: 'transistor',
     levels: [
       {
         id: 'small-current',
@@ -1139,6 +1159,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Light sensors',
+    badge: 'sensor',
     levels: [
       {
         id: 'sunlight',
@@ -1213,6 +1234,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Buzzers',
+    badge: 'buzzer',
     levels: [
       {
         id: 'silent-doorbell',
@@ -1284,6 +1306,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Logic',
+    badge: '&',
     levels: [
       {
         id: 'both-hands',
@@ -1369,6 +1392,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Breadboard',
+    badge: 'board',
     levels: [
       {
         id: 'strips',
@@ -1413,6 +1437,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'From schematic to board',
+    badge: 'wire',
     levels: [
       {
         id: 'board-led',
@@ -1481,6 +1506,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Measuring a breadboard',
+    badge: 'meter',
     levels: [
       {
         id: 'probe-strips',
@@ -1536,6 +1562,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Breadboard controls',
+    badge: 'transistor',
     levels: [
       {
         id: 'board-knob',
@@ -1605,6 +1632,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Breadboard sensors',
+    badge: 'sensor',
     levels: [
       {
         id: 'board-sensor',
@@ -1672,6 +1700,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Breadboard buzzers',
+    badge: 'buzzer',
     levels: [
       {
         id: 'board-bell',
@@ -1737,6 +1766,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Circuit boards',
+    badge: 'pcb',
     levels: [
       {
         id: 'copper-line',
@@ -1785,6 +1815,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Repair a circuit board',
+    badge: 'meter',
     levels: [
       {
         id: 'pcb-probe',
@@ -1846,6 +1877,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Design a circuit board',
+    badge: 'led',
     levels: [
       {
         id: 'pcb-switch',
@@ -1898,6 +1930,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Circuit board controls',
+    badge: 'potentiometer',
     levels: [
       {
         id: 'pcb-fader',
@@ -1958,6 +1991,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Circuit board sensors',
+    badge: 'sensor',
     levels: [
       {
         id: 'pcb-night',
@@ -2021,6 +2055,7 @@ export const chapters: Chapter[] = [
   },
   {
     title: 'Circuit board buzzers',
+    badge: 'buzzer',
     levels: [
       {
         id: 'pcb-horn',

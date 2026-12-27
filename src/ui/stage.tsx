@@ -102,8 +102,12 @@ export function Toolbar({ children }: { children: ReactNode }) {
   return <div ref={bar} className="toolbar" role="toolbar">{children}</div>
 }
 
+/** The label of the tool that a hint is about. */
+export const Hinted = createContext<string | null>(null)
+
 export function Tool({ label, children, onClick, disabled, pressed }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>{children}</button>
+  const hinted = useContext(Hinted) === label
+  return <button type="button" className={hinted ? 'hinted' : undefined} aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>{children}</button>
 }
 
 export function Backdrop({ box, view }: { box: Box; view: View }) {
@@ -132,9 +136,10 @@ export function stateOf(part: Part, sim: Sim): string {
 const percent = (share: number) => `${Math.round(100 * share)} %`
 
 function Slider({ value, label, onSlide }: { value: number; label: string; onSlide: (to: number) => void }) {
+  const hinted = useContext(Hinted) === label
   return (
     <input
-      type="range" className="slider" min="0" max="100" value={Math.round(100 * value)} aria-label={label} aria-valuetext={percent(value)}
+      type="range" className={`slider${hinted ? ' hinted' : ''}`} min="0" max="100" value={Math.round(100 * value)} aria-label={label} aria-valuetext={percent(value)}
       onChange={(e) => onSlide(Number(e.target.value) / 100)}
       // On the bench the arrow keys move parts.
       onKeyDown={(e) => e.key.startsWith('Arrow') && e.stopPropagation()}

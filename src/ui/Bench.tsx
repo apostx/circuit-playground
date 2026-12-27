@@ -29,6 +29,8 @@ export interface BenchHandle {
   /** Adds a part where the pointer is. Returns false when that is outside the bench. */
   drop: (type: PartType, clientX: number, clientY: number) => boolean
   add: (type: PartType) => void
+  /** Puts down whatever is selected or half done. */
+  rest: () => void
 }
 
 export interface BenchProps {
@@ -109,6 +111,10 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
       return true
     },
     add: (type) => place(type),
+    rest() {
+      setPending(null)
+      setSelected(null)
+    },
   }))
 
   function place(type: PartType, at?: Point) {
@@ -173,7 +179,9 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
       setGesture({ kind: 'knob', id: part.id, start: p, moved: false })
       return
     }
-    const pin = board ? null : nearestPin(p, pinReach)
+    // On a small screen, a short wire lies completely within reach of its contacts. The wire that the hand shows comes first.
+    const isPointedAt = hint?.kind === 'wire' && wireAt(p) === hint.id && !nearestPin(p, pinReach / 2)
+    const pin = board || isPointedAt ? null : nearestPin(p, pinReach)
     if (pin) {
       setSelected(null)
       setGesture({ kind: 'wire', from: pin, start: p, at: p, target: null, moved: false })
@@ -288,15 +296,22 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   const targetAt = target && terminalPosition(circuit, target)
   const loose = gesture?.kind === 'wire' && gesture.moved ? (targetAt ?? gesture.at) : null
 
-  const middle = (wireId: string): Point | null => {
+  /** Where a finger hits this wire and nothing else. */
+  const openSpot = (wireId: string): Point | null => {
     const path = routes.paths[wireId]
     if (!path) return null
-    let best = { x: 0, y: 0, length: -1 }
-    for (let i = 1; i < path.length; i++) {
-      const [a, b] = [path[i - 1], path[i]]
-      const length = Math.hypot(b.x - a.x, b.y - a.y)
-      if (length > best.length) best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, length }
-    }
+    const others = circuit.wires.filter((w) => w.id !== wireId && routes.paths[w.id]).map((w) => routes.paths[w.id])
+    const pins = circuit.parts.flatMap((part) => pinsOf(part).map((t) => pinPosition(part, t.pin)))
+    let best = { x: 0, y: 0, room: -1 }
+    path.slice(1).forEach((b, i) => {
+      const a = path[i]
+      const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 10))
+      for (let s = 0; s <= steps; s++) {
+        const p = { x: a.x + ((b.x - a.x) * s) / steps, y: a.y + ((b.y - a.y) * s) / steps }
+        const room = partAt(p) ? 0 : Math.min(...pins.map((pin) => Math.hypot(pin.x - p.x, pin.y - p.y)), ...others.map((other) => distanceToPath(p, other)))
+        if (room > best.room) best = { ...p, room }
+      }
+    })
     return best
   }
 
@@ -329,7 +344,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
           return at && <circle key={`${t.part}${t.pin}`} className="gap" cx={at.x} cy={at.y} r="18" />
         })}
 
-        {!gesture && !pending && !selected && hint && <HintHand hint={hint} circuit={circuit} middle={middle} />}
+        {!gesture && !pending && !selected && hint && <HintHand hint={hint} circuit={circuit} openSpot={openSpot} />}
 
         {/* Pointers are handled on the whole bench. These targets serve the keyboard and screen readers. */}
         <g className="keys">
@@ -377,7 +392,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
           <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
         </Toolbar>
       )}
-      {!gesture && selectedWire && middle(selectedWire.id) && (
+      {!gesture && selectedWire && (
         <Toolbar>
           <Tool label={ui.cut} onClick={() => remove(selectedWire.id)}><Scissors /></Tool>
           <Tool label={ui.about} onClick={() => onInfo('wire')}><Question /></Tool>
@@ -387,17 +402,18 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
   )
 }
 
-function HintHand({ hint, circuit, middle }: { hint: Hint; circuit: Circuit; middle: (id: string) => Point | null }) {
-  if (hint.kind !== 'wire' && hint.kind !== 'part' && hint.kind !== 'connect') return null
-  if (hint.kind !== 'connect') {
-    const at = hint.kind === 'wire' ? middle(hint.id) : circuit.parts.find((p) => p.id === hint.id)
-    return at && <g className="hand tap" transform={`translate(${at.x} ${at.y})`}><g><Hand /></g></g>
-  }
+function HintHand({ hint, circuit, openSpot }: { hint: Hint; circuit: Circuit; openSpot: (id: string) => Point | null }) {
+  if (hint.kind === 'wire') return <TapHand at={openSpot(hint.id)} />
+  if (hint.kind === 'part') return <TapHand at={circuit.parts.find((p) => p.id === hint.id)} />
+  if (hint.kind !== 'connect') return null
   const a = terminalPosition(circuit, { part: hint.from[0], pin: hint.from[1] })
   const b = terminalPosition(circuit, { part: hint.to[0], pin: hint.to[1] })
   if (!a || !b) return null
   return <PullHand a={a} b={b} />
 }
+
+/** A hand that points at something to press. */
+export const TapHand = ({ at }: { at?: Point | null }) => at && <g className="hand tap" transform={`translate(${at.x} ${at.y})`}><g><Hand /></g></g>
 
 /** A hand that shows a drag from one place to another. */
 export function PullHand({ a, b, size = 18 }: { a: Point; b: Point; size?: number }) {
