@@ -30,9 +30,39 @@ jobs:
         with:
           path: dist
 
+  browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            projects: --project=chromium
+          - engine: firefox
+            projects: --project=firefox
+          - engine: webkit
+            projects: --project=webkit --project=iphone
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+      - run: npm run test:browsers -- ${{ matrix.projects }}
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: report-${{ matrix.engine }}
+          path: |
+            playwright-report
+            test-results
+
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, browsers]
     runs-on: ubuntu-latest
     permissions:
       pages: write
