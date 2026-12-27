@@ -13,7 +13,7 @@ export const make = (level: Level, parts: Part[], ...list: string[]): Circuit =>
 /** The circuit with further parts and wires. */
 export const more = (c: Circuit, parts: Part[], ...list: string[]): Circuit => ({
   parts: [...c.parts, ...parts],
-  wires: [...c.wires, ...wires(...list).map((w) => ({ ...w, id: `x${w.id}` }))],
+  wires: [...c.wires, ...wires(...list).map((w, i) => ({ ...w, id: `x${c.wires.length + i}` }))],
 })
 const s1 = extra('s1', 'switch', { closed: false })
 const s2 = extra('s2', 'switch', { closed: true })
