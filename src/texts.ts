@@ -145,6 +145,7 @@ export const reasonText = {
   overload: 'Too much current. A resistor can limit it.',
   reversed: 'The LED is connected backwards.',
   gap: 'The circuit is open here.',
+  blocked: 'The diode stops the current.',
   held: 'Another LED keeps the voltage too low for this one.',
   bypass: 'The electric current found another path.',
   tooDim: 'This light is too dim.',
@@ -197,6 +198,9 @@ export const turnText = { still: 'stands still', right: 'turns right', left: 'tu
 
 /** Where the knob of a potentiometer points in a goal. */
 export const knobText = (knob: number) => (knob < 0.25 ? 'left' : knob > 0.75 ? 'right' : 'middle')
+
+/** Which way round a battery is in a goal. */
+export const turnedText = (turned: boolean) => (turned ? 'the wrong way around' : 'the right way around')
 
 /** How much light falls on a light sensor in a goal. */
 export const shineText = (shine: number) => (shine < 0.25 ? 'in the dark' : shine > 0.75 ? 'in bright light' : 'in dim light')
@@ -254,6 +258,12 @@ export const partText = {
     'A light sensor is a resistor that reacts to light. In bright light, current passes through it easily. In the dark, almost no current passes through it.',
     'Move the slider to the moon. The sensor is in the dark now, so the LED goes out.',
     'In sunshine, this sensor has only 100 Ω. In the dark, it has 100 kΩ, which is 1000 times as much. A lamp needs more current than the sensor lets through, so a transistor must help. Street lights use a sensor like this to turn on when it gets dark. This part is also called a photoresistor or LDR.',
+  ),
+  diode: explain(
+    'Diode',
+    'A diode lets current through in only one direction. The arrow on it shows this direction.',
+    'Turn the diode around. Now it blocks the current, and the lamp goes dark.',
+    'The stripe marks the end where the current leaves. A diode uses about 0.7 V for itself, so a lamp behind it gets a little dimmer. Many devices contain a diode, so that a battery inserted the wrong way around does no harm. An LED is a diode that glows.',
   ),
   led: explain(
     'LED',
@@ -322,6 +332,7 @@ export const pinNames: { [type: string]: string[] | undefined } = {
   relay: ['coil 1', 'coil 2', 'lever', 'upper', 'lower'],
   transistor: ['C', 'B', 'E'],
   potentiometer: ['left', 'middle', 'right'],
+  diode: ['in', 'out'],
 }
 
 export type InfoTopic = keyof typeof partText

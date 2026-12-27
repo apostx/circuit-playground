@@ -2122,6 +2122,79 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: 'Diodes',
+    badge: 'diode',
+    levels: [
+      {
+        id: 'one-way-fan',
+        title: 'One-way fan',
+        task: 'The fan must never turn backwards.',
+        learned: 'The diode lets current through only in the direction of its arrow. So the battery can be turned around safely.',
+        introduces: 'diode',
+        start: { parts: [part('b1', 'battery', -140, 0, 90), part('e1', 'motor', 140, 0, 90)], wires: wires('e1.1 b1.1') },
+        stock: { battery: 1, motor: 1, diode: 1 },
+        rows: [
+          { turned: [false], motors: ['right'] },
+          { turned: [true], motors: ['still'] },
+        ],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'spare-battery',
+        title: 'Spare battery',
+        task: 'One battery must take over when the switch opens.',
+        learned: 'Two batteries push harder than one, so the diode blocks. When they are off, the spare battery takes over.',
+        start: {
+          parts: [
+            part('b1', 'battery', -240, -80, 90), part('b2', 'battery', -240, 60, 90), part('s1', 'switch', -100, -200, 0, { closed: true }),
+            part('b3', 'battery', 0, 60, 90), part('l1', 'lamp', 180, -20, 90),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b2.1', 'b1.1 b2.0', 'b3.1 b2.1'),
+        },
+        stock: { battery: 3, switch: 1, lamp: 1, diode: 1 },
+        rows: [
+          { switches: [true], lamps: ['bright'] },
+          { switches: [false], lamps: ['lit'] },
+        ],
+      },
+      {
+        id: 'two-for-one',
+        title: 'Two for one',
+        task: 'One switch must turn on both lamps, the other only one.',
+        learned: 'A wire would lead current both ways. The diode leads it to the other lamp, but never back.',
+        start: board(
+          [
+            part('b1', 'battery', -280, 0, 90), part('s1', 'switch', -140, -160, 0, { closed: false }), part('s2', 'switch', 140, -160, 180, { closed: false }),
+            part('l1', 'lamp', -60, 0, 90), part('l2', 'lamp', 60, 0, 90),
+          ],
+          ['+1 -1', 'c1 c4', 'c12 c9', 'h4 h7', 'i9 i7'], '+2 a1', '+12 a12', 'e4 f4', 'e9 f9', '-7 a7', 'e7 f7',
+        ),
+        stock: { battery: 1, switch: 2, lamp: 2, diode: 1 },
+        rows: [
+          { switches: [true, false], lamps: ['lit', 'dark'] },
+          { switches: [false, true], lamps: ['lit', 'lit'] },
+        ],
+      },
+      {
+        id: 'pcb-rectifier',
+        title: 'Always to the right',
+        task: 'The fan must turn right, however the battery sits.',
+        learned: 'Four diodes lead the current into the fan from the same side every time. This is called a rectifier.',
+        start: pcb(
+          [13, 11], [
+            part('b1', 'battery', -260, 0, 90), part('e1', 'motor', 220, 0, 90), part('g1', 'diode', -80, -80, 270), part('g2', 'diode', 80, 80, 270),
+          ],
+          ['4 0', '6 6 90', '4 1 90', '11 5 270'], '4,0 4,1', '8,0 11,0 11,1', '4,5 4,6 6,6', '6,10 11,10 11,5',
+        ),
+        stock: { battery: 1, motor: 1, diode: 4 },
+        rows: [
+          { turned: [false], motors: ['right'] },
+          { turned: [true], motors: ['right'] },
+        ],
+      },
+    ],
+  },
 ]
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)

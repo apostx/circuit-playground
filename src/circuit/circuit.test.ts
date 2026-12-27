@@ -572,18 +572,18 @@ describe('breadboard', () => {
   })
 
   it('puts new parts where they touch and cover nothing', () => {
-    // All of them together would fill the board, so half of them at a time.
+    // All of them together would fill the board, so a few of them at a time.
     const types = BOARD_PARTS.slice(1)
-    for (const half of [types.slice(0, 5), types.slice(5)]) {
+    for (const some of [types.slice(0, 4), types.slice(4, 8), types.slice(8)]) {
       let c: Circuit = working
-      for (const type of half) {
+      for (const type of some) {
         const before = simulate(c)
         c = addToBoard(c, type)
         const { holes } = c.parts.at(-1)!
         expect(looseHoles(c), type).toEqual(expect.arrayContaining(holes!))
         expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
       }
-      expect(c.parts).toHaveLength(working.parts.length + half.length)
+      expect(c.parts).toHaveLength(working.parts.length + some.length)
     }
   })
 

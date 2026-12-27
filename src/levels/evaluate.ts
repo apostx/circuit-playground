@@ -1,4 +1,5 @@
 import { looseParts, selfShorted } from '../circuit/board'
+import { flipPart } from '../circuit/edit'
 import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
 import { amountOf, modeFor, readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
@@ -19,6 +20,8 @@ export type Sound = 'silent' | 'beeps' | 'quiet' | 'loud' | 'pulses'
 
 /** One line of the pictorial goal: put the circuit in this state and expect these lights. */
 export interface Row {
+  /** Batteries that somebody has put in the wrong way round. */
+  turned?: boolean[]
   switches?: boolean[]
   /** Push buttons that are held down in this state. */
   buttons?: boolean[]
@@ -46,7 +49,7 @@ export interface Row {
 
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
-  | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
+  | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'blocked' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
   | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
@@ -66,6 +69,7 @@ export interface RowResult {
 
 /** Which real part plays each role. Learners may swap them: either switch can serve either lamp. */
 export interface Roles {
+  batteries: string[]
   switches: string[]
   buttons: string[]
   knobs: string[]
@@ -131,6 +135,7 @@ const idsOf = (c: Circuit, type: PartType) =>
   c.parts.filter((p) => p.type === type).map((p) => p.id).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
 
 export const naturalRoles = (c: Circuit): Roles => ({
+  batteries: idsOf(c, 'battery'),
   switches: idsOf(c, 'switch'),
   buttons: idsOf(c, 'button'),
   knobs: idsOf(c, 'potentiometer'),
@@ -142,7 +147,8 @@ export const naturalRoles = (c: Circuit): Roles => ({
   meters: idsOf(c, 'meter'),
 })
 
-export function applyRow(c: Circuit, row: Row, roles: Roles): Circuit {
+export function applyRow(built: Circuit, row: Row, roles: Roles): Circuit {
+  const c = roles.batteries.reduce((sofar, id, i) => (row.turned?.[i] ? flipPart(sofar, id) : sofar), built)
   return {
     ...c,
     parts: c.parts.map((p) => {
@@ -177,15 +183,19 @@ export interface Trace {
   rattling: boolean
   /** A transistor sits the wrong way round, so it stops the large current. */
   crossed: boolean
+  /** A diode stops a voltage. */
+  blocked: boolean
 }
 
 const isCrossed = (sim: Sim, circuit: Circuit) => circuit.parts.some((p) => p.type === 'transistor' && partSim(sim, p.id).reversed)
+
+const isBlocked = (sim: Sim, circuit: Circuit) => circuit.parts.some((p) => p.type === 'diode' && partSim(sim, p.id).reversed)
 
 const still = (sim: Sim, circuit: Circuit): Trace => {
   const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led'), ...idsOf(circuit, 'buzzer')]
   const light = lights.map((id) => partSim(sim, id).light)
   return {
-    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, crossed: isCrossed(sim, circuit),
+    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, crossed: isCrossed(sim, circuit), blocked: isBlocked(sim, circuit),
     samples: [{ t: 0, light }, { t: 100, light }],
   }
 }
@@ -209,7 +219,7 @@ export function watch(states: { circuit: Circuit; seconds: number }[], fades = f
       rattling ||= engine.rattling
     }
     const samples = engine.samples.filter((s) => s.t > from).map((s) => ({ t: s.t - from, light: s.light }))
-    const trace: Trace = { end: engine.sim, danger, rattling, crossed: isCrossed(engine.sim, circuit), lights: engine.lights, samples }
+    const trace: Trace = { end: engine.sim, danger, rattling, crossed: isCrossed(engine.sim, circuit), blocked: isBlocked(engine.sim, circuit), lights: engine.lights, samples }
     if (fades && n === states.length - 1) {
       const now = () => engine.samples.at(-1)?.light ?? []
       const faded = () => now().every((light, i) => light < VISIBLE || light < FADED * samples[0].light[i])
@@ -230,7 +240,7 @@ function explain(trace: Trace, id: string, expected: Light): Reason {
     if (trace.crossed) return 'crossed'
     if (Math.abs(part.current) > FLOW_MIN) return 'tooDim'
     // It gets some voltage, but another LED lets the current through long before it is enough for this one.
-    return part.volts > 1 && trace.lights.some((other) => other !== id && partSim(trace.end, other).light >= VISIBLE) ? 'held' : 'gap'
+    return part.volts > 1 && trace.lights.some((other) => other !== id && partSim(trace.end, other).light >= VISIBLE) ? 'held' : trace.blocked ? 'blocked' : 'gap'
   }
   return expected === 'dim' ? 'tooBright' : 'tooDim'
 }
@@ -324,7 +334,7 @@ function judgeMotor(trace: Trace, id: string, expected: Turn): Reason | null {
   const { speed, current } = partSim(trace.end, id)
   if (expected === 'still') return Math.abs(speed) < STILL_BELOW ? null : 'turning'
   if (Math.abs(speed) < TURNS && trace.crossed) return 'crossed'
-  if (Math.abs(speed) < TURNS) return Math.abs(current) > FLOW_MIN ? 'tooSlow' : 'gap'
+  if (Math.abs(speed) < TURNS) return Math.abs(current) > FLOW_MIN ? 'tooSlow' : trace.blocked ? 'blocked' : 'gap'
   return speed > 0 === (expected === 'right') ? null : 'wrongWay'
 }
 

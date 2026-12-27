@@ -43,6 +43,7 @@ const CROP: Record<PartType, string> = {
   resistor: '-54 -36 108 72',
   potentiometer: '-50 -48 100 78',
   sensor: '-50 -50 78 74',
+  diode: '-54 -36 108 72',
   led: '-54 -58 108 94',
   buzzer: '-50 -33 100 66',
   motor: '-35 -35 70 70',
@@ -68,7 +69,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
       })}
-      <PartArt part={part} sim={{ ...IDLE, light: amount, over, open: type === 'transistor' ? amount : 0, speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
+      <PartArt part={part} sim={{ ...IDLE, light: amount, over, open: type === 'transistor' || type === 'diode' ? amount : 0, speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
       {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
       {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (

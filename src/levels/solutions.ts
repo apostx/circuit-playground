@@ -476,6 +476,27 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   ],
 
   // Stars: the second problem of a level. They start with a working circuit.
+  'one-way-fan': (l) => [
+    make(l, [extra('g1', 'diode')], 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 b1.1'),
+    make(l, [extra('g1', 'diode')], 'b1.0 e1.0', 'e1.1 g1.0', 'g1.1 b1.1'),
+  ],
+  'spare-battery': (l) => [
+    more(l.start, [extra('g1', 'diode')], 'b3.0 g1.0', 'g1.1 l1.0'),
+    { ...more(l.start, [extra('g1', 'diode')], 'b3.0 l1.0', 'l1.1 g1.0', 'g1.1 b3.1'), wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b2.1', 'b1.1 b2.0', 'b3.0 l1.0', 'l1.1 g1.0', 'g1.1 b3.1') },
+  ],
+  'two-for-one': (l) => [
+    board([...l.start.parts, extra('g1', 'diode')], ['+1 -1', 'c1 c4', 'c12 c9', 'h4 h7', 'i9 i7', 'd9 d4'], '+2 a1', '+12 a12', 'e4 f4', 'e9 f9', '-7 a7', 'e7 f7'),
+    board([...l.start.parts, extra('g1', 'diode')], ['+1 -1', 'c1 c4', 'c12 c9', 'h4 h7', 'i9 i7', 'j4 j9'], '+2 a1', '+12 a12', 'e4 f4', 'e9 f9', '-7 a7', 'e7 f7'),
+  ],
+  'pcb-rectifier': (l) => [
+    pcb(
+      [13, 11], [...l.start.parts, extra('g3', 'diode'), extra('g4', 'diode')], ['4 0', '6 6 90', '4 1 90', '11 5 270', '8 1 90', '1 5 270'],
+      '4,0 4,1', '8,0 11,0 11,1', '4,5 4,6 6,6', '6,10 11,10 11,5', '8,0 8,1', '8,5 8,6 6,6', '1,1 4,1', '1,5 1,10 6,10',
+    ),
+  ],
+  'star-one-way-fan': (l) => [
+    make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
+  ],
   'star-main-switch': (l) => [
     { ...l.start, wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 l2.0', 'l2.1 b1.1', 's2.0 l2.0', 's2.1 l2.1') },
     { ...l.start, wires: wires('b1.0 l1.0', 'l1.1 l2.0', 'l2.1 s1.0', 's1.1 b1.1', 's2.0 l1.0', 's2.1 l1.1') },

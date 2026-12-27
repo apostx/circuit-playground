@@ -34,7 +34,7 @@ for (const part of [0, 1, 2, 3, 4, 5, 6, 7]) {
 }
 
 /** Between them they need every kind of gesture on the table, the breadboard and the circuit board. */
-const BY_HAND = ['first-light', 'switch', 'save-led', 'measure-battery', 'changeover', 'board-switch', 'probe-strips', 'copper-line', 'pcb-crack', 'pcb-switch', 'pcb-sides']
+const BY_HAND = ['first-light', 'switch', 'save-led', 'measure-battery', 'changeover', 'board-switch', 'probe-strips', 'copper-line', 'pcb-crack', 'pcb-switch', 'pcb-sides', 'two-for-one']
 
 for (const id of BY_HAND) {
   test(`${id}: can be solved by hand`, async ({ page }) => {

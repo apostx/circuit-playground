@@ -171,7 +171,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
             : part.type === 'lamp' || part.type === 'led' || part.type === 'buzzer' || part.type === 'motor' || part.type === 'sensor' ? <circle key={part.id} cx={body.x} cy={body.y} r={{ lamp: 21, led: 18, buzzer: 20, motor: 24, sensor: 19 }[part.type]} />
               : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
         )}
-        {circuit.parts.map((p) => isPolar(p.type) && p.type !== 'meter' && <Polarity key={p.id} part={p} b={b} />)}
+        {circuit.parts.map((p) => isPolar(p.type) && p.type !== 'meter' && p.type !== 'diode' && <Polarity key={p.id} part={p} b={b} />)}
         {circuit.parts.map((p) => p.type === 'transistor' && <LegNames key={p.id} part={p} b={b} />)}
       </g>
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Tint } from '../circuit/types'
-import { knobText, lightText, partText, shineText, soundText, tintText, turnText, ui } from '../texts'
+import { knobText, lightText, partText, shineText, soundText, tintText, turnedText, turnText, ui } from '../texts'
 import { AS_LIGHT, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
@@ -40,6 +40,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
     <ul className="goal-rows">
       {rows.map((row, i) => {
         const inputs: ReactNode[] = [
+          ...(row.turned ?? []).map((turned, b) => <Mini tight key={`b${b}`} type="battery" view={view} rot={turned ? 180 : 0} />),
           ...(row.switches ?? [])
             .map((closed, s) => ({ closed, n: numbers[roles.switches[s]] ?? s + 1 }))
             .sort((a, b) => a.n - b.n)
@@ -65,6 +66,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
         const motors = row.motors ?? []
         const meters = row.meters ?? []
         const spoken = [
+          ...(row.turned ?? []).map((turned) => `${partText.battery.name}: ${turnedText(turned)}`),
           ...(row.switches ?? []).map((closed, s) => `${partText.switch.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...(row.buttons ?? []).map((closed, s) => `${partText.button.name} ${s + 1}: ${closed ? '●' : '○'}`),
           ...(row.knobs ?? []).map((knob, s) => `${partText.potentiometer.name} ${s + 1}: ${knobText(knob)}`),
