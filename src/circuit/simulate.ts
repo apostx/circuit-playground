@@ -77,7 +77,13 @@ export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
 export const isTimed = (c: Circuit) =>
   c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay') || c.parts.filter((p) => p.type === 'transistor').length > 1
 
-export function readPart(part: Part, { current, volts, contact = 0, middle = 0, ohms = Infinity }: PartReading): PartSim {
+/**
+ * How much voltage a capacitor takes the wrong way round. Between two transistors that switch each other, 0.7 V is normal and harmless.
+ * Everywhere else, the same voltage means that the learner has confused + and −.
+ */
+export const backwardsLimit = (c: Circuit) => (c.parts.filter((p) => p.type === 'transistor').length > 1 ? 1 : 0.5)
+
+export function readPart(part: Part, { current, volts, contact = 0, middle = 0, ohms = Infinity }: PartReading, backwards = 0.5): PartSim {
   const amps = Math.abs(current)
   const base = { ...IDLE, current, volts, contact, middle, ohms }
   switch (part.type) {
@@ -102,7 +108,7 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
     case 'potentiometer':
       return { ...base, over: Math.max(amps, Math.abs(current + middle)) > KNOB_MAX_AMPS }
     case 'capacitor':
-      return { ...base, over: volts < -0.5, reversed: volts < -0.5 }
+      return { ...base, over: volts < -backwards, reversed: volts < -backwards }
     case 'battery':
       return { ...base, over: amps > SHORT_AMPS }
     default:
@@ -147,7 +153,7 @@ export function simulate(circuit: Circuit): Sim {
   const solution = solve(circuit)
   if (!solution.ok) return { status: 'unknown', parts: {}, wires: {} }
   const parts: Sim['parts'] = {}
-  for (const p of circuit.parts) parts[p.id] = burn(readPart(p, solution.parts[p.id]))
+  for (const p of circuit.parts) parts[p.id] = burn(readPart(p, solution.parts[p.id], backwardsLimit(circuit)))
   const wires: Sim['wires'] = {}
   for (const w of circuit.wires) wires[w.id] = readWire(solution.wires[w.id] ?? 0)
   return { status: statusOf(circuit, parts), parts, wires }

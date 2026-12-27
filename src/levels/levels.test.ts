@@ -6,7 +6,7 @@ import { hole } from '../circuit/holes'
 import { readingOf } from '../circuit/meter'
 import { addToPcb, checkPcb, cut, runThrough, takeOff, touch, turnOnPcb } from '../circuit/pcb'
 import { simulate } from '../circuit/simulate'
-import { EMPTY, RESISTOR_VALUES, type Circuit, type Part, type PartType } from '../circuit/types'
+import { CAPACITOR_VALUES, EMPTY, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Terminal } from '../circuit/types'
 import { evaluate, openParts } from './evaluate'
 import { board, chapters, jumpers, levels, lines, pcb, spot, stockLeft, wires, type Level } from './levels'
 
@@ -373,6 +373,30 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     l.plan!.parts.map((p) => (p.id === 'v1' ? { ...p, knob } : p)),
     ['+1 -1', 'c2 c4 c6', 'h4 h7', 'd8 d9 d10', 'h8 h11'], '+2 a2', 'e4 f4', 'b4 b9', 'j7 e7', '-7 a7', 'e8 f8', '+11 a11', 'e11 f11', '-10 a10',
   )),
+  'board-bell': (l) => [
+    plug(l.start, { wire: 'w1', end: 'b' }, hole('a3')),
+    // Or the buzzer moves to the free side of the button.
+    board(l.start.parts, ['+1 -1', 'c3 c6', 'd3 d9'], '+6 a6', '-9 a9'),
+  ],
+  'board-volume': (l) => [
+    plug(l.start, { wire: 'w1', end: 'b' }, hole('a7')),
+    turnOnBoard(l.start, 'v1'),
+  ],
+  'board-belt': (l) => {
+    const s2 = extra('s2', 'switch', { closed: false })
+    return [
+      board([...l.start.parts, s2], ['+1 -1', 'c2 c5', 'd5 d9', 'b9 b12', 'e9 e12'], '+2 a2', '-12 a12'),
+      // From the strip of the buzzer straight to the rail.
+      board([...l.start.parts, s2], ['+1 -1', 'c2 c5', 'd5 d9', 'b9 b12', 'e9 -9'], '+2 a2', '-12 a12'),
+    ]
+  },
+  'board-truck': (l) => [
+    board(
+      [...l.start.parts, ...l.plan!.parts.filter((p) => p.type === 'capacitor')],
+      ['+1 -1', '+6 c6', 'c2 c5', '+9 c9', 'c13 c10', 'j5 j6 j7', 'j10 j9 j8', 'd5 d9', 'g10 g6'],
+      '+2 a2', '+13 a13', 'e5 f5', 'e6 f6', 'e9 f9', 'e10 f10', '-7 a7', 'e7 f7', '-8 a8', 'e8 f8',
+    ),
+  ],
   'pcb-night': (l) => [
     lines(l.start, '1,6 11,6', '5,4 5,6', '9,4 9,1'),
     lines(l.start, '1,6 1,8 11,8 11,6', '5,4 3,4 3,8', '9,4 9,3 11,3'),
@@ -414,6 +438,9 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
     ),
   ],
 }
+
+/** Trades C and E of the transistor. */
+const swapLegs = (t: Terminal): Terminal => (t.part === 't1' && t.pin !== 1 ? { ...t, pin: 2 - t.pin } : t)
 
 /** Puts the probes of the multimeter on two pads. */
 const probes = (c: Circuit, tips: string): Circuit =>
@@ -825,6 +852,36 @@ describe('evaluator feedback', () => {
     // Next to the sensor, the capacitor is full at once.
     expect(waits(10000, 'o1.1')).toEqual({ row: 1, reason: 'tooSoon' })
     expect(run(fridge, removeWire(fridge.start, 'w3')).failure).toEqual({ row: 2, reason: 'gap' })
+    // A transistor the wrong way round lets a little current through, but not enough for a loud beep.
+    const slow = solutions['fridge-alarm'](fridge)[0]
+    const swapped = { ...slow, wires: slow.wires.map((w) => ({ ...w, a: swapLegs(w.a), b: swapLegs(w.b) })) }
+    expect(run(fridge, swapped).failure).toEqual({ row: 2, reason: 'crossed' })
+  })
+
+  it('knows what goes wrong with a buzzer on a breadboard', () => {
+    const bell = build('board-bell')
+    expect(run(bell, bell.start).failure).toEqual({ row: 0, reason: 'noisy' })
+    // With both legs in one strip, the button does nothing either.
+    expect(run(bell, plug(bell.start, { part: 'p1', pin: 0 }, hole('b6'))).failure).toEqual({ row: 0, reason: 'sameStrip' })
+    const volume = build('board-volume')
+    expect(run(volume, volume.start).failure).toEqual({ row: 0, reason: 'tooLoud' })
+    const belt = build('board-belt')
+    expect(run(belt, belt.start).failure).toEqual({ row: 0, reason: 'missing' })
+    const beltIn = (holes: string) => run(belt, board([...belt.start.parts, extra('s2', 'switch', { closed: false })], ['+1 -1', 'c2 c5', 'd5 d9', 'b9 b12', holes], '+2 a2', '-12 a12'))
+    // Before the resistor, the closed belt connects + directly to −.
+    expect(beltIn('e5 -5').failure).toEqual({ row: 2, reason: 'short' })
+    expect(beltIn('e5 e9').failure).toEqual({ row: 2, reason: 'noisy' })
+    const truck = build('board-truck')
+    expect(run(truck, truck.start).failure).toEqual({ row: 0, reason: 'gap' })
+    const design = solutions['board-truck'](truck)[0]
+    // Whichever capacitor goes in first, it is not to blame while the other one is missing.
+    for (const id of ['c1', 'c2']) expect(run(truck, removePart(design, id)).failure).toEqual({ row: 0, reason: 'noPulse' })
+    expect(run(truck, removePart(removePart(design, 'c1'), 'c2')).failure).toEqual({ row: 0, reason: 'noPulse' })
+    expect(run(truck, flipPart(design, 'c1')).failure).toEqual({ row: 0, reason: 'polarity' })
+    expect(run(truck, turnOnBoard(design, 't2')).failure).toEqual({ row: 0, reason: 'crossed' })
+    // Other capacitors change how fast it beeps, and the learner hears about it.
+    const at = (uf: number) => run(truck, { ...design, parts: design.parts.map((p) => (p.type === 'capacitor' ? { ...p, uf } : p)) }).failure?.reason ?? null
+    expect(CAPACITOR_VALUES.map(at)).toEqual([null, null, 'pulseSlow', 'pulseSlow', 'overload'])
   })
 
   it('knows what goes wrong with a light sensor on a circuit board', () => {

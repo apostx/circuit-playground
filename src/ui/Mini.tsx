@@ -86,8 +86,8 @@ const STRIP: Partial<Record<Light, string>> = {
   blink: 'M2 20V4H11V20H20V4H29V20H38V4H47V20Z',
 }
 
-/** A light that changes, drawn the way the tape on the bench records it. */
-export function MiniStrip({ light, second }: { light: Light; second: boolean }) {
+/** A light or a sound that changes, drawn the way the tape on the bench records it. */
+export function MiniStrip({ light, second = false }: { light: Light; second?: boolean }) {
   const d = second ? 'M11 20V4H20V20H29V4H38V20H47V4H50V20Z' : STRIP[light]
   return d && <svg className="mini-strip" viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
 }

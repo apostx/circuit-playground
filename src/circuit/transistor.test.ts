@@ -82,7 +82,7 @@ describe('transistor', () => {
     const tied = simulate(circuit([b1, l1, t1, r(1000)], ...LOAD, ...DRIVE, 't1.1 t1.2'))
     expect(tied.parts.l1.light).toBeLessThan(0.001)
     const swapped = simulate(circuit([b1, l1, t1, r(1000)], 'b1.0 l1.0', 'l1.1 t1.2', 't1.0 b1.1', ...DRIVE))
-    expect(swapped.parts.l1.light).toBeLessThan(0.05)
+    expect(swapped.parts.l1.light).toBeLessThan(0.01)
     expect(swapped.parts.t1.reversed).toBe(true)
   })
 

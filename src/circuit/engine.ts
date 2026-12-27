@@ -1,4 +1,4 @@
-import { burn, readPart, readWire, statusOf, type PartSim, type Sim, type Status } from './simulate'
+import { backwardsLimit, burn, readPart, readWire, statusOf, type PartSim, type Sim, type Status } from './simulate'
 import { solve, type Memory } from './solver'
 import type { Circuit } from './types'
 
@@ -107,9 +107,15 @@ export class Engine {
       const times = flashes(this.samples, i)
       const rate = rateOf(times)
       if (rate === null || this.time - times[times.length - 1] > 1.8 / rate) continue
-      if (best === null || rate > best.rate) best = { id: this.lights[i], rate }
+      // A lamp may blink along, but the beeps are what everybody notices.
+      const sound = this.isBuzzer(this.lights[i])
+      if (best === null || (sound === this.isBuzzer(best.id) ? rate > best.rate : sound)) best = { id: this.lights[i], rate }
     }
     return best
+  }
+
+  private isBuzzer(id: string): boolean {
+    return this.circuit.parts.some((p) => p.id === id && p.type === 'buzzer')
   }
 
   get rate(): number | null {
@@ -133,8 +139,9 @@ export class Engine {
     const follow = (from: number, to: number, lag: number) => from + (to - from) * (1 - Math.exp(-dt / lag))
 
     const surges = this.circuit.parts.some((p) => p.type === 'capacitor')
+    const backwards = backwardsLimit(this.circuit)
     for (const p of this.circuit.parts) {
-      const now = readPart(p, solution.parts[p.id])
+      const now = readPart(p, solution.parts[p.id], backwards)
       const was = this.shown[p.id]
       if (p.type === 'capacitor') memory.charge[p.id] = now.volts
       if (p.type === 'relay') {
@@ -178,7 +185,7 @@ export class Engine {
     let status: Status = statusOf(this.circuit, parts)
     const calm = status === 'closed' || status === 'open' || status === 'stored' || status === 'measuring'
     const { pulse } = this
-    if (calm && pulse) status = this.circuit.parts.some((p) => p.id === pulse.id && p.type === 'buzzer') ? 'beeping' : 'blinking'
+    if (calm && pulse) status = this.isBuzzer(pulse.id) ? 'beeping' : 'blinking'
     else if (calm && rattling) status = 'rattling'
     const short = status === 'short'
     const wires = Object.fromEntries(

@@ -61,7 +61,7 @@ const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'ar
 const AT_MOTOR: Reason[] = ['turning', 'wrongWay', 'tooSlow']
 
 /** Reasons that point at the buzzer. */
-const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLoud']
+const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLoud', 'noPulse', 'pulseFast', 'pulseSlow']
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
