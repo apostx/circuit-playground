@@ -4,7 +4,7 @@ import { addToBoard, plug, schematicOf, turnOnBoard } from '../circuit/board'
 import { tooClose } from '../circuit/geometry'
 import { hole } from '../circuit/holes'
 import { readingOf } from '../circuit/meter'
-import { addToPcb, checkPcb, cut, runThrough, takeOff, touch, turnOnPcb } from '../circuit/pcb'
+import { addToPcb, checkPcb, cut, etch, padsAt, runThrough, takeOff, touch, turnOnPcb } from '../circuit/pcb'
 import { simulate } from '../circuit/simulate'
 import { CAPACITOR_VALUES, EMPTY, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Terminal } from '../circuit/types'
 import { evaluate, openParts } from './evaluate'
@@ -417,6 +417,24 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
       [15, 12, 2], l.plan!.parts, ['5 0', '11 2 90', '13 6 270', '8 8', '2 8', '9 2 90'],
       '5,0 5,1 0,1 0,8 2,8', '6,8 8,8', '9,0 14,0 14,8 12,8', '_5,0 5,2 9,2', '9,2 11,2', '9,6 8,6 8,8', '11,6 10,6 10,9', '13,6 11,6', '13,2 14,2',
       '_2,4 2,6 4,6 4,8 6,8', '_6,6 7,6 7,10 12,10 12,8',
+    ),
+  ],
+  'pcb-horn': (l) => [
+    flipPart(l.start, 'z1'), flipPart(l.start, 'b1'),
+  ],
+  'pcb-quiet': (l) => [220, 470].flatMap((ohms) => [
+    lines(etch([...l.start.parts, extra('r1', 'resistor', { ohms, pads: padsAt(l.start.pcb!, 'resistor', 3, 8, 0)! })], cut(l.start, lineAt(l.start, '4,8')).pcb!), '1,6 1,8 3,8', '7,8 9,8 9,6'),
+  ]),
+  'pcb-fridge': (l) => [
+    pcb(
+      [15, 12, 2], l.plan!.parts, ['5 0', '1 2 90', '3 5', '10 7 90', '7 7 90', '13 6 90', '13 1 90'],
+      '5,0 5,1 1,1 1,2', '5,1 13,1', '13,5 13,6', '13,10 14,10 14,0 9,0', '1,6 3,6 3,5', '7,5 7,7', '7,7 10,7', '10,7 11,7 11,8 12,8', '7,11 10,11', '10,11 13,11 13,10',
+    ),
+  ],
+  'pcb-burglar': (l) => [
+    pcb(
+      [15, 12, 2], l.plan!.parts, ['5 0', '1 1 90', '3 4 90', '6 8', '13 4 90'],
+      '5,0 5,1 1,1', '1,5 2,5 2,3 3,3 3,4', '3,3 6,3 6,4', '3,8 6,8', '6,8 6,6 10,6', '10,6 12,6 12,4 13,4', '10,8 13,8', '13,8 14,8 14,0 9,0',
     ),
   ],
   'pcb-fader': (l) => [lines(l.start, '4,0 4,2 6,2 6,4', '4,5 3,5 3,3 1,3', '8,5 9,5 9,3 11,3')],
@@ -899,6 +917,27 @@ describe('evaluator feedback', () => {
     const barrier = build('pcb-barrier')
     const latched = solutions['pcb-barrier'](barrier)[0]
     expect(at(barrier, cut(latched, runThrough(latched, 1, spot(latched.pcb!, '7,8'))!.id))).toBe('unconnected')
+  })
+
+  it('knows what goes wrong with a buzzer on a circuit board', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason ?? null
+    const horn = build('pcb-horn')
+    expect(run(horn, horn.start).failure).toEqual({ row: 1, reason: 'backwards' })
+    const loud = build('pcb-quiet')
+    expect(run(loud, loud.start).failure).toEqual({ row: 1, reason: 'tooLoud' })
+    // The line still runs from one pad of the resistor to the other.
+    const bypassed = etch([...loud.start.parts, extra('r1', 'resistor', { ohms: 470, pads: padsAt(loud.start.pcb!, 'resistor', 3, 8, 0)! })], loud.start.pcb!)
+    expect(at(loud, bypassed)).toBe('tooLoud')
+    const fridge = build('pcb-fridge')
+    const waits = solutions['pcb-fridge'](fridge)[0]
+    expect(at(fridge, fridge.start)).toBe('missing')
+    expect(at(fridge, takeOff(waits, 'c1'))).toBe('missing')
+    expect(at(fridge, flipPart(waits, 'c1'))).toBe('touching')
+    const burglar = build('pcb-burglar')
+    const latched = solutions['pcb-burglar'](burglar)[0]
+    expect(at(burglar, burglar.start)).toBe('missing')
+    // Without the line to its own contact, the relay lets go.
+    expect(at(burglar, cut(latched, lineAt(latched, '8,6')))).toBe('unconnected')
   })
 
   it('explains knobs and transistors on both kinds of boards', () => {

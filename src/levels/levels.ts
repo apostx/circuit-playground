@@ -207,6 +207,25 @@ const BARRIER: Circuit = {
     'b1.0 r1.0', 'r1.1 t1.1', 'r1.1 o1.0', 'o1.1 b1.1', 'r1.0 l1.0', 'l1.1 t1.0', 'l1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 o1.1',
   ),
 }
+/** While the capacitor fills up, no current flows into the transistor. */
+const FRIDGE: Circuit = {
+  parts: [
+    part('b1', 'battery', -280, 40, 90), part('o1', 'sensor', -160, -100, 0, { shine: 0 }), part('r1', 'resistor', -20, -40, 0, { ohms: 1000 }),
+    part('c1', 'capacitor', 40, 60, 90, { uf: 10_000 }), part('r2', 'resistor', 120, 60, 90, { ohms: 1000 }),
+    part('t1', 'transistor', 220, -40), part('z1', 'buzzer', 240, -180, 90),
+  ],
+  wires: wires(
+    'b1.0 o1.0', 'o1.1 r1.0', 'r1.1 t1.1', 'r1.1 c1.0', 'c1.0 r2.0', 'c1.1 b1.1', 'r2.1 c1.1', 'o1.0 z1.0', 'z1.1 t1.0', 't1.2 r2.1',
+  ),
+}
+/** One press closes the relay. From then on, the relay holds itself. */
+const BURGLAR: Circuit = {
+  parts: [
+    part('b1', 'battery', -300, 0, 90), part('s1', 'switch', -200, -140, 0, { closed: true }), part('p1', 'button', -60, -20, 90),
+    part('k1', 'relay', 100, -20, 90), part('z1', 'buzzer', 260, 60, 90),
+  ],
+  wires: wires('b1.0 s1.0', 's1.1 p1.0', 'p1.0 k1.2', 'p1.1 k1.0', 'k1.4 k1.0', 'k1.0 z1.0', 'k1.1 b1.1', 'z1.1 k1.1'),
+}
 /** Two transistors that switch each other off, over and over. */
 const TURNS: Circuit = {
   parts: [
@@ -1839,6 +1858,72 @@ export const chapters: Chapter[] = [
           { sensors: [1], lamps: ['dark'] },
           { sensors: [0], lamps: ['lit'] },
           { sensors: [1], lamps: ['lit'] },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Circuit board buzzers',
+    levels: [
+      {
+        id: 'pcb-horn',
+        title: 'Silent horn',
+        task: 'The horn of the bicycle makes no sound. Repair it.',
+        learned: 'The + side of the buzzer has to face the + side of the battery, on a board just like on the table.',
+        start: pcb(
+          [11, 9], [battery, part('p1', 'button', 0, -140), part('z1', 'buzzer', 200, 0, 90)], ['3 0', '1 2 90', '9 2 90'],
+          '3,0 3,1 1,1 1,2', '1,6 1,8 9,8 9,6', '9,2 9,1 7,1 7,0',
+        ),
+        stock: { battery: 1, button: 1, buzzer: 1 },
+        rows: [
+          { buttons: [false], buzzers: ['silent'] },
+          { buttons: [true], buzzers: ['loud'] },
+        ],
+      },
+      {
+        id: 'pcb-quiet',
+        title: 'Too loud',
+        task: 'Add a resistor, so that the bell becomes quiet.',
+        learned: 'You had to cut the line first. Otherwise the current would have gone around the resistor.',
+        start: pcb(
+          [11, 9], [battery, part('p1', 'button', 0, -140), part('z1', 'buzzer', 200, 0, 90)], ['3 0', '1 2 90', '9 6 270'],
+          '3,0 3,1 1,1 1,2', '1,6 1,8 9,8 9,6', '9,2 9,1 7,1 7,0',
+        ),
+        stock: { battery: 1, button: 1, resistor: 1, buzzer: 1 },
+        rows: [
+          { buttons: [false], buzzers: ['silent'] },
+          { buttons: [true], buzzers: ['quiet'] },
+        ],
+      },
+      {
+        id: 'pcb-fridge',
+        title: 'Fridge board',
+        task: 'Finish the alarm. It must wait before it beeps.',
+        learned: 'You built a real fridge alarm! The large capacitor makes it wait.',
+        start: pcb(
+          [15, 12, 2], ['b1', 'o1', 't1', 'z1'].map((id) => FRIDGE.parts.find((p) => p.id === id)!), ['5 0', '1 2 90', '13 6 90', '13 1 90'],
+          '5,0 5,1 1,1 1,2', '5,1 13,1', '13,5 13,6', '13,10 14,10 14,0 9,0',
+        ),
+        plan: FRIDGE,
+        stock: { battery: 1, sensor: 1, resistor: 2, capacitor: 1, transistor: 1, buzzer: 1 },
+        rows: [
+          { sensors: [0], buzzers: ['silent'] },
+          { sensors: [1], buzzers: ['silent'], delay: 1 },
+          { sensors: [1], buzzers: ['loud'], seconds: 3 },
+        ],
+      },
+      {
+        id: 'pcb-burglar',
+        title: 'Burglar alarm',
+        task: 'The alarm must keep beeping until the key stops it.',
+        learned: 'One step on the button is enough, because then the relay holds itself. You designed a real alarm!',
+        start: pcb([15, 12, 2], [BURGLAR.parts[0]], ['5 0']),
+        plan: BURGLAR,
+        stock: { battery: 1, switch: 1, button: 1, relay: 1, buzzer: 1 },
+        rows: [
+          { switches: [true], buttons: [true], buzzers: ['loud'] },
+          { switches: [true], buttons: [false], buzzers: ['loud'] },
+          { switches: [false], buttons: [false], buzzers: ['silent'] },
         ],
       },
     ],
