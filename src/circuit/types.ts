@@ -1,4 +1,6 @@
 export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'led' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
+/** The colors of LEDs. */
+export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
 /** Index into the part's pins. Most parts have two. */
 export type Pin = number
@@ -21,6 +23,8 @@ export interface Part {
   knob?: number
   /** Light sensors only: how much light falls on it, from 0 in the dark to 1 in sunshine. */
   shine?: number
+  /** LEDs only. Without a color they are red. */
+  tint?: Tint
   /** Capacitors only, in microfarads. */
   uf?: number
   /** Multimeters only: whether the knob is set to voltage, current or resistance. */
@@ -83,6 +87,9 @@ export const POTENTIOMETER_VALUES = [50, 100, 1000, 10000]
 export const DEFAULT_POTENTIOMETER_OHMS = 50
 /** The resistance of a light sensor in the dark and in sunshine. */
 export const SENSOR_OHMS = { dark: 100_000, bright: 100 }
+/** The voltage at which an LED of each color lets 10 mA through. */
+export const LED_VOLTS: Record<Tint, number> = { red: 1.9, yellow: 2.1, green: 2.4, blue: 3.1 }
+export const TINTS = Object.keys(LED_VOLTS) as Tint[]
 export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]
 export const DEFAULT_UF = 4700
 

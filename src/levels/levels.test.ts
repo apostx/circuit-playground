@@ -419,6 +419,28 @@ const solutions: Record<string, (l: Level) => Circuit[]> = {
       '_2,4 2,6 4,6 4,8 6,8', '_6,6 7,6 7,10 12,10 12,8',
     ),
   ],
+  'weak-blue': (l) => [updatePart(l.start, 'r2', (p) => ({ ...p, ohms: 47 }))],
+  'own-resistor': (l) => [
+    // The second resistor for the blue LED, or both LEDs with new ones.
+    ...[47, 100, 220].map((ohms) => more({ ...l.start, wires: l.start.wires.filter((w) => w.id !== 'w4') }, [extra('r2', 'resistor', { ohms })], 'b1.0 r2.0', 'r2.1 d2.0')),
+    make(l, [extra('r2', 'resistor', { ohms: 220 })], 'b1.0 r1.0', 'b1.0 r2.0', 'r1.1 d2.0', 'r2.1 d1.0', 'd1.1 b1.1', 'd2.1 b1.1'),
+  ],
+  'stop-and-go': (l) => [
+    more(l.start, [p1], 'd2.0 p1.0', 'p1.1 d1.0', 'd1.1 b1.1'),
+    more(l.start, [p1], 'r1.1 d1.0', 'd1.1 p1.0', 'p1.1 d2.1'),
+    updatePart(more(l.start, [p1], 'd2.0 p1.0', 'p1.1 d1.0', 'd1.1 b1.1'), 'r1', (p) => ({ ...p, ohms: 220 })),
+  ],
+  'rising-lights': (l) => [[100, 100], [220, 100], [220, 47]].map(([a, b]) =>
+    more(l.start, [extra('r2', 'resistor', { ohms: a }), extra('r3', 'resistor', { ohms: b })], 'v1.1 r2.0', 'r2.1 d2.0', 'd2.1 b1.1', 'v1.1 r3.0', 'r3.1 d3.0', 'd3.1 b1.1')),
+  'both-hands': (l) => [
+    more({ ...l.start, wires: l.start.wires.filter((w) => w.id !== 'w8') }, [extra('t2', 'transistor')], 't1.2 t2.0', 'r2.1 t2.1', 't2.2 b1.1'),
+    // One transistor is enough when the small current has to pass both buttons.
+    make(l, [], 'b1.0 p1.0', 'p1.1 p2.0', 'p2.1 r1.0', 'r1.1 t1.1', 'l1.1 t1.0', 'l1.0 b1.0', 't1.2 b1.1'),
+  ],
+  'quiz-show': (l) => [more(l.start, [], 'k2.3 k1.0', 'k1.3 k2.0'), more(l.start, [], 'k2.3 l1.0', 'k1.3 l2.0')],
+  'two-floors': (l) => [more(l.start, [], 'k1.3 k2.4', 'k1.4 k2.3')],
+  memory: (l) => [220, 1000].map((ohms) =>
+    more(l.start, [extra('r1', 'resistor', { ohms }), extra('r2', 'resistor', { ohms })], 't1.0 r1.0', 'r1.1 t2.1', 't2.0 r2.0', 'r2.1 t1.1')),
   'pcb-horn': (l) => [
     flipPart(l.start, 'z1'), flipPart(l.start, 'b1'),
   ],
@@ -917,6 +939,44 @@ describe('evaluator feedback', () => {
     const barrier = build('pcb-barrier')
     const latched = solutions['pcb-barrier'](barrier)[0]
     expect(at(barrier, cut(latched, runThrough(latched, 1, spot(latched.pcb!, '7,8'))!.id))).toBe('unconnected')
+  })
+
+  it('explains LEDs of different colors', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure?.reason ?? null
+    const weak = build('weak-blue')
+    expect(at(weak, weak.start)).toBe('tooDim')
+    expect(at(weak, updatePart(weak.start, 'r2', (p) => ({ ...p, ohms: 10 })))).toBe('overload')
+    const own = build('own-resistor')
+    expect(at(own, own.start)).toBe('held')
+    // Next to the first resistor, the second one changes nothing.
+    expect(at(own, more(own.start, [extra('r2', 'resistor', { ohms: 220 })], 'b1.0 r2.0', 'r2.1 d2.0'))).toBe('held')
+    expect(at(own, { ...own.start, wires: own.start.wires.filter((w) => w.id !== 'w4') })).toBe('gap')
+    const stop = build('stop-and-go')
+    // The button in the path of the green LED: both are lit, or only red.
+    expect(at(stop, more(stop.start, [], 'd2.0 d1.0', 'd1.1 b1.1'))).toBe('missing')
+    expect(at(stop, more({ ...stop.start, wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1') }, [p1], 'r1.1 p1.0', 'p1.1 d2.0', 'd2.1 b1.1'))).toBe('bypass')
+    const rising = build('rising-lights')
+    // Without resistors of their own, the red LED holds back the others.
+    expect(run(rising, more(rising.start, [], 'd1.0 d2.0', 'd2.1 b1.1', 'd1.0 d3.0', 'd3.1 b1.1')).failure).toEqual({ row: 1, reason: 'held' })
+  })
+
+  it('explains circuits that decide and remember', () => {
+    const at = (level: Level, c: Circuit) => run(level, c).failure
+    const both = build('both-hands')
+    expect(at(both, both.start)).toEqual({ row: 0, reason: 'bypass' })
+    // Two transistors side by side: either button is enough.
+    expect(at(both, more(both.start, [extra('t2', 'transistor')], 'l1.1 t2.0', 'r2.1 t2.1', 't2.2 b1.1'))).toEqual({ row: 0, reason: 'bypass' })
+    const quiz = build('quiz-show')
+    // Without the relays, both lamps light up.
+    expect(at(quiz, more(quiz.start, [], 'p1.1 k1.0', 'p2.1 k2.0'))).toEqual({ row: 1, reason: 'bypass' })
+    const floors = build('two-floors')
+    expect(at(floors, more(floors.start, [], 'k1.3 k2.3', 'k1.4 k2.4'))).toEqual({ row: 0, reason: 'bypass' })
+    const memory = build('memory')
+    const r = (id: string) => extra(id, 'resistor', { ohms: 1000 })
+    // Fed from + instead of from each other, both transistors are always on.
+    expect(at(memory, more(memory.start, [r('r1'), r('r2')], 'b1.0 r1.0', 'r1.1 t2.1', 'b1.0 r2.0', 'r2.1 t1.1'))).toEqual({ row: 0, reason: 'bypass' })
+    // One resistor alone remembers only one of the lamps.
+    expect(at(memory, more(memory.start, [r('r1')], 't2.0 r1.0', 'r1.1 t1.1'))).toEqual({ row: 3, reason: 'bypass' })
   })
 
   it('knows what goes wrong with a buzzer on a circuit board', () => {

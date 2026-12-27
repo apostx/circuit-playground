@@ -12,7 +12,7 @@ import { FIRM, LOOSE, PullHand } from './Bench'
 import { Question, Rotate, Scissors, Trash } from './Icons'
 import { toPicture, type MeterSide } from './BoardView'
 import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
-import { Backdrop, fit, PartTools, stateOf, Tool, useSize, type Size } from './stage'
+import { Backdrop, fit, PartTools, stateOf, Tool, Toolbar, useSize, type Size } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -455,18 +455,18 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       <p className="unseen" role="status">{hover === cursor ? `${nameOf(cursor)} ${contents(cursor)}` : ''}</p>
 
       {!gesture && selectedPart && (
-        <div className="toolbar" role="toolbar">
+        <Toolbar>
           <PartTools circuit={circuit} part={selectedPart} onEdit={edit} onOperate={onOperate} />
           {selectedPart.pads && selectedPart.type !== 'battery' && <Tool label={ui.rotate} onClick={() => edit(turnOnPcb(circuit, selectedPart.id))}><Rotate /></Tool>}
           <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
           <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
-        </div>
+        </Toolbar>
       )}
       {!gesture && selectedRun && (
-        <div className="toolbar" role="toolbar">
+        <Toolbar>
           <Tool label={ui.cutLine} onClick={() => remove(selectedRun.id)}><Scissors /></Tool>
           <Tool label={ui.about} onClick={() => onInfo('pcb')}><Question /></Tool>
-        </div>
+        </Toolbar>
       )}
     </div>
   )

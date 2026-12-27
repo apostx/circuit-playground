@@ -333,7 +333,7 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
       )
       break
     case 'led':
-      body = <LedBody light={light} over={own.over} />
+      body = <LedBody light={light} over={own.over} tint={part.tint} />
       break
     case 'resistor':
       body = <ResistorBody part={part} />

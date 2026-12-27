@@ -2,8 +2,8 @@ import { useId, useMemo } from 'react'
 import { pinPosition, pinsOf, shapeOf } from '../circuit/geometry'
 import { route, type Routes } from '../circuit/router'
 import { intake, isTimed, partSim, type PartSim, type Sim } from '../circuit/simulate'
-import { key, type Circuit, type Part, type Point } from '../circuit/types'
-import { glow, PartArt, type View } from '../parts/art'
+import { key, TINTS, type Circuit, type Part, type Point } from '../circuit/types'
+import { glow, PartArt, tintClass, type View } from '../parts/art'
 import { contactAt, SLIDE, TRACK } from '../parts/knob'
 import { Flow } from './Flow'
 
@@ -213,11 +213,13 @@ export function Halos({ parts, sim, strength, size = 1, at }: { parts: Part[]; s
           <stop offset=".45" stopColor="var(--halo)" stopOpacity="var(--halo-mid)" />
           <stop offset="1" stopColor="var(--halo)" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id={`${uid}red`}>
-          <stop stopColor="var(--led)" stopOpacity=".85" />
-          <stop offset=".45" stopColor="var(--led)" stopOpacity="var(--halo-mid)" />
-          <stop offset="1" stopColor="var(--led)" stopOpacity="0" />
-        </radialGradient>
+        {TINTS.map((tint) => (
+          <radialGradient key={tint} id={uid + tint} className={tintClass(tint)}>
+            <stop stopColor="var(--led)" stopOpacity=".85" />
+            <stop offset=".45" stopColor="var(--led)" stopOpacity="var(--halo-mid)" />
+            <stop offset="1" stopColor="var(--led)" stopOpacity="0" />
+          </radialGradient>
+        ))}
       </defs>
 
       {parts.map((p) => {
@@ -227,7 +229,7 @@ export function Halos({ parts, sim, strength, size = 1, at }: { parts: Part[]; s
         const c = at?.(p) ?? p
         return (
           <circle
-            key={p.id} className="halo" cx={c.x} cy={c.y} r={r} fill={`url(#${uid}${p.type === 'led' ? 'red' : 'warm'})`}
+            key={p.id} className="halo" cx={c.x} cy={c.y} r={r} fill={`url(#${uid}${p.type === 'led' ? p.tint ?? 'red' : 'warm'})`}
             opacity={Math.min(1, light) * strength} style={{ transform: `scale(${0.55 + 0.45 * light})` }}
           />
         )

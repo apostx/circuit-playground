@@ -13,7 +13,7 @@ import type { View } from '../parts/art'
 import { onKnob, turnTowards } from '../parts/knob'
 import { CircuitLayers, useRoutes } from './CircuitView'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
-import { Backdrop, circuitBox, contains, fit, PartTools, stateOf, Tool, union, useSize } from './stage'
+import { Backdrop, circuitBox, contains, fit, PartTools, stateOf, Tool, Toolbar, union, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -370,18 +370,18 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
       </svg>
 
       {!gesture && selectedPart && (
-        <div className="toolbar" role="toolbar">
+        <Toolbar>
           <PartTools circuit={source} part={selectedPart} onEdit={edit} onOperate={onOperate} />
           <Tool label={ui.rotate} onClick={() => edit(rotatePart(source, selectedPart.id, bounds))}><Rotate /></Tool>
           <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
           <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
-        </div>
+        </Toolbar>
       )}
       {!gesture && selectedWire && middle(selectedWire.id) && (
-        <div className="toolbar" role="toolbar">
+        <Toolbar>
           <Tool label={ui.cut} onClick={() => remove(selectedWire.id)}><Scissors /></Tool>
           <Tool label={ui.about} onClick={() => onInfo('wire')}><Question /></Tool>
-        </div>
+        </Toolbar>
       )}
     </div>
   )

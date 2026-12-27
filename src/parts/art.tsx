@@ -4,7 +4,7 @@ import { display } from '../circuit/meter'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { valueOf } from '../circuit/edit'
-import { DEFAULT_OHMS, sensorOhms, type Part } from '../circuit/types'
+import { DEFAULT_OHMS, sensorOhms, TINTS, type Part, type Tint } from '../circuit/types'
 import { CAP, SLIDE, TRACK, TRACK_HALF } from './knob'
 import { everyFrame, reducedMotion } from './ticker'
 
@@ -404,7 +404,10 @@ export function Sky({ shine }: { shine: number }) {
   )
 }
 
-function LedPicture({ sim, upright, flow }: Inner) {
+/** Sets the colors of an LED for everything inside. Without a color it stays red. */
+export const tintClass = (tint?: Tint) => (tint && tint !== 'red' ? `tint-${tint}` : undefined)
+
+function LedPicture({ part, sim, upright, flow }: Inner) {
   return (
     <>
       <Plate>
@@ -413,7 +416,7 @@ function LedPicture({ sim, upright, flow }: Inner) {
         {flow}
       </Plate>
       <path d="M-36-23V-11M-42-17H-30" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
-      <LedBody light={glow(sim.light)} over={sim.over} />
+      <LedBody light={glow(sim.light)} over={sim.over} tint={part.tint} />
       {sim.over && <Smoke upright={upright} />}
     </>
   )
@@ -421,15 +424,15 @@ function LedPicture({ sim, upright, flow }: Inner) {
 
 const DOME = 'M-17 5V-16A17 17 0 0 1 17-16V5Z'
 
-export function LedBody({ light, over }: { light: number; over: boolean }) {
+export function LedBody({ light, over, tint = 'red' }: { light: number; over: boolean; tint?: Tint }) {
   return (
-    <>
+    <g className={tintClass(tint)}>
       <path d={DOME} fill={over ? '#59605f' : v('led-off')} />
-      <path className="lit" d={DOME} fill="url(#led-light)" opacity={Math.min(1, light * 1.4)} />
+      <path className="lit" d={DOME} fill={`url(#led-${tint})`} opacity={Math.min(1, light * 1.4)} />
       <path d={DOME} fill={SHADE} />
       <rect x="-23" y="4" width="44" height="10" rx="3.5" fill={over ? '#4a504f' : v('led-base')} />
       <path d="M-9-3V-14A9 9 0 0 1-4-22" stroke="#fff" strokeWidth="4.5" fill="none" opacity=".7" strokeLinecap="round" />
-    </>
+    </g>
   )
 }
 
@@ -761,20 +764,20 @@ function SensorSymbol({ part, upright, flow }: Inner) {
   )
 }
 
-function LedSymbol({ sim, upright, flow }: Inner) {
+function LedSymbol({ part, sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
-    <>
-      <circle className="lit" r="26" fill="#ff3b30" opacity={Math.min(0.4, light * 0.6)} />
+    <g className={tintClass(part.tint)}>
+      <circle className="lit" r="26" fill={v('led')} opacity={Math.min(0.4, light * 0.6)} />
       <g {...line}>
         <path d="M-60 0H-15M15 0H60" />
-        <path d="M-15-17V17L15 0Z" fill={sim.over ? '#59605f' : PAPER} />
+        <path d="M-15-17V17L15 0Z" fill={sim.over ? '#59605f' : part.tint ? v('led-off') : PAPER} />
         <path d="M15-17V17" />
         <path d="M3-22L13-36M7-34L13-36L14-29.5M14-19L24-33M18-31L24-33L25-26.5" strokeWidth="2.5" />
       </g>
       {flow}
       {sim.over && <Smoke upright={upright} />}
-    </>
+    </g>
   )
 }
 
@@ -880,7 +883,7 @@ export function Paints() {
         <linearGradient id="shade" x2="0" y2="1">{stop(0, '#fff', v('gloss'))}{stop(0.42, '#fff', 0)}{stop(0.58, v('shade-color'), 0)}{stop(1, v('shade-color'), v('shade'))}</linearGradient>
         <linearGradient id="tile-shade" x2="0" y2="1">{stop(0, '#fff', v('tile-gloss'))}{stop(0.5, '#fff', 0)}{stop(1, v('shade-color'), v('tile-shade'))}</linearGradient>
         <radialGradient id="lamp-light" cy=".38" r=".62">{stop(0, v('light-core'), 1)}{stop(1, v('light'), 1)}</radialGradient>
-        <radialGradient id="led-light" cy=".38" r=".7">{stop(0, v('led-core'), 1)}{stop(1, v('led'), 1)}</radialGradient>
+        {TINTS.map((tint) => <radialGradient key={tint} id={`led-${tint}`} className={tintClass(tint)} cy=".38" r=".7">{stop(0, v('led-core'), 1)}{stop(1, v('led'), 1)}</radialGradient>)}
       </defs>
     </svg>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { schematicOf, schematicSim } from '../circuit/board'
-import { flipPart, removeWire, setShine, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { flipPart, nextTint, removeWire, setShine, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { toPart } from '../circuit/geometry'
 import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
@@ -14,7 +14,7 @@ import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
 import { Mini, MiniTopic } from './Mini'
 import { PcbLayers, regionOf } from './PcbView'
 import { useSound } from './sound'
-import { KnobSlider, ShineSlider } from './stage'
+import { KnobSlider, ShineSlider, Swatch } from './stage'
 import { usePress } from './usePress'
 import { useSim } from './useSim'
 
@@ -214,7 +214,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     pcb: (
       <button type="button" className="chunky" aria-label={ui.hideParts} aria-pressed={!xray} disabled={look === 'schematic'} onClick={() => setXray(!xray)}><Xray /></button>
     ),
-    led: flip('d1'),
+    led: <>{flip('d1')}<button type="button" className="chunky" aria-label={ui.recolor} onClick={() => setCircuit(nextTint(circuit, 'd1'))}><Swatch tint={circuit.parts.find((p) => p.id === 'd1')?.tint} /></button></>,
   }
 
   return (

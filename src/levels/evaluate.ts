@@ -46,7 +46,7 @@ export interface Row {
 
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
-  | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
+  | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
   | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
@@ -217,7 +217,9 @@ function explain(trace: Trace, id: string, expected: Light): Reason {
   if (part.light < DARK_BELOW) {
     if (part.reversed) return 'reversed'
     if (trace.crossed) return 'crossed'
-    return Math.abs(part.current) > FLOW_MIN ? 'tooDim' : 'gap'
+    if (Math.abs(part.current) > FLOW_MIN) return 'tooDim'
+    // It gets some voltage, but another LED lets the current through long before it is enough for this one.
+    return part.volts > 1 && trace.lights.some((other) => other !== id && partSim(trace.end, other).light >= VISIBLE) ? 'held' : 'gap'
   }
   return expected === 'dim' ? 'tooBright' : 'tooDim'
 }

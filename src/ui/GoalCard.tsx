@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { knobText, lightText, partText, shineText, soundText, turnText, ui } from '../texts'
+import type { Tint } from '../circuit/types'
+import { knobText, lightText, partText, shineText, soundText, tintText, turnText, ui } from '../texts'
 import { AS_LIGHT, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
@@ -16,6 +17,8 @@ export function Mark({ verdict }: { verdict: Verdict | null }) {
 
 interface Props {
   rows: Row[]
+  /** The colors of the LEDs. They tell the LEDs apart, so no numbers are needed. */
+  tints?: Tint[]
   roles: Roles
   view: View
   numbers: Record<string, number>
@@ -28,7 +31,7 @@ interface Props {
 }
 
 /** The goal as pictures: this switch position gives this light. */
-export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layout }: Props) {
+export function GoalRows({ rows, tints, roles, view, numbers, marks, active, safe, layout }: Props) {
   return (
     <ul className="goal-rows">
       {rows.map((row, i) => {
@@ -51,8 +54,8 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
             .map(({ shine, n }) => <Mini tight key={`o${n}`} type="sensor" view={view} shine={shine} badge={row.sensors!.length > 1 ? n : undefined} />),
           ...(row.out ?? []).map((l) => <Mini tight key={`l${l}`} type="lamp" view={view} out badge={numbers[roles.lamps[l]] ?? l + 1} />),
         ]
-        const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
-        const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, n: numbers[roles.leds[l]] ?? l + 1, many: row.leds!.length > 1 }))
+        const lights = (row.lamps ?? []).map((light, l) => ({ type: 'lamp' as const, light, tint: undefined, n: numbers[roles.lamps[l]] ?? l + 1, many: row.lamps!.length > 1 }))
+        const leds = (row.leds ?? []).map((light, l) => ({ type: 'led' as const, light, tint: tints?.[l], n: numbers[roles.leds[l]] ?? l + 1, many: !tints && row.leds!.length > 1 }))
         const outputs = [...lights, ...leds].filter((o) => o.light !== null).sort((a, b) => a.n - b.n)
         const buzzers = row.buzzers ?? []
         const motors = row.motors ?? []
@@ -64,7 +67,7 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
           ...(row.sensors ?? []).map((shine, s) => `${partText.sensor.name} ${s + 1}: ${shineText(shine)}`),
           ...buzzers.map((sound) => `${partText.buzzer.name}: ${soundText[sound]}`),
           ...motors.map((turn) => `${partText.motor.name}: ${turnText[turn]}`),
-          ...outputs.map((o) => `${partText[o.type].name} ${o.many ? o.n : ''}: ${lightText[o.light!]}`),
+          ...outputs.map((o) => `${partText[o.type].name} ${o.tint ? tintText[o.tint] : o.many ? o.n : ''}: ${lightText[o.light!]}`),
           ...meters.map((reading) => `${partText.meter.name}: ${reading}`),
         ].join(', ')
         return (
@@ -75,7 +78,7 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
               {motors.map((turn, m) => <span key={`e${m}`} className="output"><Mini tight type="motor" view={view} turn={turn} /></span>)}
               {outputs.map((o, at) => (
                 <span key={`${o.type}${o.n}`} className="output">
-                  <Mini tight type={o.type} view={view} light={o.light!} badge={o.many ? o.n : undefined} second={row.alternate && at === 1} />
+                  <Mini tight type={o.type} view={view} light={o.light!} tint={o.tint} badge={o.many ? o.n : undefined} second={row.alternate && at === 1} />
                   <MiniStrip light={o.light!} second={!!row.alternate && at === 1} />
                 </span>
               ))}
