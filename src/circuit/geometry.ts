@@ -40,6 +40,7 @@ const SHAPES: Record<PartType, Shape> = {
     reach: { x: 60, y: 60 },
   },
   sensor: TWO_PINS,
+  thermistor: TWO_PINS,
   diode: TWO_PINS,
   led: TWO_PINS,
   buzzer: TWO_PINS,

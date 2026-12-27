@@ -33,6 +33,7 @@ export const ui = {
   flip: 'Turn around',
   turnKnob: 'Turn the knob',
   shine: 'Change the light on the sensor',
+  heat: 'Heat or cool the sensor',
   recolor: 'Change the color',
   measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
@@ -205,6 +206,9 @@ export const turnedText = (turned: boolean) => (turned ? 'the wrong way around' 
 /** How much light falls on a light sensor in a goal. */
 export const shineText = (shine: number) => (shine < 0.25 ? 'in the dark' : shine > 0.75 ? 'in bright light' : 'in dim light')
 
+/** How hot it is at a heat sensor in a goal. */
+export const heatText = (heat: number) => (heat < 0.15 ? 'ice-cold' : heat > 0.7 ? 'very hot' : 'warm')
+
 interface Explanation {
   name: string
   /** What it is and how it works, for someone who has never heard of it. */
@@ -258,6 +262,12 @@ export const partText = {
     'A light sensor is a resistor that reacts to light. In bright light, current passes through it easily. In the dark, almost no current passes through it.',
     'Move the slider to the moon. The sensor is in the dark now, so the LED goes out.',
     'In sunshine, this sensor has only 100 Ω. In the dark, it has 100 kΩ, which is 1000 times as much. A lamp needs more current than the sensor lets through, so a transistor must help. Street lights use a sensor like this to turn on when it gets dark. This part is also called a photoresistor or LDR.',
+  ),
+  thermistor: explain(
+    'Heat sensor',
+    'A heat sensor is a resistor that reacts to temperature. When it is hot, current passes through it easily. When it is cold, hardly any current passes through it.',
+    'Move the slider to the flame. The sensor gets hot, so the LED lights up.',
+    'At 0 °C, this sensor has 10 kΩ. At 100 °C, it has only 100 Ω. A transistor can turn this difference into a fan or an alarm that starts by itself. Fridges, ovens and phones measure their temperature this way. This part is also called a thermistor or NTC.',
   ),
   diode: explain(
     'Diode',

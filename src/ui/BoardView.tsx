@@ -3,7 +3,7 @@ import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
+import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, ThermistorBody, TransistorBody } from '../parts/art'
 import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -164,7 +164,7 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
     return { body, half: { x: 21, y: 21 }, light: body, angle: 0, leads: [straight(a, { x: body.x + (a.x <= b.x ? -9 : 9), y: body.y + 16 }), straight({ x: body.x + (a.x <= b.x ? 9 : -9), y: body.y + 16 }, b)] }
   }
   const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length]
-  const [button, sensor] = [part.type === 'button' || part.type === 'buzzer', part.type === 'sensor']
+  const [button, sensor] = [part.type === 'button' || part.type === 'buzzer', part.type === 'sensor' || part.type === 'thermistor']
   const reach = part.type === 'switch' ? 24 : button ? 16 : sensor ? 13 : 20
   // With its legs close together a body bends to the side to leave the holes visible.
   const squeeze = length < 2 * reach + 8 ? 17 : 0
@@ -341,6 +341,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'sensor':
       body = <SensorBody part={part} upright={upright} />
       break
+    case 'thermistor':
+      body = <ThermistorBody part={part} upright={upright} />
+      break
     case 'diode':
       body = <DiodeBody sim={own} />
       break
@@ -373,7 +376,7 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'potentiometer':
       body = <KnobBody part={part} sim={own} flow={knobFlow(part, own, true)} base />
   }
-  const scale = part.type === 'battery' ? 1 : part.type === 'led' || part.type === 'sensor' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
+  const scale = part.type === 'battery' ? 1 : part.type === 'led' || part.type === 'sensor' || part.type === 'thermistor' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
   return (
     <g className="art picture" transform={`translate(${p.x} ${p.y}) rotate(${angle}) scale(${scale})`}>
       {body}

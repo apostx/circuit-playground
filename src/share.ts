@@ -48,8 +48,8 @@ export async function fromCode(code: string): Promise<Circuit | null> {
     const c = parseCircuit(JSON.parse(await unpack(toBytes(code))))
     if (!c || c.parts.length > MAX_PARTS || c.wires.length > MAX_WIRES) return null
     if (![...c.parts, ...c.wires].every(({ id }) => isId(id)) || c.parts.some((p) => Math.abs(p.x) > FAR || Math.abs(p.y) > FAR)) return null
-    const parts = c.parts.map(({ id, type, x, y, rot, closed, out, ohms, unmarked, knob, shine, tint, uf, mode, fault, holes, pads, tips }): Part => ({
-      id, type, x, y, rot, ohms, knob, shine, tint, uf, mode, holes, pads, tips, closed: type === 'switch' ? closed === true : undefined, out: flag(out), unmarked: flag(unmarked), fault: flag(fault),
+    const parts = c.parts.map(({ id, type, x, y, rot, closed, out, ohms, unmarked, knob, shine, heat, tint, uf, mode, fault, holes, pads, tips }): Part => ({
+      id, type, x, y, rot, ohms, knob, shine, heat, tint, uf, mode, holes, pads, tips, closed: type === 'switch' ? closed === true : undefined, out: flag(out), unmarked: flag(unmarked), fault: flag(fault),
     }))
     const wires = c.wires.map(({ id, a, b, color, fault }) => ({ id, a: { part: a.part, pin: a.pin }, b: { part: b.part, pin: b.pin }, color, fault: flag(fault) }))
     return JSON.parse(JSON.stringify({ ...c, parts, wires }))

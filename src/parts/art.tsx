@@ -4,7 +4,7 @@ import { display } from '../circuit/meter'
 import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { valueOf } from '../circuit/edit'
-import { DEFAULT_OHMS, sensorOhms, TINTS, type Part, type Tint } from '../circuit/types'
+import { DEFAULT_OHMS, sensorOhms, thermistorOhms, TINTS, type Part, type Tint } from '../circuit/types'
 import { CAP, SLIDE, TRACK, TRACK_HALF } from './knob'
 import { everyFrame, reducedMotion } from './ticker'
 
@@ -29,6 +29,7 @@ const formatOhms = (ohms: number) => (ohms >= 1000 ? `${ohms / 1000} kΩ` : `${o
 /** The value of a part with its unit, or an empty string. */
 export function formatValue(part: Part): string {
   if (part.type === 'sensor') return formatOhms(sensorOhms(part))
+  if (part.type === 'thermistor') return formatOhms(thermistorOhms(part))
   const value = valueOf(part)?.value
   if (value === undefined) return part.unmarked ? '?' : ''
   return part.type === 'capacitor' ? `${value} µF` : formatOhms(value)
@@ -422,6 +423,60 @@ function LedPicture({ part, sim, upright, flow }: Inner) {
   )
 }
 
+function ThermistorPicture({ part, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H50" stroke={METAL} strokeWidth="5" />
+        {flow}
+      </Plate>
+      <text className="value small" transform={`${upright} translate(0 ${isVertical(part) ? 46 : 31})`}>{formatValue(part)}</text>
+      <ThermistorBody part={part} upright={upright} />
+    </>
+  )
+}
+
+const HOT = '#ff5230'
+const COLD = '#3f8fe6'
+
+/** A small disc that takes on the heat around it. Next to it is where the heat or the cold comes from. */
+export function ThermistorBody({ part, upright }: { part: Part; upright: string }) {
+  return (
+    <>
+      <circle r="19" fill={COLD} />
+      <circle className="shadow" r="19" fill={HOT} opacity={part.heat} />
+      <circle r="19" fill={SHADE} />
+      <g transform={upright}>
+        <path d="M0-9.5V7" stroke="#fff" strokeWidth="9" strokeLinecap="round" />
+        <circle cy="7.5" r="7" fill="#fff" />
+        <circle cy="7.5" r="4.2" fill={HOT} />
+        <path d={`M0 7V${(4 - 13 * part.heat!).toFixed(1)}`} stroke={HOT} strokeWidth="4" strokeLinecap="round" />
+      </g>
+      <g transform={`translate(-31 -17) ${upright}`}><Climate heat={part.heat!} /></g>
+    </>
+  )
+}
+
+/** A snowflake, a warm day or a flame. */
+export function Climate({ heat }: { heat: number }) {
+  const warm = heat >= 0.15 && heat <= 0.7
+  return (
+    <>
+      <circle r="13.5" fill={heat < 0.15 ? COLD : warm ? '#ffb52e' : '#b3261a'} stroke="#fff" strokeWidth="2.5" />
+      {heat < 0.15 ? (
+        <path d="M0-8.5V8.5M-7.4-4.2L7.4 4.2M-7.4 4.2L7.4-4.2M-2.4-7.6L0-5.2L2.4-7.6M-2.4 7.6L0 5.2L2.4 7.6M-7.8-1.4L-4.6-2.6L-5.2-6M7.8 1.4L4.6 2.6L5.2 6M-7.8 1.4L-4.6 2.6L-5.2 6M7.8-1.4L4.6-2.6L5.2-6" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      ) : warm ? (
+        <path d="M-5.5-6.5Q-9-3.2-5.5 0T-5.5 6.5M0-6.5Q-3.5-3.2 0 0T0 6.5M5.5-6.5Q2-3.2 5.5 0T5.5 6.5" stroke="#8a3b00" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      ) : (
+        <>
+          <path d="M-0.5-10C1-6 7-3.5 7 2.5A7 7 0 0 1-7 2.5C-7-0.5-5-2-4.5-4.5C-3-4-2.6-3-2.4-2C-1-4.5-1.5-7.5-0.5-10Z" fill="#ff9d2e" />
+          <path d="M0.4-1.5C1-0.2 3.4 1 3.4 4A3.4 3.4 0 0 1-3.4 4C-3.4 1.6-0.6 1-0.4-1.5Z" fill="#ffe36b" />
+        </>
+      )}
+    </>
+  )
+}
+
 function DiodePicture({ sim, upright, flow }: Inner) {
   return (
     <>
@@ -793,6 +848,21 @@ function SensorSymbol({ part, upright, flow }: Inner) {
   )
 }
 
+function ThermistorSymbol({ part, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line}>
+        <path d="M-60 0H-32M32 0H60" />
+        <rect x="-32" y="-13" width="64" height="26" fill={PAPER} />
+        <path d="M-34 22H-22L24-22" strokeWidth="2.5" />
+      </g>
+      {flow}
+      <g transform={`translate(-31 -32) ${upright}`}><Climate heat={part.heat!} /></g>
+      <text className="value" transform={`${upright} translate(${isVertical(part) ? (part.rot === 90 ? '-48 5' : '48 5') : part.rot === 180 ? '0 -28' : '6 38'})`}>{formatValue(part)}</text>
+    </>
+  )
+}
+
 function LedSymbol({ part, sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
@@ -909,11 +979,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, diode: DiodePicture, led: LedPicture, buzzer: BuzzerPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, buzzer: BuzzerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, diode: DiodeSymbol, led: LedSymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 

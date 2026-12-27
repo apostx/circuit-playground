@@ -61,6 +61,8 @@ export const Ring = icon(<circle cx="12" cy="12" r="8" />)
 export const BrokenRing = icon(<path d="M15 4.6A8 8 0 1 0 19.4 9M14.5 1.5l1.5 4M22 8.5l-4-.5" />)
 
 export const Sun = icon(<><circle cx="12" cy="12" r="4.5" fill="currentColor" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>)
+export const Snow = icon(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" />)
+export const Flame = icon(<path d="M12 2.5c1.2 4 6.5 6 6.5 11.5a6.5 6.5 0 0 1-13 0c0-2.8 1.8-4.2 2.3-6.5 1.3.6 1.9 1.5 2.1 2.6 1.6-2 1.4-4.9 2.1-7.6z" fill="currentColor" />)
 export const Moon = icon(<path d="M14.5 3.5A8.8 8.8 0 1 0 20.5 14.5 7.2 7.2 0 0 1 14.5 3.5z" fill="currentColor" />)
 
 export const Point = icon(<path d="M9 13V5.2a1.7 1.7 0 0 1 3.4 0V11c.3-1.4 3-1.4 3.2.3.5-1.2 3-1 3.1.6.6-.7 2.3-.4 2.3 1.1V16a6 6 0 0 1-6 6h-1.6a6 6 0 0 1-4.8-2.4l-4-5.4c-1-1.6 1-3.2 2.4-1.9z" strokeWidth="2" />)

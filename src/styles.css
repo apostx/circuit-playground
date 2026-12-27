@@ -66,10 +66,10 @@ a { color: inherit; text-decoration: none; }
 .goal-rows li.active { box-shadow: inset 0 0 0 3px var(--action); }
 .goal-rows .mini { flex: none; width: 50px; }
 /* A goal is about the position of the knob, whatever its resistance. */
-.goal-rows .mini.potentiometer .value, .mini.sensor .value { display: none; }
+.goal-rows .mini.potentiometer .value, .mini:is(.sensor, .thermistor) .value { display: none; }
 .goal-rows .mini.switch, .goal-rows .mini.battery { width: 62px; }
 .goal-rows .mini.led { width: 66px; }
-.goal-rows .mini.sensor { width: 58px; }
+.goal-rows .mini:is(.sensor, .thermistor) { width: 58px; }
 .goal-rows .mini.buzzer { width: 62px; }
 .goal-rows .mini.motor { width: 46px; }
 .goal-rows .solo .mini.motor { width: 84px; }
@@ -187,6 +187,7 @@ a { color: inherit; text-decoration: none; }
 .shine { display: flex; align-items: center; padding: 0 8px; }
 .shine .slider { --knob: #ffb400; width: 104px; }
 .shine .icon { flex: none; }
+.heat .slider { --knob: #ff5230; }
 
 .tray { grid-area: tray; display: flex; justify-content: center; gap: 12px; padding: 10px 14px 12px; min-height: 40px; background: var(--bar); }
 .tray:empty { display: none; }
@@ -726,7 +727,7 @@ a { color: inherit; text-decoration: none; }
   /* Long messages take two lines and leave the buttons next to them alone. */
   .status { left: 8px; max-width: calc(100% - 178px); padding-right: 11px; font-size: 15px; line-height: 1.15; }
   .stage:has(.history > :nth-child(4)) .status { max-width: calc(100% - 232px); }
-  .goal-rows .mini.sensor { width: 46px; }
+  .goal-rows .mini:is(.sensor, .thermistor) { width: 46px; }
   .seconds { padding: 0 5px; font-size: 13px; }
 }
 @media (max-width: 350px) {
@@ -749,17 +750,17 @@ a { color: inherit; text-decoration: none; }
   .stage:has(.time) :is(.toolbar, .reason, .advice) { left: auto; right: 12px; transform: none; }
   .stage:has(.time) :is(.reason, .advice) { max-width: calc(100% - var(--inset) - 228px); }
   .play .stage { grid-column: 1; }
-  .goal { margin: 8px 0 0 8px; max-height: calc(100% - 16px); padding: 8px; gap: 8px; border-radius: 18px; }
+  .goal { margin: 8px 0 0 8px; max-height: calc(100% - 16px); padding: 8px; gap: 6px; border-radius: 18px; }
   /* Checks that need no words stand side by side, so that Test stays in sight. */
-  .goal-rows { display: flex; flex-wrap: wrap; gap: 4px; }
+  .goal-rows { display: flex; flex-wrap: wrap; gap: 3px; }
   .goal-rows li { flex: 1 0 100%; }
   .goal-rows li.safe { flex: 1 0 74px; }
   .goal-rows li.limit { flex: 2 0 112px; }
   .goal-rows li:is(.safe, .limit) + .safe .safe-text, .goal-rows li.safe:has(+ .safe) .safe-text { display: none; }
   .amount { font-size: 17px; }
   .amount + .mark { margin-left: 5px; }
-  .plan > svg:first-child { height: 58px; }
-  .goal:has(li:nth-child(6)) .plan > svg:first-child { height: 42px; }
+  .plan > svg:first-child { height: 42px; }
+  .goal:has(li:nth-child(6)) .plan > svg:first-child { height: 32px; }
   .goal > .actions { position: sticky; bottom: -8px; margin: -6px -8px -8px; padding: 6px 8px 8px; background: var(--panel); }
   .goal-rows .mini.led { width: 42px; }
   .goal-rows .mini.motor { width: 34px; }
@@ -767,6 +768,7 @@ a { color: inherit; text-decoration: none; }
   .goal-rows li { min-height: 38px; padding: 1px 6px; border-radius: 10px; }
   .goal-rows .mini { width: 30px; }
   .goal-rows .mini.switch, .goal-rows .mini.battery { width: 38px; }
+  .goal-rows .mini:is(.sensor, .thermistor) { width: 38px; }
   .goal-rows .solo .mini, .goal:has(.plan) .solo .mini { width: 62px; }
   .goal:has(.plan) .goal-rows li { min-height: 38px; }
   .goal-rows .mini-strip { width: 34px; }
