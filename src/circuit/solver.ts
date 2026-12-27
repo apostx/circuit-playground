@@ -31,6 +31,8 @@ const DISTURBING_VOLTS = 0.001
 // The color of an LED decides which voltage it needs. The resistance of the chip and its legs comes on top.
 const LED_NVT = 0.05
 const LED_SERIES_OHMS = 8
+// A silicon diode for up to 1 A: 0.7 V for a little current, and about 0.85 V for a lamp.
+const DIODE_OHMS = 0.1
 // The electronics inside a buzzer need about 2 V to start, and current gets in only from the + side. That is close enough to an LED.
 const BUZZER_OHMS = 130
 // Far below anything visible, yet large enough next to the wires to stay above rounding noise.
@@ -58,7 +60,7 @@ export interface Memory {
   charge: Record<string, number>
   /** Relays whose lever is held down by the coil. */
   pulled: Record<string, boolean>
-  /** Last junction voltages of LEDs, buzzers and transistors. They are a good first guess, and they decide which of two stable states goes on. */
+  /** Last junction voltages of diodes, LEDs, buzzers and transistors. They are a good first guess, and they decide which of two stable states goes on. */
   junction: Record<string, number>
 }
 
@@ -97,7 +99,7 @@ const meterOhms = (p: Part) => (p.mode === 'A' ? AMMETER_OHMS : VOLTMETER_OHMS)
 function sidesOf({ ohms = DEFAULT_POTENTIOMETER_OHMS, knob = 0.5 }: Part): [first: number, last: number] {
   return [Math.max(END_OHMS, ohms * knob), Math.max(END_OHMS, ohms * (1 - knob))]
 }
-const seriesOhms = (p: Part) => (p.type === 'buzzer' ? BUZZER_OHMS : LED_SERIES_OHMS)
+const seriesOhms = (p: Part) => (p.type === 'buzzer' ? BUZZER_OHMS : p.type === 'diode' ? DIODE_OHMS : LED_SERIES_OHMS)
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
 const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
 
@@ -112,6 +114,7 @@ interface Diode {
 const diode = (nvt: number, is: number): Diode => ({ nvt, is, critical: nvt * Math.log(nvt / (Math.SQRT2 * is)) })
 const LED = Object.fromEntries(TINTS.map((tint) => [tint, diode(LED_NVT, 0.01 * Math.exp(-LED_VOLTS[tint] / LED_NVT))])) as Record<Tint, Diode>
 const SILICON = diode(BJT_VT, BJT_IS)
+const RECTIFIER = diode(0.045, 0.01 * Math.exp(-0.7 / 0.045))
 
 interface Junction {
   key: string
@@ -202,7 +205,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
 
   const linear: Conductor[] = []
   const add = (a: number, b: number, g: number, source = 0) => linear.push({ a, b, g, source })
-  /** LEDs and buzzers. */
+  /** Diodes, LEDs and buzzers. */
   const oneWay: { part: Part; a: number; mid: number }[] = []
   const transistors: { part: Part; inner: number; collector: number; emitter: number; be: Junction; bc: Junction }[] = []
   const junctions: Junction[] = []
@@ -237,11 +240,11 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
       const [first, last] = sidesOf(p)
       add(a, b, 1 / first)
       add(b, pin(p, POTENTIOMETER.last), 1 / last)
-    } else if (p.type === 'led' || p.type === 'buzzer') {
+    } else if (p.type === 'led' || p.type === 'buzzer' || p.type === 'diode') {
       const mid = n++
       add(a, mid, 1 / seriesOhms(p))
       oneWay.push({ part: p, a, mid })
-      junctionOf(p.id, mid, b, LED[p.tint ?? 'red'], 1, LED_LEAK)
+      junctionOf(p.id, mid, b, p.type === 'diode' ? RECTIFIER : LED[p.tint ?? 'red'], 1, LED_LEAK)
     } else if (p.type === 'transistor') {
       const inner = n++
       const [collector, emitter] = [pin(p, TRANSISTOR.collector), pin(p, TRANSISTOR.emitter)]

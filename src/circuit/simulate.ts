@@ -3,7 +3,7 @@ import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
 import { key, RELAY, type Circuit, type Part, type Terminal } from './types'
 
 /**
- * `blocked`: the loop may be complete, but an LED facing the wrong way stops the current.
+ * `blocked`: the loop may be complete, but a diode or an LED facing the wrong way stops the current.
  * `stored`: the battery is cut off and a charged capacitor keeps things going.
  * `rattling`: a relay keeps switching itself off, too fast to follow by eye.
  * `polarity`: a capacitor is charged the wrong way round.
@@ -23,9 +23,9 @@ export interface PartSim {
   halo: number
   /** Motors: 1 on one fresh battery, negative when turning left. */
   speed: number
-  /** Too much for this part: a smoking LED, lamp, motor, transistor, potentiometer or capacitor, or a shorted battery. */
+  /** Too much for this part: a smoking LED, lamp, motor, diode, transistor, potentiometer or capacitor, or a shorted battery. */
   over: boolean
-  /** LED, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
+  /** Diode, LED, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
   /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. */
   contact: number
@@ -33,7 +33,7 @@ export interface PartSim {
   rattling: boolean
   /** Parts with three legs: current into the middle one. Together with `current` it leaves through the last leg. */
   middle: number
-  /** Transistors: how far the base current opens the way for the large one, from 0 to 1. */
+  /** Transistors: how far the base current opens the way for the large one, from 0 to 1. Diodes: how clearly current passes. */
   open: number
   /** Multimeters on Ω: infinite without a path, not a number when something else pushes current. */
   ohms: number
@@ -62,6 +62,7 @@ const LAMP_MAX_LIGHT = 6
 const MOTOR_MAX_SPEED = 2.5
 const BASE_MAX_AMPS = 0.1
 const KNOB_MAX_AMPS = 1
+const DIODE_MAX_AMPS = 1.5
 const COLLECTOR_MAX_AMPS = 1
 const TRANSISTOR_MAX_WATTS = 1.5
 /** With this base current a transistor passes enough for a lamp. */
@@ -95,6 +96,8 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
       const light = Math.max(0, current) / LED_FULL_AMPS
       return { ...base, light, halo: light, over: amps > LED_MAX_AMPS, reversed: volts < -0.5 }
     }
+    case 'diode':
+      return { ...base, open: Math.min(1, Math.sqrt(Math.max(0, current) / 0.01)), over: amps > DIODE_MAX_AMPS, reversed: volts < -0.5 }
     case 'buzzer':
       return { ...base, light: Math.max(0, current) / BUZZER_FULL_AMPS, over: amps > BUZZER_MAX_AMPS, reversed: volts < -0.5 }
     case 'motor': {

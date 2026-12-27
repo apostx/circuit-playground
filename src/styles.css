@@ -633,14 +633,14 @@ a { color: inherit; text-decoration: none; }
   .play .ask::after { inset: -2px; }
 }
 @media (min-width: 600px) and (max-width: 900px) and (min-height: 521px) {
-  .play .tray { grid-auto-columns: calc((100% - 48px) / 7); justify-content: center; }
+  .play .tray { grid-auto-columns: calc((100% - 56px) / 7.4); justify-content: start; }
 }
-@media (min-width: 901px) and (max-width: 1100px) and (min-height: 521px) {
-  .play .tray { display: grid; grid-template-columns: repeat(7, minmax(0, 116px)); }
+/* On wide screens they take two rows. */
+@media (min-width: 901px) and (min-height: 521px) {
+  .play .tray { display: grid; grid-template-columns: repeat(9, minmax(0, 122px)); padding: 9px 16px 11px; }
   .play .tile { width: auto; }
-}
-@media (min-width: 1101px) and (max-width: 1400px) {
-  .play .take .long { font-size: .8em; letter-spacing: -.02em; line-height: 1.87; }
+  .play .take { padding: 3px 4px 5px; border-radius: 16px; font-size: 14px; white-space: nowrap; }
+  .play .take .mini { width: 58px; }
 }
 @media (min-width: 600px) and (max-width: 1100px) and (min-height: 521px) {
   .play .take { font-size: 12px; }

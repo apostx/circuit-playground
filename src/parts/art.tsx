@@ -422,6 +422,35 @@ function LedPicture({ part, sim, upright, flow }: Inner) {
   )
 }
 
+function DiodePicture({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H50" stroke={METAL} strokeWidth="5" />
+        {flow}
+      </Plate>
+      <DiodeBody sim={sim} />
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+/** As on a real one, a stripe marks the end where the current comes out. The arrow lights up while current passes. */
+export function DiodeBody({ sim }: { sim: PartSim }) {
+  return (
+    <>
+      <rect x="-35" y="-19" width="70" height="38" rx="9" fill={sim.over ? '#59605f' : v('chip')} />
+      <rect x="17" y="-19" width="9" height="38" fill={METAL} />
+      <rect x="-35" y="-19" width="70" height="38" rx="9" fill={SHADE} />
+      <path d={ARROW} fill={v('window')} stroke={v('window')} strokeWidth="5" strokeLinejoin="round" />
+      <path d={ARROW} fill="#fff" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" opacity={sim.over ? 0.3 : 0.75 * (1 - sim.open)} />
+      <path className="lit" d={ARROW} fill={v('charge')} stroke={v('charge')} strokeWidth="2.5" strokeLinejoin="round" opacity={sim.over ? 0 : sim.open} />
+    </>
+  )
+}
+
+const ARROW = 'M-24-4H-10V-11L9 0L-10 11V4H-24Z'
+
 const DOME = 'M-17 5V-16A17 17 0 0 1 17-16V5Z'
 
 export function LedBody({ light, over, tint = 'red' }: { light: number; over: boolean; tint?: Tint }) {
@@ -781,6 +810,20 @@ function LedSymbol({ part, sim, upright, flow }: Inner) {
   )
 }
 
+function DiodeSymbol({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path d="M-60 0H-15M15 0H60" />
+        <path d="M-15-17V17L15 0Z" fill={sim.over ? '#59605f' : INK} />
+        <path d="M15-17V17" strokeWidth="4" strokeLinecap="butt" />
+      </g>
+      {flow}
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
 function BuzzerSymbol({ sim, upright, flow }: Inner) {
   return (
     <>
@@ -866,11 +909,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, led: LedPicture, buzzer: BuzzerPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, diode: DiodePicture, led: LedPicture, buzzer: BuzzerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, led: LedSymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, diode: DiodeSymbol, led: LedSymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 

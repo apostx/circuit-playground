@@ -132,6 +132,14 @@ export const stars: Star[] = [
   shorter('pcb-horn', 10),
   shorter('pcb-quiet', 10),
   shorter('pcb-burglar', 34),
+  {
+    level: 'one-way-fan', task: 'Now the fan must turn right both ways. Use four diodes.',
+    learned: 'Two diodes work at a time. The other two take over when the battery is turned around.', stock: { diode: 4 },
+    rows: [
+      { turned: [false], motors: ['right'] },
+      { turned: [true], motors: ['right'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

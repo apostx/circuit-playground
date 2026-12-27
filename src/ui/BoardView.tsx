@@ -3,7 +3,7 @@ import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
+import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, TransistorBody } from '../parts/art'
 import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
 
@@ -275,7 +275,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
             {ring && <rect className="part-ring" x={body.x - half.x - 5} y={body.y - half.y - 5} width={2 * half.x + 10} height={2 * half.y + 10} rx="12" />}
             <Body part={part} own={own} at={part.type === 'lamp' || part.type === 'led' ? light : body} angle={angle} meters={meters} flip={flip} />
             {part.type === 'transistor' && part.holes!.map(holePosition).map((p, pin) => <text key={pin} className="leg-name" x={p.x + ((pin === 2) !== !!flip ? 10 : -10)} y={p.y + 4}>{'CBE'[pin]}</text>)}
-            {isPolar(part.type) && part.type !== 'battery' && part.type !== 'meter' && <Plus lead={leads[0].points} />}
+            {isPolar(part.type) && !['battery', 'meter', 'diode'].includes(part.type) && <Plus lead={leads[0].points} />}
             {label && <text className="value on-board" {...spot} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>}
             {badges?.[part.id] !== undefined && (
               <g className="badge" transform={`translate(${body.x + half.x} ${body.y - half.y + 2})`}>
@@ -340,6 +340,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
       break
     case 'sensor':
       body = <SensorBody part={part} upright={upright} />
+      break
+    case 'diode':
+      body = <DiodeBody sim={own} />
       break
     case 'capacitor':
       body = <CapacitorBody sim={own} />

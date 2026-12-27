@@ -53,6 +53,10 @@ const DEMO: Record<InfoTopic, Circuit> = {
     parts: [battery, part('o1', 'sensor', 0, -120, 0, { shine: 1 }), part('d1', 'led', 120, 0, 90)],
     wires: wires('b1.0 o1.0', 'o1.1 d1.0', 'd1.1 b1.1'),
   },
+  diode: {
+    parts: [battery, part('g1', 'diode', 0, -120), lamp],
+    wires: wires('b1.0 g1.0', 'g1.1 l1.0', 'l1.1 b1.1'),
+  },
   led: {
     parts: [battery, part('r1', 'resistor', 0, -120, 0, { ohms: 100 }), part('d1', 'led', 120, 0, 90)],
     wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
@@ -193,6 +197,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     ),
     buzzer: <>{flick}{flip('z1')}<SoundButton className="chunky" /></>,
     motor: flip('e1'),
+    diode: flip('g1'),
     resistor: stepper('r1'),
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     sensor: sensor && <ShineSlider part={sensor} onShine={(to) => setCircuit(setShine(circuit, sensor.id, to))} />,

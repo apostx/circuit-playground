@@ -231,6 +231,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
     : reason && AT_MOTOR.includes(reason) ? shown.parts.filter((p) => p.type === 'motor').map((p) => p.id)
     : reason && AT_BUZZER.includes(reason) ? shown.parts.filter((p) => p.type === 'buzzer').map((p) => p.id)
+    : reason === 'blocked' ? shown.parts.filter((p) => p.type === 'diode').map((p) => p.id)
     : reason === 'crossed' ? shown.parts.filter((p) => p.type === 'transistor').map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)
     : reason === 'touching' ? checkPcb(shown, level.plan!).bridges

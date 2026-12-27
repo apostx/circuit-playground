@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'led' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'diode' | 'led' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -78,7 +78,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'led', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
@@ -113,8 +113,8 @@ export const EMPTY: Circuit = { parts: [], wires: [] }
 export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }
 export const EMPTY_PCB: Circuit = { ...EMPTY, pcb: { cols: 13, rows: 11, sides: 2, copper: [] } }
 
-/** Parts with a + side, which is always pin 0. A motor turns right when the current enters there. */
-export const isPolar = (type: PartType) => ['battery', 'led', 'buzzer', 'motor', 'capacitor', 'meter'].includes(type)
+/** Parts with a + side, which is always pin 0. Into a diode, the current can only enter there. A motor turns right when it enters there. */
+export const isPolar = (type: PartType) => ['battery', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'meter'].includes(type)
 
 export const key = (t: Terminal) => `${t.part}.${t.pin}`
 export const sameTerminal = (a: Terminal, b: Terminal) => a.part === b.part && a.pin === b.pin
