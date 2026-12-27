@@ -11,6 +11,7 @@ import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { isPlace, placeFor, PlayScreen } from './ui/PlayScreen'
+import { BREAK, BreakScreen, PUZZLE, PuzzleScreen } from './ui/Puzzle'
 import { REPAIR, Workshop } from './ui/Workshop'
 
 /** How long a message stays, in milliseconds. */
@@ -51,16 +52,22 @@ export function App() {
     location.hash = placeFor(c)
   }
 
+  /** A link that does not work leads to the map. */
+  const onLost = () => {
+    setNotice(ui.badLink)
+    location.replace('#')
+  }
+
   const code = hash.startsWith(SHARED) ? hash.slice(SHARED.length) : null
   useEffect(() => {
     if (code === null) return
     let current = true
     void fromCode(code).then((c) => {
       if (!current) return
+      if (!c) return onLost()
       incoming.current = c
-      if (!c) setNotice(ui.badLink)
       // The way back must not lead to the link again.
-      location.replace(`#${c ? placeFor(c) : ''}`)
+      location.replace(`#${placeFor(c)}`)
     })
     return () => {
       current = false
@@ -105,6 +112,8 @@ export function App() {
       />
     )
   } else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
+  else if (hash.startsWith(BREAK) && levels.some((l) => l.id === hash.slice(BREAK.length))) screen = <BreakScreen key={hash} {...shared} id={hash.slice(BREAK.length)} done={done} onPlay={onPlay} />
+  else if (hash.startsWith(PUZZLE)) screen = <PuzzleScreen key={hash} {...shared} code={hash.slice(PUZZLE.length)} done={done} onLost={onLost} onPlay={onPlay} />
   else if (code === null) screen = <Home key={fresh ? 'before' : 'after'} done={done} from={last.current} onInfo={setInfo} />
 
   useEffect(() => {

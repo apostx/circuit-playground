@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react'
 import type { Circuit } from '../circuit/types'
 import { levelOf, newJob } from '../levels/workshop'
 import { loadRepairs, saveCircuit, saveRepairs, type Repairs } from '../storage'
+import { ui } from '../texts'
+import { Skip } from './Icons'
 import { LevelScreen, type ScreenProps } from './LevelScreen'
+import { PuzzleButton } from './Puzzle'
 
 /** The route, and the name under which the circuit is saved. */
 export const REPAIR = 'repair'
@@ -36,5 +39,11 @@ export function Workshop({ done, onPlay, ...looks }: ScreenProps & { done: strin
     setTurn(turn + 1)
     scrollTo(0, 0)
   }
-  return <LevelScreen key={turn} {...looks} level={level} next={null} allDone={false} isLast={false} onDone={onDone} onPlay={onPlay} repair={{ origin, count: count + 1, onNext }} />
+  const last = (
+    <>
+      <PuzzleButton done={done} />
+      <button type="button" className="round" aria-label={ui.otherRepair} title={ui.otherRepair} onClick={onNext}><Skip /></button>
+    </>
+  )
+  return <LevelScreen key={turn} {...looks} level={level} next={null} allDone={false} isLast={false} onDone={onDone} onPlay={onPlay} last={last} repair={{ origin, count: count + 1, onNext }} />
 }

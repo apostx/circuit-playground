@@ -5,6 +5,26 @@ import { ui } from '../texts'
 import { chapterColor } from '../theme'
 import { Sign } from './Medal'
 
+interface ButtonProps {
+  chapter: number
+  won: boolean
+  current: boolean
+  onPress: () => void
+}
+
+/** A chapter as the sign of its badge. */
+export const ChapterButton = ({ chapter, won, current, onPress }: ButtonProps) => {
+  const { title, badge } = chapters[chapter]
+  return (
+    <button
+      type="button" className={won ? 'jump won' : 'jump'} style={chapterColor(chapter)}
+      aria-label={won ? `${title}, ${ui.done}` : title} title={title} aria-current={current || undefined} onClick={onPress}
+    >
+      <Sign badge={badge} />
+    </button>
+  )
+}
+
 interface Props {
   /** The chapters whose badge is won. */
   won: boolean[]
@@ -48,14 +68,7 @@ export function Jumps({ won, map, row }: Props) {
 
   return (
     <nav ref={bar} className={`jumps${here === null ? '' : ' shown'}`} aria-label={ui.chapters}>
-      {chapters.map((c, i) => (
-        <button
-          key={c.title} type="button" className={won[i] ? 'won' : undefined} style={chapterColor(i)}
-          aria-label={won[i] ? `${c.title}, ${ui.done}` : c.title} title={c.title} aria-current={here === i || undefined} onClick={() => go(i)}
-        >
-          <Sign badge={c.badge} />
-        </button>
-      ))}
+      {chapters.map((c, i) => <ChapterButton key={c.title} chapter={i} won={won[i]} current={here === i} onPress={() => go(i)} />)}
     </nav>
   )
 }

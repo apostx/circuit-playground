@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { examples } from '../src/levels/examples'
 import { levels } from '../src/levels/levels'
+import { toPuzzle } from '../src/levels/puzzle'
 import { toProgress } from '../src/progress'
 import { THEMES } from '../src/theme'
+import { followHints } from './hand'
 import { expect, fits, introduced, press, remember, saved, test } from './page'
 
 const solved = levels.slice(0, 41).map((l) => l.id)
@@ -105,6 +107,26 @@ test('the workshop has something to repair', async ({ page }) => {
   await page.goto('#repair')
   await expect(page.locator('.bench')).toBeVisible()
   await fits(page)
+})
+
+test('a friend gets a broken circuit and repairs it', async ({ page }) => {
+  await remember(page, { introduced })
+  await page.goto('#break-first-light')
+  await expect(page.locator('.test')).toBeDisabled()
+  const middle = await page.locator('.wire-core').first().evaluate((e: SVGPathElement) => {
+    const p = e.getPointAtLength(e.getTotalLength() / 2)
+    const m = e.getScreenCTM()!
+    return { x: p.x * m.a + m.e, y: p.y * m.d + m.f }
+  })
+  await page.mouse.dblclick(middle.x, middle.y)
+  await press(page, '.test:enabled')
+  await expect(page.locator('.qr')).toBeVisible()
+  const broken = await saved(page, 'circuit:break')
+  expect(broken.wires).toHaveLength(1)
+  await page.goto(`#puzzle-${await toPuzzle('first-light', broken)}`)
+  await followHints(page, 'puzzle')
+  await press(page, '.win .primary')
+  await expect(page.locator('.chooser .gallery a').first()).toBeVisible()
 })
 
 test('the page also opens without a network', async ({ page, browserName }) => {

@@ -14,6 +14,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![The workshop: a circuit board on which something is broken](docs/workshop.png)
 
+![A broken circuit, ready to be scanned by a friend](docs/puzzle.png)
+
 ![Examples for free play, shown as small pictures](docs/examples.png)
 
 ![A multimeter in the shared path of two resistors, showing 90 mA](docs/meter.png)
@@ -47,6 +49,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
+- **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
 - **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, LEDs, buzzers, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
@@ -110,6 +113,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |
 | `src/levels/steps.ts` | The search behind the hints: one step from any circuit towards a solution. |
 | `src/levels/workshop.ts` | Breaks a working design for the workshop. The tests repair every level's circuits by following the hints. |
+| `src/levels/puzzle.ts` | Puts a broken circuit and its level into a link, and checks what comes out of one. |
 | `src/levels/examples.ts` | The examples of free play. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |
 | `src/progress.ts` | Packs the solved levels into a link. It counts on the fixed numbers in `src/levels/numbers.ts`. |

@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react'
-import { encode } from 'uqr'
+import { useState } from 'react'
 import { useInstall } from '../install'
 import { PROGRESS, toProgress, type Progress } from '../progress'
 import { ui } from '../texts'
@@ -7,19 +6,7 @@ import { CopyLink } from './CopyLink'
 import { Dialog } from './Dialog'
 import { Devices as Icon, Install, Plus } from './Icons'
 import { Medal } from './Medal'
-
-/** The light margin that scanners need. */
-const MARGIN = 3
-
-function QrCode({ text }: { text: string }) {
-  const { size, path } = useMemo(() => {
-    const { data } = encode(text, { ecc: 'M', border: MARGIN })
-    // Runs of dark squares, so that no thin gaps show between them.
-    const path = data.flatMap((row, y) => row.flatMap((dark, x) => (dark && !row[x - 1] ? `M${x} ${y}h${row.slice(x).findIndex((d) => !d)}v1H${x}z` : []))).join('')
-    return { size: data.length, path }
-  }, [text])
-  return <svg className="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={ui.qr}><rect width={size} height={size} rx="2" fill="#fff" /><path d={path} fill="#1a1633" /></svg>
-}
+import { QrCode } from './QrCode'
 
 export function DevicesCard({ progress, install, onClose }: { progress: Progress; install: (() => void) | null; onClose: () => void }) {
   const link = `${location.origin}${location.pathname}#${PROGRESS}${toProgress(progress)}`
@@ -29,10 +16,10 @@ export function DevicesCard({ progress, install, onClose }: { progress: Progress
         <>
           <QrCode text={link} />
           <p>{ui.scan}</p>
-          <CopyLink className="wide" link={link} />
+          <CopyLink className="long-button" link={link} />
         </>
       )}
-      {install && <button type="button" className="wide" onClick={install}><Install /><span>{ui.install}</span></button>}
+      {install && <button type="button" className="long-button" onClick={install}><Install /><span>{ui.install}</span></button>}
     </Dialog>
   )
 }

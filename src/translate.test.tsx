@@ -13,6 +13,7 @@ import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { PlayScreen } from './ui/PlayScreen'
 import { Gallery, ShareList } from './ui/PlayTools'
+import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
 import { TimeBar } from './ui/TimeBar'
 import { WinCard } from './ui/WinCard'
 import { Workshop } from './ui/Workshop'
@@ -72,6 +73,9 @@ describe('browser translation', () => {
       <Workshop {...looks} done={[]} onPlay={nothing} />,
       <WinCard heading={ui.repaired} learned="It works." next={null} repair={{ chapter: 0, count: 3, onNext: nothing }} onPlay={nothing} onClose={nothing} />,
       <Gallery onOpen={nothing} />,
+      <Chooser done={['switch']} onClose={nothing} />,
+      <BreakScreen {...looks} id="switch" done={[]} onPlay={nothing} />,
+      <SendCard link="https://circuits.test/#puzzle-0.abc" onClose={nothing} />,
       <DevicesCard progress={{ done: ['switch'], repairs: 2 }} install={nothing} onClose={nothing} />,
       ...[['switch'], []].map((done) => <ArriveCard progress={{ done, repairs: 2 }} onAdd={nothing} onClose={nothing} />),
       <ShareList circuit={levels[0].start} onPicture={nothing} />,
