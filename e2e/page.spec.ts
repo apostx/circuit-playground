@@ -68,6 +68,8 @@ test('an own circuit becomes a circuit board, and that a plan on paper', async (
   await press(page, '.gallery button')
   await press(page, '.extras > .round:nth-child(2)')
   await expect(page).toHaveURL(/#board-/)
+  // The circuit has to come out of the link first.
+  await expect(page.locator('.stage .solder')).toHaveCount(2)
   await fits(page)
   const [name] = await saved(page, 'boards')
   await followHints(page, name)
