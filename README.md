@@ -67,6 +67,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, two legs in one strip are pointed out, and a failed test stops in the state that went wrong.
 - **Quick to change.** A double click cuts a wire or a copper line or removes a part, and undo brings it back. Mouse, touch and keyboard all work. Progress is kept in the browser.
 - **Works without a network.** After the first visit the page opens on a plane or in a classroom without Wi-Fi. Browsers that can install pages also get a button for it, so the playground has an icon of its own.
+- **Progress to take along.** There are no accounts. A code to scan, or a link, brings the solved levels to another device and adds them to what is there.
 - **Three themes**: Toy box, Daylight and Night, behind the palette button at the top. The browser remembers the choice.
 - **Any language the browser can translate.** The page is written in plain English, and every text is built so that the translator of the browser can replace it while the circuit keeps running.
 
@@ -107,6 +108,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/workshop.ts` | Breaks a working design for the workshop. The tests repair every level's circuits by following the hints. |
 | `src/levels/examples.ts` | The examples of free play. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |
+| `src/progress.ts` | Packs the solved levels into a link. It counts on the fixed numbers in `src/levels/numbers.ts`. |
 | `src/worker.ts` | The service worker: what is kept, and when the copy is used. `vite.config.ts` gives it the list of files. |
 | `src/install.ts` | Remembers the browser's offer to install the page, for the button on the map. |
 | `src/ui/picture.ts` | Turns a drawing on the page into a PNG file. |
@@ -116,7 +118,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 
 To add a theme, add a block to `themes.css`, its name to `THEMES` in `theme.ts` and a label to `texts.ts`.
 
-To add a level, add an entry to `levels.ts` and a working design to `solutions.ts`. The tests check that it starts unsolved, that it can be solved with the parts provided, and that hints lead to a solution even from a mess.
+To add a level, add an entry to `levels.ts`, a working design to `solutions.ts` and its name to the end of `numbers.ts`. The tests check that it starts unsolved, that it can be solved with the parts provided, and that hints lead to a solution even from a mess.
 
 The rest of this document describes product expectations. The milestones below are proposals.
 

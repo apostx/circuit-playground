@@ -6,7 +6,9 @@ import { examples } from '../levels/examples'
 import type { View } from '../parts/art'
 import { SHARED, toCode } from '../share'
 import { ui } from '../texts'
-import { Album, Camera, Check, Close, Link, Share } from './Icons'
+import { CopyLink } from './CopyLink'
+import { Dialog } from './Dialog'
+import { Album, Camera, Share } from './Icons'
 import { save, toPicture } from './picture'
 import { Snapshot } from './Snapshot'
 import { usePopup } from './usePopup'
@@ -40,30 +42,19 @@ export function Gallery({ onOpen }: { onOpen: (c: Circuit) => void }) {
 
 /** Ready circuits to take apart. */
 function Examples({ onOpen }: { onOpen: (c: Circuit) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (open) dialog.current!.showModal()
-  }, [open])
-  const close = () => dialog.current!.close()
   return (
     <>
       <button type="button" className="round" aria-label={ui.examples} title={ui.examples} onClick={() => setOpen(true)}><Album /></button>
       {open && (
-        <dialog ref={dialog} className="info examples" aria-labelledby="examples-title" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && close()}>
-          <div className="info-body">
-            <header>
-              <h2 id="examples-title">{ui.examples}</h2>
-              <button type="button" className="round" aria-label={ui.close} onClick={close}><Close /></button>
-            </header>
-            <Gallery
-              onOpen={(c) => {
-                close()
-                onOpen(c)
-              }}
-            />
-          </div>
-        </dialog>
+        <Dialog className="examples" title={ui.examples} onClose={() => setOpen(false)}>
+          <Gallery
+            onOpen={(c) => {
+              setOpen(false)
+              onOpen(c)
+            }}
+          />
+        </Dialog>
       )}
     </>
   )
@@ -78,23 +69,17 @@ interface ShowProps {
 
 export function ShareList({ circuit, onPicture }: { circuit: Circuit; onPicture: () => void }) {
   const [link, setLink] = useState('')
-  const [copied, setCopied] = useState<boolean | null>(null)
   // Ready before the press, because browsers let a page copy only right after one.
   useEffect(() => {
     let current = true
-    setCopied(null)
     void toCode(circuit).then((code) => current && setLink(`${location.origin}${location.pathname}#${SHARED}${code}`))
     return () => {
       current = false
     }
   }, [circuit])
-  const copy = () => navigator.clipboard.writeText(link).then(() => setCopied(true), () => setCopied(false))
   return (
     <div className="popup share-list" role="group" aria-label={ui.share}>
-      {copied === false
-        ? <input readOnly value={link} aria-label={ui.copyLink} ref={(field) => field?.select()} />
-        : <button type="button" disabled={!link} onClick={() => void copy()}>{copied ? <Check /> : <Link />}<span>{copied ? ui.copied : ui.copyLink}</span></button>}
-      <p className="unseen" role="status">{copied ? ui.copied : ''}</p>
+      <CopyLink link={link} />
       <button type="button" onClick={onPicture}><Camera /><span>{ui.savePicture}</span></button>
     </div>
   )
