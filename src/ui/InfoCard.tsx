@@ -46,6 +46,13 @@ const DEMO: Record<InfoTopic, Circuit> = {
     parts: [battery, part('s1', 'switch', 0, -120, 0, { closed: false }), part('z1', 'buzzer', 120, 0, 90)],
     wires: wires('b1.0 s1.0', 's1.1 z1.0', 'z1.1 b1.1'),
   },
+  speaker: {
+    parts: [
+      part('b1', 'battery', -180, -50, 90), part('u1', 'timer', -30, -50), part('r1', 'resistor', 110, -50, 90, { ohms: 2200 }),
+      part('c1', 'capacitor', 180, -50, 90, { uf: 1 }), part('a1', 'speaker', -30, 100, 180),
+    ],
+    wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.2 r1.1', 'u1.5 r1.0', 'u1.1 u1.5', 'r1.0 c1.0', 'a1.1 b1.1', 'u1.2 a1.0', 'c1.1 b1.1'),
+  },
   motor: { parts: [battery, part('e1', 'motor', 120, 0, 90)], wires: wires('b1.0 e1.0', 'e1.1 b1.1') },
   resistor: {
     parts: [battery, part('r1', 'resistor', 0, -120, 0, { ohms: 22 }), lamp],
@@ -220,6 +227,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
       </button>
     ),
     buzzer: <>{flick}{flip('z1')}<SoundButton className="chunky" /></>,
+    speaker: <>{stepper('r1')}<SoundButton className="chunky" /></>,
     motor: flip('e1'),
     diode: flip('g1'),
     resistor: stepper('r1'),

@@ -2433,6 +2433,83 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: 'Speaker',
+    badge: 'speaker',
+    levels: [
+      {
+        id: 'click-to-tone',
+        title: 'From click to tone',
+        task: 'The speaker only clicks. Make it play a high tone.',
+        learned: 'Many quick pushes make a tone. A small capacitor is full in no time, so the chip pushes quickly.',
+        introduces: 'speaker',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, -20, 90), part('u1', 'timer', -120, -20), part('r1', 'resistor', 40, -20, 90, { ohms: 1000 }),
+            part('c1', 'capacitor', 180, -20, 90, { uf: 1000 }), part('a1', 'speaker', 0, 140),
+          ],
+          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 r1.0', 'r1.0 c1.0', 'c1.1 a1.1', 'u1.2 r1.1', 'u1.2 a1.0', 'a1.1 b1.1'),
+        },
+        stock: { battery: 1, timer: 1, resistor: 1, capacitor: 1, speaker: 1 },
+        rows: [{ tones: ['high'] }],
+      },
+      {
+        id: 'light-organ',
+        title: 'Light organ',
+        task: 'More light must make the tone higher.',
+        learned: 'In bright light, the sensor lets more current through. The capacitor fills sooner, so the tone gets higher.',
+        start: board(
+          [part('b1', 'battery', -280, 0, 90), part('u1', 'timer', -80, 0), part('c1', 'capacitor', 200, 0, 90, { uf: 1 })],
+          ['+1 -1', 'f6 f7 f8 f9 e9 e8 e7 e6', 'b11 b14'],
+          '+6 a6', '-4 a4', 'e4 f4', 'h4 h6', 'h7 h11', 'f11 e11', 'c8 c11', '-14 a14',
+        ),
+        stock: { battery: 1, timer: 1, sensor: 1, capacitor: 1, speaker: 1 },
+        rows: [
+          { sensors: [0.35], tones: ['low'] },
+          { sensors: [0.8], tones: ['high'] },
+        ],
+      },
+      {
+        id: 'three-notes',
+        title: 'Three notes',
+        task: 'Each button must play its own note.',
+        learned: 'Every button leads the current through another resistor. Less resistance makes a higher note.',
+        start: {
+          parts: [
+            part('b1', 'battery', -300, -20, 90), part('u1', 'timer', -140, -20), part('c1', 'capacitor', 280, -20, 90, { uf: 1 }), part('a1', 'speaker', -160, 160, 180),
+            part('p1', 'button', 20, 120), part('r1', 'resistor', 160, 120, 0, { ohms: 4700 }),
+          ],
+          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 a1.1', 'u1.2 p1.0', 'p1.1 r1.0', 'r1.1 c1.0', 'u1.2 a1.0', 'a1.1 b1.1'),
+        },
+        stock: { battery: 1, timer: 1, button: 3, resistor: 3, capacitor: 1, speaker: 1 },
+        rows: [
+          { buttons: [false, false, false], tones: ['silent'] },
+          { buttons: [true, false, false], tones: ['low'] },
+          { buttons: [false, true, false], tones: ['middle'] },
+          { buttons: [false, false, true], tones: ['high'] },
+        ],
+      },
+      {
+        id: 'siren',
+        title: 'Siren',
+        task: 'The tone must go up and down like a siren.',
+        learned: 'The slow chip moves the upper mark of the quick one. So the tone changes again and again.',
+        start: {
+          parts: [
+            part('b1', 'battery', -320, 0, 90), part('u1', 'timer', -180, 0), part('r1', 'resistor', -20, -40, 90, { ohms: 1000 }), part('c1', 'capacitor', -20, 120, 90, { uf: 470 }),
+            part('u2', 'timer', 140, 0), part('r2', 'resistor', 120, 180, 0, { ohms: 1000 }), part('c2', 'capacitor', 260, 180, 0, { uf: 1 }),
+            part('r3', 'resistor', -200, 180, 0, { ohms: 10000 }), part('a1', 'speaker', 300, 0, 90),
+          ],
+          wires: wires(
+            'b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.1 c1.0', 'r1.1 c1.0', 'u1.2 r1.0', 'c1.1 b1.1',
+            'u1.7 u2.7', 'u2.0 c1.1', 'u2.1 u2.5', 'u2.1 c2.0', 'r2.1 c2.0', 'u2.2 r2.0', 'c2.1 a1.1', 'u2.2 a1.0', 'c2.1 c1.1',
+          ),
+        },
+        stock: { battery: 1, timer: 2, resistor: 3, capacitor: 2, speaker: 1 },
+        rows: [{ tones: ['siren'] }],
+      },
+    ],
+  },
 ]
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)

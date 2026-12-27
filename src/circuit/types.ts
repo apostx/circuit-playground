@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'speaker' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -80,10 +80,10 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'speaker', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
-export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
+export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000, 2200, 4700, 10000]
 export const DEFAULT_OHMS = 220
 export const POTENTIOMETER_VALUES = [50, 100, 1000, 10000]
 export const DEFAULT_POTENTIOMETER_OHMS = 50
@@ -94,7 +94,7 @@ export const THERMISTOR_OHMS = { cold: 10_000, hot: 100 }
 /** The voltage at which an LED of each color lets 10 mA through. */
 export const LED_VOLTS: Record<Tint, number> = { red: 1.9, yellow: 2.1, green: 2.4, blue: 3.1 }
 export const TINTS = Object.keys(LED_VOLTS) as Tint[]
-export const CAPACITOR_VALUES = [470, 1000, 2200, 4700, 10000]
+export const CAPACITOR_VALUES = [1, 10, 100, 470, 1000, 2200, 4700, 10000]
 export const DEFAULT_UF = 4700
 
 /** Relay pins: the two ends of the coil, then the lever and the contacts it rests on and is pulled to. */

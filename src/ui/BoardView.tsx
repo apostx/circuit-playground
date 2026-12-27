@@ -3,7 +3,7 @@ import { middle, stripCurrents } from '../circuit/board'
 import { COLS, HOLES, holePosition, isStiff, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, ThermistorBody, TransistorBody } from '../parts/art'
+import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SpeakerBody, SwitchBody, ThermistorBody, TransistorBody } from '../parts/art'
 import { ChipBody } from '../parts/chip'
 import { DisplayBody } from '../parts/display'
 import { CABLES, Halos, knobFlow } from './CircuitView'
@@ -171,7 +171,7 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
     return { body, half: { x: 21, y: 21 }, light: body, angle: 0, leads: [straight(a, { x: body.x + (a.x <= b.x ? -9 : 9), y: body.y + 16 }), straight({ x: body.x + (a.x <= b.x ? 9 : -9), y: body.y + 16 }, b)] }
   }
   const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length]
-  const [button, sensor] = [part.type === 'button' || part.type === 'buzzer', part.type === 'sensor' || part.type === 'thermistor']
+  const [button, sensor] = [part.type === 'button' || part.type === 'buzzer' || part.type === 'speaker', part.type === 'sensor' || part.type === 'thermistor']
   const reach = part.type === 'switch' ? 24 : button ? 16 : sensor ? 13 : 20
   // With its legs close together a body bends to the side to leave the holes visible.
   const squeeze = length < 2 * reach + 8 ? 17 : 0
@@ -376,6 +376,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
       break
     case 'button':
       body = <g transform={upright}><ButtonBody pressed={part.closed} /></g>
+      break
+    case 'speaker':
+      body = <SpeakerBody sim={own} upright={upright} />
       break
     case 'buzzer':
       body = <BuzzerBody sim={own} upright={upright} />

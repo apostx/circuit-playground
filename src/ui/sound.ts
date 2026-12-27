@@ -12,27 +12,66 @@ const FADE_SECONDS = 0.008
 const PATIENCE_SECONDS = 6
 const SOFTER = 0.25
 
+/** A low tone needs its overtones, because the speaker of a phone hardly plays the tone itself. Without the highest ones it is easier on the ears. */
+const MELLOW_HZ = 2200
+const SPEAKER_SHARE = 0.5
+/** One buzzer or speaker pushes the air once. */
+const CLICK_HZ = 150
+const CLICK_SECONDS = 0.045
+/** Lets a tone slide a little instead of jumping, which would click. */
+const SLIDE_SECONDS = 0.006
+const SPEAKERS = 3
+
+interface Voice {
+  hz: number
+  loudness: number
+}
+
+/** The first voice belongs to the buzzers, which all have the same tone, and the others to one speaker each. */
+type Voices = Voice[]
+const QUIET: Voices = []
+
 let on = loadSound()
 const listeners = new Set<() => void>()
 
 /** One entry for each circuit on the screen. Only the last one is heard: an explanation covers the bench. */
-const players: { loudness: number }[] = []
+const players: { voices: Voices }[] = []
 
 let audio: AudioContext | null = null
-let volume: GainNode | null = null
-/** How loud the tone was last set to be. */
-let aim = 0
+/** What makes each voice, and what it was last set to. */
+let channels: { tone: OscillatorNode; volume: GainNode; aim: number; hz: number }[] = []
+
+const audible = () => on && !document.hidden
 
 function apply() {
-  const loudness = on && !document.hidden ? (players.at(-1)?.loudness ?? 0) : 0
-  const next = LOUDEST * Math.min(1.5, loudness)
-  // Tiny changes must not make a soft tone loud again.
-  if (!audio || (next > 0 && Math.abs(next - aim) < 0.02 * LOUDEST) || next === aim) return
-  aim = next
-  const gain = volume!.gain
-  gain.cancelScheduledValues(audio.currentTime)
-  gain.setTargetAtTime(next, audio.currentTime, FADE_SECONDS)
-  gain.setTargetAtTime(SOFTER * next, audio.currentTime + PATIENCE_SECONDS, 0.6)
+  if (!audio) return
+  const now = audio.currentTime
+  for (const [i, channel] of channels.entries()) {
+    const { hz, loudness } = (audible() ? players.at(-1)?.voices[i] : undefined) ?? { hz: channel.hz, loudness: 0 }
+    const next = LOUDEST * Math.min(1.5, loudness) * (i > 0 ? SPEAKER_SHARE : 1)
+    // Tiny changes must not make a soft tone loud again.
+    const bent = next > 0 && Math.abs(hz - channel.hz) > 0.004 * channel.hz
+    if (!bent && ((next > 0 && Math.abs(next - channel.aim) < 0.02 * LOUDEST) || next === channel.aim)) continue
+    if (bent) channel.tone.frequency.setTargetAtTime(hz, now, channel.aim > 0 ? SLIDE_SECONDS : 0)
+    channel.hz = hz
+    channel.aim = next
+    const { gain } = channel.volume
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(next, now, FADE_SECONDS)
+    gain.setTargetAtTime(SOFTER * next, now + PATIENCE_SECONDS, 0.6)
+  }
+}
+
+/** The cone of a speaker moves once and stays there. */
+function click(loudness: number) {
+  if (!audio || !audible() || audio.state !== 'running') return
+  const [from, to] = [audio.currentTime, audio.currentTime + CLICK_SECONDS]
+  const tone = new OscillatorNode(audio, { type: 'triangle', frequency: CLICK_HZ })
+  const volume = new GainNode(audio, { gain: 2 * LOUDEST * Math.min(1.2, loudness) })
+  volume.gain.setTargetAtTime(0, from, CLICK_SECONDS / 4)
+  tone.connect(volume).connect(audio.destination)
+  tone.start(from)
+  tone.stop(to)
 }
 
 /** Browsers stay silent until someone clicks or presses a key, and Safari wants to hear about it during the click itself. */
@@ -40,11 +79,17 @@ function wake() {
   if (!on || players.length === 0) return
   try {
     if (!audio) {
-      audio = new AudioContext()
-      volume = new GainNode(audio, { gain: 0 })
-      const tone = new OscillatorNode(audio, { type: 'triangle', frequency: TONE_HZ })
-      tone.connect(volume).connect(audio.destination)
-      tone.start()
+      const context = new AudioContext()
+      channels = Array.from({ length: 1 + SPEAKERS }, (_, i) => {
+        const volume = new GainNode(context, { gain: 0 })
+        const tone = new OscillatorNode(context, { type: i === 0 ? 'triangle' : 'square', frequency: TONE_HZ })
+        if (i === 0) tone.connect(volume)
+        else tone.connect(new BiquadFilterNode(context, { type: 'lowpass', frequency: MELLOW_HZ })).connect(volume)
+        volume.connect(context.destination)
+        tone.start()
+        return { tone, volume, aim: 0, hz: TONE_HZ }
+      })
+      audio = context
     }
     if (audio.state !== 'running') audio.resume().catch(() => {})
     apply()
@@ -55,13 +100,17 @@ function wake() {
 
 const GESTURES = ['pointerdown', 'pointerup', 'click', 'keydown'] as const
 
-const buzzersOf = (circuit: Circuit) => circuit.parts.filter((p) => p.type === 'buzzer')
+const soundsOf = (circuit: Circuit, type: 'buzzer' | 'speaker') => circuit.parts.filter((p) => p.type === type)
 
-/** Makes the buzzers of a circuit audible, as loud as the simulation says. */
+/** Makes the buzzers and speakers of a circuit audible, as loud and as high as the simulation says. */
 export function useSound(circuit: Circuit, sim: Sim, paused = false) {
-  const buzzers = buzzersOf(circuit)
-  const loudness = paused ? 0 : Math.max(0, ...buzzers.map((p) => partSim(sim, p.id).light))
-  const player = useRef({ loudness: 0 })
+  const speakers = soundsOf(circuit, 'speaker').map((p) => partSim(sim, p.id))
+  const beeping = Math.max(0, ...soundsOf(circuit, 'buzzer').map((p) => partSim(sim, p.id).light))
+  const voices = paused ? QUIET : [{ hz: TONE_HZ, loudness: beeping }, ...speakers.slice(0, SPEAKERS).map((s) => ({ hz: s.tone, loudness: s.tone > 0 ? s.light : 0 }))]
+  const player = useRef<{ voices: Voices }>({ voices: QUIET })
+  /** How far the cones are pushed out right now, without those that make a tone. */
+  const pushed = paused ? 0 : Math.max(0, ...speakers.map((s) => (s.tone > 0 ? 0 : s.light)))
+  const before = useRef(0)
 
   useEffect(() => {
     const own = player.current
@@ -73,12 +122,18 @@ export function useSound(circuit: Circuit, sim: Sim, paused = false) {
     }
   }, [])
 
+  const score = voices.map((voice) => `${voice.hz.toFixed(1)} ${voice.loudness.toFixed(3)}`).join()
   useEffect(() => {
-    player.current.loudness = loudness
+    player.current.voices = voices
     apply()
-  }, [loudness])
+  }, [score])
 
-  const present = buzzers.length > 0
+  useEffect(() => {
+    if (pushed > before.current + 0.1 && players.at(-1) === player.current) click(pushed)
+    before.current = pushed
+  }, [pushed])
+
+  const present = isAudible(circuit)
   useEffect(() => {
     if (!present) return
     // Each circuit needs its own signal. Otherwise closing a card would also take away the listeners of the bench.
@@ -103,4 +158,4 @@ const subscribe = (tell: () => void) => {
 }
 
 export const useSoundOn = () => useSyncExternalStore(subscribe, () => on, () => on)
-export const isAudible = (circuit: Circuit) => buzzersOf(circuit).length > 0
+export const isAudible = (circuit: Circuit) => circuit.parts.some((p) => p.type === 'buzzer' || p.type === 'speaker')

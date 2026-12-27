@@ -6,7 +6,7 @@ import {
 import { addPart, canConnect, connect, flipPart, historyReducer, movePart, parseCircuit, press, release, removePart, removeWire, rotatePart, setMode, startHistory, stepValue, toggleSwitch } from './edit'
 import { Engine } from './engine'
 import { tooClose, pinPosition, pinsOf } from './geometry'
-import { hole, holeName, holePosition, HOLES, plugged, stripOf } from './holes'
+import { hole, holeName, holePosition, HOLES, isStiff, plugged, stripOf } from './holes'
 import { readingOf } from './meter'
 import { route } from './router'
 import { IDLE, simulate } from './simulate'
@@ -201,7 +201,7 @@ describe('multimeter', () => {
       expect(shows(circuit([m('Ω')], 'm1.0 m1.1'))).toBe('0 Ω')
       for (const ohms of RESISTOR_VALUES) {
         const c = circuit([r('r1', ohms), m('Ω')], 'm1.0 r1.0', 'm1.1 r1.1')
-        expect(shows(c)).toBe(ohms === 1000 ? '1 kΩ' : `${ohms} Ω`)
+        expect(shows(c)).toBe(ohms >= 1000 ? `${ohms / 1000} kΩ` : `${ohms} Ω`)
         expect(shows(flipPart(c, 'm1'))).toBe(shows(c))
         expect(simulate(c).status).toBe('measuring')
       }
@@ -572,9 +572,10 @@ describe('breadboard', () => {
   })
 
   it('puts new parts where they touch and cover nothing', () => {
-    // All of them together would fill the board, so a few of them at a time.
-    const types = BOARD_PARTS.slice(1)
-    for (const some of [[0, 3], [3, 6], [6, 9], [9, 12], [12, 14], [14, 16]].map(([from, to]) => types.slice(from, to))) {
+    // All of them together would fill the board, so a few of them at a time. The wide ones need it for themselves.
+    const small = BOARD_PARTS.slice(1).filter((type) => !isStiff(type))
+    const groups = small.flatMap((_, i) => (i % 3 === 0 ? [small.slice(i, i + 3)] : []))
+    for (const some of [...groups, ...BOARD_PARTS.filter(isStiff).map((type) => [type])]) {
       let c: Circuit = working
       for (const type of some) {
         const before = simulate(c)

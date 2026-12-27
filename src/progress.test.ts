@@ -27,7 +27,8 @@ describe('links with progress', () => {
 
   it('stay short enough for a coarse picture', () => {
     const link = `https://apostx.github.io/circuit-playground/#progress-${toProgress({ done: ids, repairs: 99_999, stars: stars.map((s) => s.level) })}`
-    expect(encode(link, { ecc: 'M' }).version).toBeLessThanOrEqual(6)
+    // 45 squares and the margin still leave more than four pixels for each on a small upright phone.
+    expect(encode(link, { ecc: 'M' }).version).toBeLessThanOrEqual(7)
   })
 
   it('bring nothing else', () => {

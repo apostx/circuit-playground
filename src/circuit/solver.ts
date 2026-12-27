@@ -9,6 +9,8 @@ export const BATTERY_OHMS = 0.1
 export const LAMP_OHMS = 15
 export const COIL_OHMS = 70
 export const MOTOR_OHMS = 30
+/** The coil of a small speaker. With the usual 8 Ω it would take too much from a timer chip. */
+export const SPEAKER_OHMS = 64
 /** Wires keep a tiny resistance so the current in every single wire is defined. */
 export const WIRE_OHMS = 0.001
 const CONTACT_OHMS = 0.001
@@ -114,6 +116,7 @@ function sidesOf({ ohms = DEFAULT_POTENTIOMETER_OHMS, knob = 0.5 }: Part): [firs
   return [Math.max(END_OHMS, ohms * knob), Math.max(END_OHMS, ohms * (1 - knob))]
 }
 const seriesOhms = (p: Part) => (p.type === 'buzzer' ? BUZZER_OHMS : p.type === 'diode' ? DIODE_OHMS : LED_SERIES_OHMS)
+export const faradsOf = (p: Part) => (p.uf ?? DEFAULT_UF) * 1e-6
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
 const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
 
@@ -268,7 +271,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
 
   // After an endless step every capacitor is full and blocks.
   const charging = (p: Part) => p.type === 'capacitor' && !!memory && memory.dt < Infinity
-  const capacitance = (p: Part) => ((p.uf ?? DEFAULT_UF) * 1e-6) / memory!.dt
+  const capacitance = (p: Part) => faradsOf(p) / memory!.dt
   const contactPin = (p: Part) => (memory?.pulled[p.id] ? RELAY.pulled : RELAY.resting)
 
   for (const p of circuit.parts) {
@@ -282,6 +285,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'sensor') add(a, b, 1 / sensorOhms(p))
     else if (p.type === 'thermistor') add(a, b, 1 / thermistorOhms(p))
     else if (p.type === 'motor') add(a, b, 1 / MOTOR_OHMS)
+    else if (p.type === 'speaker') add(a, b, 1 / SPEAKER_OHMS)
     else if (joins(p)) add(a, b, 1 / CONTACT_OHMS)
     else if (charging(p)) add(a, b, capacitance(p), capacitance(p) * (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
@@ -416,6 +420,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'sensor') reading.current = v / sensorOhms(p)
     else if (p.type === 'thermistor') reading.current = v / thermistorOhms(p)
     else if (p.type === 'motor') reading.current = v / MOTOR_OHMS
+    else if (p.type === 'speaker') reading.current = v / SPEAKER_OHMS
     else if (joins(p)) reading.current = v / CONTACT_OHMS
     else if (charging(p)) reading.current = capacitance(p) * (v - (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {

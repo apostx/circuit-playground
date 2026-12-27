@@ -553,11 +553,45 @@ export function BuzzerBody({ sim, upright }: { sim: PartSim; upright: string }) 
   )
 }
 
-/** Sound going to the right: one arc when it is quiet, two when it is loud. */
-function Waves({ loudness, radii }: { loudness: number; radii: [number, number] }) {
-  const seen = [6 * loudness, 2.5 * (loudness - 0.45)].map((share) => Math.max(0, Math.min(1, share)))
+function SpeakerPicture({ sim, upright, flow }: Inner) {
   return (
-    <g className="waves">
+    <>
+      <Plate>
+        <path d="M-50 0H50" stroke={METAL} strokeWidth="5" />
+        {flow}
+      </Plate>
+      <SpeakerBody sim={sim} upright={upright} />
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+/** The higher the tone, the closer its waves are together. */
+const radiiOf = (hz: number, from: number) => (hz >= 440 ? [0, 5.5, 11, 16.5] : hz >= 190 ? [0, 8, 16] : [0, 13]).map((r) => from + r)
+
+/** Seen from the front: a paper cone in a metal ring, with a cap in the middle. */
+export function SpeakerBody({ sim, upright }: { sim: PartSim; upright: string }) {
+  return (
+    <>
+      <g transform={upright}>{[180, 0].map((turn) => <g key={turn} transform={`rotate(${turn})`}><Waves loudness={sim.light} radii={radiiOf(sim.tone, 32)} fine /></g>)}</g>
+      <circle r="27" fill={METAL} />
+      <circle r="27" fill={SHADE} />
+      {[45, 135, 225, 315].map((a) => <circle key={a} r="2" cx={24 * Math.cos((a * Math.PI) / 180)} cy={24 * Math.sin((a * Math.PI) / 180)} fill={INK} opacity=".55" />)}
+      <g className={sim.light > 0.03 ? 'buzzing' : undefined}>
+        <circle r="20.5" fill={sim.over ? '#59605f' : v('chip')} />
+        <circle r="15" fill="none" stroke="#fff" strokeWidth="1.5" opacity=".2" />
+        <circle r="8.5" fill={v('coil-light')} />
+        <circle r="8.5" fill={SHADE} />
+      </g>
+    </>
+  )
+}
+
+/** Sound going to the right: one arc when it is quiet, all of them when it is loud. */
+function Waves({ loudness, radii, fine }: { loudness: number; radii: number[]; fine?: boolean }) {
+  const seen = radii.map((_, i) => (i === 0 ? 6 * loudness : 2.5 * (loudness - 0.3 - 0.15 * i))).map((share) => Math.max(0, Math.min(1, share)))
+  return (
+    <g className={fine ? 'waves fine' : 'waves'}>
       {radii.map((r, i) => {
         const [x, y] = [r * Math.cos(0.42), r * Math.sin(0.42)].map((n) => Number(n.toFixed(1)))
         return seen[i] > 0 && <path key={r} d={`M${x} ${-y}A${r} ${r} 0 0 1 ${x} ${y}`} opacity={seen[i]} />
@@ -961,6 +995,21 @@ function DiodeSymbol({ sim, upright, flow }: Inner) {
   )
 }
 
+function SpeakerSymbol({ sim, upright, flow }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path d="M-60 0H-14M14 0H60" />
+        <path d="M-14-9V9H14V-9L28-27H-28Z" fill={PAPER} />
+        <path d="M-14-9H14" strokeWidth="2.5" />
+      </g>
+      {flow}
+      <g transform="translate(0 -14) rotate(-90)"><Waves loudness={sim.light} radii={radiiOf(sim.tone, 20)} fine /></g>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
 function BuzzerSymbol({ sim, upright, flow }: Inner) {
   return (
     <>
@@ -1046,11 +1095,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, speaker: SpeakerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, timer: TimerPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, speaker: SpeakerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, timer: TimerSymbol, meter: MeterSymbol,
 }
 

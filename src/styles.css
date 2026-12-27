@@ -163,6 +163,9 @@ a { color: inherit; text-decoration: none; }
 .tape .light.led { fill: #ff5a4d; }
 .tape .light.led[class*='tint'] { fill: var(--led); }
 .tape .light.buzzer, .mini.buzzer + .mini-strip path { fill: #59d3ff; }
+.lanes .lane, .tape .lane { fill: none; stroke: #2b4260; stroke-width: 1; }
+.lanes .pitch, .tape .pitch { fill: none; stroke: #59d3ff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.tape .pitch { stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 
 .toolbar { position: absolute; left: calc(50% + var(--inset) / 2); bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 18px; background: var(--tool); color: #fff; z-index: 2; }
 /* Tools that appear right under the finger. The second tap of a double tap still belongs to what lies below them. Nothing moves, so it stays with reduced motion too. */
@@ -278,6 +281,7 @@ a { color: inherit; text-decoration: none; }
 .value.word { font-size: 13px; }
 .busy > rect { fill: var(--action); }
 .busy > text, .busy > .value { fill: var(--action-ink); }
+.art.picture .busy > .value { stroke: none; }
 .leg-name > rect { fill: none; }
 .leg-name > text { fill: rgb(255 255 255 / .86); font-size: 11px; font-weight: 700; text-anchor: middle; }
 .leg-name > .close { font-size: 10px; }
@@ -312,7 +316,8 @@ a { color: inherit; text-decoration: none; }
 /* Sound can be turned off, and not everyone hears it. So it can also be seen. */
 .waves path { fill: none; stroke: var(--knob); stroke-width: 5; stroke-linecap: round; animation: wave .6s ease-in-out infinite alternate; }
 .waves path + path { animation-delay: .2s; }
-.schematic .waves path { stroke: var(--ink); stroke-width: 3; }
+.waves.fine path { stroke-width: 3; }
+.schematic .waves path { stroke: var(--ink); stroke-width: 2.5; }
 .pcb .waves path { stroke: var(--net-2); }
 .take .waves path, .looks .waves path { animation: none; }
 .buzzing { animation: buzz .09s linear infinite alternate; }
@@ -627,7 +632,8 @@ a { color: inherit; text-decoration: none; }
   @media (max-width: 599px) {
     .screen.play { grid-template: 'top top' auto 'stage stage' minmax(0, 1fr) 'extras tray' auto / auto minmax(0, 1fr); }
     .play .tray { grid-auto-columns: calc((100% - 24px) / 3.45); padding-left: 6px; }
-    .play > .extras { grid-area: extras; align-self: stretch; flex-direction: column; justify-content: space-evenly; margin: 0; padding: 0 0 0 10px; background: var(--bar); visibility: visible; }
+    .play > .extras { grid-area: extras; align-self: stretch; flex-direction: column; justify-content: space-evenly; margin: 0; padding: 0 0 0 10px; background: var(--bar); }
+    .play > .stage:has(.toolbar) ~ .extras { visibility: visible; }
     .extras > .round, .sharing > .round { background: var(--button); box-shadow: none; }
     .extras .popup { right: auto; left: 0; }
   }

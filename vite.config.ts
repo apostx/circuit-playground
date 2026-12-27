@@ -37,5 +37,6 @@ export default defineConfig({
       },
     },
   },
-  test: { css: true, include: ['src/**/*.test.{ts,tsx}'] },
+  // Some tests play whole levels thousands of times faster than real time, which still takes seconds.
+  test: { css: true, include: ['src/**/*.test.{ts,tsx}'], testTimeout: 30_000 },
 })

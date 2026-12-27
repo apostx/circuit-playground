@@ -50,18 +50,20 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A timer chip makes a green and a red LED take turns, and a tank inside it shows how full the capacitor is](docs/chip.png)
 
+![Two timer chips and a speaker make a siren, and the tape shows its two tones](docs/siren.png)
+
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
 
-- **132 levels in 33 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, and a timer chip. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **136 levels in 34 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, a timer chip, and a speaker. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
 - **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
-- **44 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
+- **45 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
 - **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
-- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips, speakers and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
@@ -73,6 +75,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A sensor that feels the heat.** A tap changes between a snowflake and a flame, and a slider sets every degree from 0 to 100 °C. Heat lowers the resistance from 10 kΩ to 100 Ω. So a fan starts by itself, a red light replaces the blue one, and a fire alarm keeps beeping after it has cooled down. A smaller resistor makes the alarm wait for more heat.
 - **A diode that knows only one direction.** Its arrow lights up while current passes. The tests turn the battery around, so a fan must not run backwards. A diode also lets a spare battery take over, and lets one switch turn on two lamps while another turns on only one. On a circuit board, four of them form a rectifier.
 - **A buzzer that can be heard and seen.** Arcs next to it show how loud it is, so nothing depends on hearing it. More current makes it louder, and it works only when the current enters at the + mark. The speaker button above the bench turns the sound off, and the browser remembers that. It is silent while time is paused, while a card is open and in a background tab, and a tone that does not change becomes softer after six seconds. With a capacitor and a transistor it becomes a fridge alarm that waits before it beeps. On the breadboard, two transistors make it beep on and off like a reversing truck.
+- **A timer chip and a speaker.** The chip works like a real 555: a tank in its picture shows how full the capacitor is, and at which marks the chip turns on and off. A slow chip makes the speaker click. With a smaller capacitor the clicks run together into a tone, which can be heard, read in hertz, and seen as a line on the tape. A siren, a light organ and an instrument with three buttons work this way.
 - **LEDs in four colors.** The color decides how much voltage an LED needs, from about 2 V for red to 3 V for blue. So a blue LED next to a red one stays dark until it gets a resistor of its own. In free play, one press changes the color.
 - **Circuits that decide and remember.** Two transistors form an AND, two relays let either switch change the light, and the last level of the chapter is a memory for a single bit.
 - **A multimeter that behaves like a real one.** On V it goes across a part, on A into the path. Swapped wires give a minus sign, V in the path stops the current, and A across the battery is a short circuit. On Ω it sends its own small current, so the battery must be disconnected first, and it shows OL when there is no path. It finds what cannot be seen, such as an empty battery, a broken bulb or a wire that is broken inside. It also works on the breadboard, where its two probes fit into any hole, and on circuit boards, where they touch the pads.
@@ -115,12 +118,13 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | Path | What it does |
 | --- | --- |
 | `src/circuit/solver.ts` | Nodal analysis with Newton iteration for LEDs, buzzers and transistors. Every wire keeps a tiny resistance, so each one has its own current. |
-| `src/circuit/engine.ts` | Runs circuits with capacitors, relays or several transistors in 4 ms steps, and measures how fast lights blink and buzzers beep. |
+| `src/circuit/engine.ts` | Runs circuits with capacitors, relays, timer chips or several transistors in 4 ms steps, and measures how fast lights blink and buzzers beep. |
+| `src/circuit/beat.ts` | Works out the tone of a timer chip that switches faster than those steps. |
 | `src/circuit/board.ts` | Everything one can do on the breadboard, and the schematic of a finished board. `holes.ts` next to it says which holes are joined. |
 | `src/circuit/pcb.ts` | Circuit boards: copper on a grid, footprints, finding a way for a line, and the comparison with the schematic. |
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
-| `src/ui/sound.ts` | The tone of the buzzers. Browsers allow sound only after a click or a key press. |
+| `src/ui/sound.ts` | The tones of buzzers and speakers, and the clicks. Browsers allow sound only after a click or a key press. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |

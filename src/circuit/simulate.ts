@@ -8,22 +8,26 @@ import { DISPLAY, key, RELAY, SEGMENTS, TIMER, type Circuit, type Part, type Ter
  * `rattling`: a relay keeps switching itself off, too fast to follow by eye.
  * `polarity`: a capacitor is charged the wrong way round.
  * `beeping`: like `blinking`, but it is a buzzer that starts and stops.
+ * `clicking`: a speaker gets a new push every now and then.
+ * `sounding`: the pushes come so fast that they make a tone.
  * `measuring`: no battery pushes a current, but a multimeter shows something.
  * `live`: a battery disturbs a multimeter that is set to resistance.
  */
 export type Status =
-  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'beeping' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
+  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'beeping' | 'clicking' | 'sounding' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
 
 export interface PartSim {
   current: number
   volts: number
-  /** Light output relative to one lamp on one fresh battery. For a buzzer, how loud it is. */
+  /** Light output relative to one lamp on one fresh battery. For a buzzer or a speaker, how loud it is. */
   light: number
+  /** Speakers and timer chips: how many times per second they go back and forth, once that is too fast to follow. Otherwise 0. */
+  tone: number
   /** Light on the surroundings. Follows more slowly, so fast blinking never flashes a large area. */
   halo: number
   /** Motors: 1 on one fresh battery, negative when turning left. */
   speed: number
-  /** Too much for this part: a smoking LED, number display, lamp, motor, diode, transistor, potentiometer or capacitor, or a shorted battery. */
+  /** Too much for this part: a smoking LED, number display, lamp, motor, speaker, diode, transistor, potentiometer or capacitor, or a shorted battery. */
   over: boolean
   /** Diode, LED, number display, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
@@ -63,6 +67,9 @@ const LED_MAX_AMPS = 0.04
 /** On one battery, and on five of them. A buzzer needs no resistor. */
 const BUZZER_FULL_AMPS = 0.02
 const BUZZER_MAX_AMPS = 0.15
+/** A speaker is loudest when a timer chip switches it on and off directly. Four batteries are too much for it. */
+export const SPEAKER_FULL_AMPS = 0.05
+const SPEAKER_MAX_AMPS = 0.15
 const LAMP_FULL_WATTS = BATTERY_VOLTS ** 2 / LAMP_OHMS
 const LAMP_MAX_LIGHT = 6
 const MOTOR_MAX_SPEED = 2.5
@@ -77,15 +84,15 @@ export const CHIP_MIN_VOLTS = 2
 /** With this base current a transistor passes enough for a lamp. */
 const BASE_FULL_AMPS = 0.0015
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], levels: [], ohms: Infinity }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, tone: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], levels: [], ohms: Infinity }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
 export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
 
-/** Circuits that depend on what happened before. A timer chip remembers whether it is on. Two transistors can hold each other in one of two states. Everything else settles at once. */
+/** Circuits that depend on what happened before. A timer chip remembers whether it is on. A speaker only moves when its current changes. Two transistors can hold each other in one of two states. Everything else settles at once. */
 export const isTimed = (c: Circuit) =>
-  c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay' || p.type === 'timer') || c.parts.filter((p) => p.type === 'transistor').length > 1
+  c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay' || p.type === 'timer' || p.type === 'speaker') || c.parts.filter((p) => p.type === 'transistor').length > 1
 
 /**
  * How much voltage a capacitor takes the wrong way round. Between two transistors that switch each other, 0.7 V is normal and harmless.
@@ -113,6 +120,8 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
       return { ...base, open: Math.min(1, Math.sqrt(Math.max(0, current) / 0.01)), over: amps > DIODE_MAX_AMPS, reversed: volts < -0.5 }
     case 'buzzer':
       return { ...base, light: Math.max(0, current) / BUZZER_FULL_AMPS, over: amps > BUZZER_MAX_AMPS, reversed: volts < -0.5 }
+    case 'speaker':
+      return { ...base, over: amps > SPEAKER_MAX_AMPS }
     case 'motor': {
       const speed = volts / BATTERY_VOLTS
       return { ...base, speed, over: Math.abs(speed) > MOTOR_MAX_SPEED }
@@ -133,7 +142,7 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
 }
 
 /** A part that gets too much goes dark, falls silent or stops, whatever its current says. */
-export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0, speed: 0, segments: p.segments.map(() => 0) } : p)
+export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, tone: 0, halo: 0, speed: 0, segments: p.segments.map(() => 0) } : p)
 
 /** What each pin of a part takes from whatever it is connected to, in amperes. */
 export function intake(part: Part, { current, contact, pulled, middle, pins: legs }: PartSim): number[] {

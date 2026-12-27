@@ -109,6 +109,8 @@ export const statusText = {
   live: 'Disconnect the battery',
   blinking: 'Blinking',
   beeping: 'Beeping',
+  clicking: 'Clicking',
+  sounding: 'Tone',
   rattling: 'Switching too fast',
   short: 'Short circuit!',
   overload: 'Overload!',
@@ -170,6 +172,15 @@ export const reasonText = {
   noPulse: 'The buzzer does not beep on and off.',
   pulseFast: 'The beeps are too fast.',
   pulseSlow: 'The beeps are too slow. A smaller capacitor makes them faster.',
+  mustRest: 'The speaker must be silent here.',
+  onlyClicks: 'The speaker only clicks. It needs more pushes per second.',
+  steady: 'A steady current makes no sound.',
+  toneStops: 'The tone must not stop in between.',
+  tooLow: 'This tone is too low.',
+  tooHigh: 'This tone is too high.',
+  oneTone: 'The tone always stays the same.',
+  sirenSlow: 'The tone changes too rarely.',
+  sirenFast: 'The tone changes too often.',
   turning: 'The motor must stand still here.',
   wrongWay: 'The motor turns the wrong way.',
   tooSlow: 'The motor gets too little current.',
@@ -199,6 +210,8 @@ export const lightText = {
 export const tintText = { red: '(red)', yellow: '(yellow)', green: '(green)', blue: '(blue)' }
 
 export const soundText = { silent: 'silent', beeps: 'beeps', quiet: 'beeps quietly', loud: 'beeps loudly', pulses: 'beeps on and off' }
+
+export const toneText = { silent: 'silent', low: 'low tone', middle: 'middle tone', high: 'high tone', siren: 'two tones in turn' }
 
 export const turnText = { still: 'stands still', right: 'turns right', left: 'turns left' }
 
@@ -300,6 +313,12 @@ export const partText = {
     'A buzzer turns electric current into sound. Current can enter it only at the + mark.',
     'Close the switch to hear it. Then turn the buzzer around. Now it stays silent.',
     'Inside the buzzer, a small plate moves back and forth very fast. This makes the air vibrate, and you hear a tone. A buzzer needs much less current than a lamp. With a resistor in its path, it gets quieter. Unlike an LED, it does not need a resistor to survive.',
+  ),
+  speaker: explain(
+    'Speaker',
+    'A speaker moves its cone when the current through it changes. One change makes a click. Many quick changes make a tone.',
+    'Press + and −. More resistance makes the chip switch more slowly, so the tone gets lower.',
+    'Inside the speaker, a coil sits next to a magnet. Current makes the coil move, and the cone pushes the air. While the current stays the same, the cone stands still and you hear nothing. The number of pushes per second is measured in hertz (Hz). A person can hear tones from about 20 Hz to 20 000 Hz. A buzzer makes its own tone, but a speaker needs something that switches quickly.',
   ),
   motor: explain(
     'Motor',

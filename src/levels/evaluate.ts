@@ -18,6 +18,9 @@ export type Turn = 'still' | 'right' | 'left'
 /** How loud a buzzer is. `beeps` accepts anything that can be heard, `pulses` is a sound that comes and goes. */
 export type Sound = 'silent' | 'beeps' | 'quiet' | 'loud' | 'pulses'
 
+/** How high a speaker sounds. A `siren` goes up and down between two tones. */
+export type Tone = 'silent' | 'low' | 'middle' | 'high' | 'siren'
+
 /** One line of the pictorial goal: put the circuit in this state and expect these lights. */
 export interface Row {
   /** Batteries that somebody has put in the wrong way round. */
@@ -36,6 +39,7 @@ export interface Row {
   lamps?: (Light | null)[]
   leds?: (Light | null)[]
   buzzers?: Sound[]
+  tones?: Tone[]
   motors?: Turn[]
   /** What the number displays must show: a digit, a letter, or nothing at all. */
   shows?: string[]
@@ -55,7 +59,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'blocked' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'mustRest' | 'onlyClicks' | 'steady' | 'toneStops' | 'tooLow' | 'tooHigh' | 'oneTone' | 'sirenSlow' | 'sirenFast' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 /** What a circuit must not have more of. Copper counts in steps from one grid point to the next. */
 export type Most = Partial<Record<PartType | 'wires' | 'copper', number>>
@@ -82,6 +86,7 @@ export interface Roles {
   lamps: string[]
   leds: string[]
   buzzers: string[]
+  speakers: string[]
   motors: string[]
   displays: string[]
   meters: string[]
@@ -132,7 +137,7 @@ const lightsOf = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])]
 export function holdOf(row: Row): number {
   if (row.seconds ?? row.delay) return (row.seconds ?? row.delay)!
   const lights = lightsOf(row)
-  if (lights.includes('blink') || row.buzzers?.includes('pulses')) return 4
+  if (lights.includes('blink') || row.buzzers?.includes('pulses') || row.tones?.includes('siren')) return 4
   if (lights.includes('fading')) return (row.glow ?? DEFAULT_GLOW) + 0.8
   return lights.includes('flash') ? 1.2 : 0.9
 }
@@ -150,6 +155,7 @@ export const naturalRoles = (c: Circuit): Roles => ({
   lamps: idsOf(c, 'lamp'),
   leds: idsOf(c, 'led'),
   buzzers: idsOf(c, 'buzzer'),
+  speakers: idsOf(c, 'speaker'),
   motors: idsOf(c, 'motor'),
   displays: idsOf(c, 'display'),
   meters: idsOf(c, 'meter'),
@@ -190,6 +196,8 @@ export interface Trace {
   later?: number[]
   /** A relay switched itself on and off too fast to see. */
   rattling: boolean
+  /** A timer chip switches too fast to see. */
+  humming: boolean
   /** A transistor sits the wrong way round, so it stops the large current. */
   crossed: boolean
   /** A diode stops a voltage. */
@@ -204,8 +212,8 @@ const still = (sim: Sim, circuit: Circuit): Trace => {
   const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led'), ...idsOf(circuit, 'buzzer')]
   const light = lights.map((id) => partSim(sim, id).light)
   return {
-    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, crossed: isCrossed(sim, circuit), blocked: isBlocked(sim, circuit),
-    samples: [{ t: 0, light }, { t: 100, light }],
+    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, humming: false, crossed: isCrossed(sim, circuit), blocked: isBlocked(sim, circuit),
+    samples: [0, 100].map((t) => ({ t, light, tone: light.map(() => 0) })),
   }
 }
 
@@ -213,11 +221,12 @@ const still = (sim: Sim, circuit: Circuit): Trace => {
 const PATIENCE = 30
 const FADED = 0.97
 
-/** Holds one state after the other on the same running circuit, so charge carries over as it would by hand. With `fades`, the last one goes on until its lights fade. */
-export function watch(states: { circuit: Circuit; seconds: number }[], fades = false): Trace[] {
+/** Holds one state after the other on the same running circuit, so charge carries over as it would by hand. With `fades`, the last one goes on until its lights fade. `enough` can end it early. */
+export function watch(states: { circuit: Circuit; seconds: number }[], fades = false, enough: (trace: Trace, n: number) => boolean = () => false): Trace[] {
   if (!states.some((s) => isTimed(s.circuit))) return states.map((s) => still(simulate(s.circuit), s.circuit))
   const engine = new Engine(states[0].circuit)
-  return states.map(({ circuit, seconds }, n) => {
+  const traces: Trace[] = []
+  for (const [n, { circuit, seconds }] of states.entries()) {
     engine.load(circuit)
     const from = engine.time
     let danger: Status | null = null
@@ -227,16 +236,18 @@ export function watch(states: { circuit: Circuit; seconds: number }[], fades = f
       if (UNSAFE.includes(engine.sim.status)) danger ??= engine.sim.status
       rattling ||= engine.rattling
     }
-    const samples = engine.samples.filter((s) => s.t > from).map((s) => ({ t: s.t - from, light: s.light }))
-    const trace: Trace = { end: engine.sim, danger, rattling, crossed: isCrossed(engine.sim, circuit), blocked: isBlocked(engine.sim, circuit), lights: engine.lights, samples }
+    const samples = engine.samples.filter((s) => s.t > from).map((s) => ({ ...s, t: s.t - from }))
+    const trace: Trace = { end: engine.sim, danger, rattling, humming: circuit.parts.some((p) => p.type === 'timer' && partSim(engine.sim, p.id).tone > 0), crossed: isCrossed(engine.sim, circuit), blocked: isBlocked(engine.sim, circuit), lights: engine.lights, samples }
     if (fades && n === states.length - 1) {
       const now = () => engine.samples.at(-1)?.light ?? []
       const faded = () => now().every((light, i) => light < VISIBLE || light < FADED * samples[0].light[i])
       while (!faded() && engine.time < from + seconds + PATIENCE && engine.sim.status !== 'unknown') engine.run(0.5, 0.02)
       trace.later = now()
     }
-    return trace
-  })
+    traces.push(trace)
+    if (enough(trace, n)) break
+  }
+  return traces
 }
 
 function explain(trace: Trace, id: string, expected: Light): Reason {
@@ -278,7 +289,7 @@ export function judge(trace: Trace, id: string, expected: Light, glow = DEFAULT_
       if (danger) return danger
       const times = flashes(samples, index)
       if (times.length >= 2 && rateOf(times) !== null) return null
-      return trace.rattling || (peak - Math.min(...settled) > 0.3 && last > DARK_BELOW) ? 'tooFast' : 'noBlink'
+      return trace.rattling || trace.humming || (peak - Math.min(...settled) > 0.3 && last > DARK_BELOW) ? 'tooFast' : 'noBlink'
     }
     case 'dark':
       // It may still be going out when the row starts, but a light that comes on is not dark, however briefly.
@@ -338,6 +349,36 @@ function judgeBuzzer(trace: Trace, id: string, expected: Sound, delay?: number):
   if (reason === 'bypass' && delay) return 'tooSoon'
   if (reason === 'tooDim' && trace.crossed) return 'crossed'
   return reason && (AS_SOUND[reason] ?? reason)
+}
+
+/** Where one kind of tone ends and the next one begins, in hertz. The tape and the goals draw a lane for each. */
+export const LANES = [190, 440]
+const TONES: Tone[] = ['low', 'middle', 'high']
+export const laneOf = (hz: number) => LANES.filter((edge) => hz >= edge).length
+/** The two tones of a siren have to differ by at least three keys of a piano. */
+const APART = 1.18
+
+function judgeTone(trace: Trace, id: string, expected: Tone): Reason | null {
+  if (trace.danger) return dangerReason(trace.danger)
+  const index = trace.lights.indexOf(id)
+  const heard = trace.samples.filter((s) => s.t > SETTLE).map((s) => ({ hz: s.tone[index], light: s.light[index] }))
+  if (expected === 'silent') return heard.every((h) => h.light < VISIBLE) ? null : 'mustRest'
+  const tones = heard.filter((h) => h.hz > 0 && h.light >= VISIBLE).map((h) => h.hz)
+  if (tones.length === 0) {
+    if (heard.some((h) => h.hz > 0)) return 'tooHigh'
+    if (heard.some((h) => h.light > CLICK)) return 'onlyClicks'
+    return Math.abs(partSim(trace.end, id).current) > FLOW_MIN ? 'steady' : 'gap'
+  }
+  if (tones.length < 0.9 * heard.length) return 'toneStops'
+  if (expected !== 'siren') {
+    const step = laneOf(tones.at(-1)!) - TONES.indexOf(expected)
+    return step === 0 ? null : step < 0 ? 'tooLow' : 'tooHigh'
+  }
+  const [lowest, highest] = [Math.min(...tones), Math.max(...tones)]
+  if (highest < APART * lowest) return 'oneTone'
+  const changes = tones.filter((hz, i) => i > 0 && hz > Math.sqrt(lowest * highest) !== tones[i - 1] > Math.sqrt(lowest * highest)).length
+  if (changes < 3) return 'sirenSlow'
+  return changes / 2 > FASTEST * holdOf({ tones: [expected] }) ? 'sirenFast' : null
 }
 
 function judgeMotor(trace: Trace, id: string, expected: Turn): Reason | null {
@@ -401,6 +442,10 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
     if (reason === 'noPulse' && looseParts(circuit).includes(roles.buzzers[i])) reason = 'gap'
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
+  for (const [i, expected] of (row.tones ?? []).entries()) {
+    const reason = roles.speakers[i] ? judgeTone(trace, roles.speakers[i], expected) : 'missing'
+    if (reason) return { verdict: 'fail', reason }
+  }
   for (const [i, expected] of (row.motors ?? []).entries()) {
     const reason = roles.motors[i] ? judgeMotor(trace, roles.motors[i], expected) : 'missing'
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
@@ -428,7 +473,7 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
- * only the lights, the number displays, the buzzers, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
+ * only the lights, the number displays, the buzzers, the speakers, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
  * A circuit board must also have exactly the connections of its schematic, and stars can ask for less of something.
  */
 export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit, most?: Most): Report {
@@ -489,10 +534,20 @@ function operate(circuit: Circuit, rows: Row[]): Report {
   const hands = permutations(natural.switches).flatMap((switches) => permutations(natural.buttons).flatMap((buttons) =>
     permutations(natural.knobs).flatMap((knobs) => permutations(natural.sensors).map((sensors) => ({ switches, buttons, knobs, sensors })))))
   for (const hand of hands) {
+    if (best?.passed) break
     let traces: Trace[] | null = null
     for (const lamps of permutations(natural.lamps)) {
       const roles = { ...natural, ...hand, lamps }
-      if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })), !!rows.at(-1) && lightsOf(rows.at(-1)!).includes('fading'))
+      // Three buttons can play their roles in six ways. Once a way cannot do better than an earlier one, the rest of it does not matter.
+      const seen: Trace[] = []
+      let missed = 0
+      const hopeless = (trace: Trace, i: number) => {
+        seen.push(trace)
+        if (checkRow(trace, circuit, rows[i], roles, seen[i - 1]).verdict !== 'pass') missed++
+        return rows.length - missed <= bestScore
+      }
+      if (!traces || lampsMatter) traces = watch(rows.map((row) => ({ circuit: applyRow(circuit, row, roles), seconds: holdOf(row) })), !!rows.at(-1) && lightsOf(rows.at(-1)!).includes('fading'), natural.lamps.length < 2 ? hopeless : undefined)
+      if (traces.length < rows.length) continue
       const results = traces.map((trace, i) => checkRow(trace, circuit, rows[i], roles, traces![i - 1]))
       const safe: Verdict = traces.some((t) => t.danger)
         ? 'fail'

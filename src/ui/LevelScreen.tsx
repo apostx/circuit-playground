@@ -76,6 +76,9 @@ const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'ar
 /** Reasons that point at the motor. */
 const AT_MOTOR: Reason[] = ['turning', 'wrongWay', 'tooSlow']
 
+/** Reasons that point at the speaker. */
+const AT_SPEAKER: Reason[] = ['mustRest', 'onlyClicks', 'steady', 'toneStops', 'tooLow', 'tooHigh', 'oneTone', 'sirenSlow', 'sirenFast']
+
 /** Reasons that point at the buzzer. */
 const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLoud', 'noPulse', 'pulseFast', 'pulseSlow']
 
@@ -231,6 +234,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
     : reason && AT_MOTOR.includes(reason) ? shown.parts.filter((p) => p.type === 'motor').map((p) => p.id)
     : reason && AT_BUZZER.includes(reason) ? shown.parts.filter((p) => p.type === 'buzzer').map((p) => p.id)
+    : reason && AT_SPEAKER.includes(reason) ? shown.parts.filter((p) => p.type === 'speaker').map((p) => p.id)
     : reason === 'blocked' ? shown.parts.filter((p) => p.type === 'diode').map((p) => p.id)
     : reason === 'crossed' ? shown.parts.filter((p) => p.type === 'transistor').map((p) => p.id)
     : reason === 'sameStrip' ? selfShorted(shown)

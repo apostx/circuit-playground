@@ -552,6 +552,19 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
       '7,8 7,12 5,12', '3,10 1,10', '9,8 9,12', '9,10 10,10',
     ),
   ],
+  'click-to-tone': (l) => [[1, 1000], [10, 100]].map(([uf, ohms]) => ({ ...l.start, parts: l.start.parts.map((p) => (p.type === 'capacitor' ? { ...p, uf } : p.type === 'resistor' ? { ...p, ohms } : p)) })),
+  'light-organ': (l) => [
+    board(
+      [...l.start.parts, extra('o1', 'sensor', { shine: 0.5 }), extra('a1', 'speaker')],
+      ['+1 -1', 'f6 f7 f8 f9 e9 e8 e7 e6', 'b11 b14', 'i8 i11', 'j8 j4'],
+      '+6 a6', '-4 a4', 'e4 f4', 'h4 h6', 'h7 h11', 'f11 e11', 'c8 c11', '-14 a14',
+    ),
+  ],
+  'three-notes': (l) => [
+    more(l.start, [extra('p2', 'button'), extra('r2', 'resistor', { ohms: 2200 }), extra('p3', 'button'), extra('r3', 'resistor', { ohms: 1000 })], 'u1.2 p2.0', 'p2.1 r2.0', 'r2.1 c1.0', 'u1.2 p3.0', 'p3.1 r3.0', 'r3.1 c1.0'),
+  ],
+  siren: (l) => [more(l.start, [], 'u1.2 r3.0', 'r3.1 u2.4'), more(l.start, [], 'u1.2 r3.1', 'r3.0 u2.4')],
+  'star-click-to-tone': (l) => [make(l, [extra('v1', 'potentiometer', { ohms: 10000, knob: 0.5 })].concat([]), 'b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 a1.1', 'u1.2 a1.0', 'a1.1 b1.1', 'u1.2 v1.1', 'v1.2 u1.5')],
   'star-first-chip': (l) => [more(l.start, [extra('s1', 'switch', { closed: false })], 'u1.3 s1.0', 's1.1 b1.1')],
   'star-one-way-fan': (l) => [
     make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
