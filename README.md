@@ -90,6 +90,10 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 
 A service worker (`src/worker.ts`) keeps a copy of the page for times without a network. The build writes the list of files into it, so there is nothing to maintain. With a network, the page itself always comes from the server. The worker is only part of the built page: use `npm run build` and `npm run preview` to try it.
 
+### Test it in other browsers
+
+`npm run test:browsers` opens the built page in the engines of Chrome, Firefox and Safari, and on an iPhone with a touch screen. It solves every level, follows hints with the mouse or a finger, and tries the map, links, pictures and the copy for days without a network. The engines come with `npx playwright install`, and `npm run test:browsers -- --project=firefox` runs just one. The page is only published when all of them agree.
+
 ### Find your way around
 
 | Path | What it does |
