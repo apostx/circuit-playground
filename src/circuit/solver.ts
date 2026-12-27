@@ -1,7 +1,7 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
 import {
-  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, LED_VOLTS, POTENTIOMETER, RELAY, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
+  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, DISPLAY, LED_VOLTS, POTENTIOMETER, RELAY, SEGMENTS, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
 } from './types'
 
 export const BATTERY_VOLTS = 4.5
@@ -31,6 +31,8 @@ const DISTURBING_VOLTS = 0.001
 // The color of an LED decides which voltage it needs. The resistance of the chip and its legs comes on top.
 const LED_NVT = 0.05
 const LED_SERIES_OHMS = 8
+// Every bar of a number display is a red LED behind a resistor of its own, inside the case.
+const BAR_OHMS = 130
 // A silicon diode for up to 1 A: 0.7 V for a little current, and about 0.85 V for a lamp.
 const DIODE_OHMS = 0.1
 // The electronics inside a buzzer need about 2 V to start, and current gets in only from the + side. That is close enough to an LED.
@@ -72,6 +74,8 @@ export interface PartReading {
   contact?: number
   /** Parts with three legs: current into the middle one. Together with the first current it leaves through the last leg. */
   middle?: number
+  /** Parts with many legs: current into each of them. */
+  pins?: number[]
   /** Multimeters on Ω only: infinite without a path, not a number when something else pushes current. */
   ohms?: number
 }
@@ -195,6 +199,20 @@ function resistance({ volts, current }: PartReading): number {
   return volts >= -current * OPEN_OHMS ? Infinity : Math.max(0, volts / -current)
 }
 
+function readDisplay(p: Part, at: (pin: number) => number, junction: Record<string, number>): PartReading {
+  const minus = at(DISPLAY.common)
+  const pins = Array<number>(8).fill(0)
+  for (const bar of SEGMENTS) {
+    const current = (at(DISPLAY[bar]) - minus - junction[`${p.id}.${bar}`]) / BAR_OHMS
+    pins[DISPLAY[bar]] = current
+    pins[DISPLAY.common] -= current
+  }
+  const across = SEGMENTS.map((bar) => at(DISPLAY[bar]) - minus)
+  // A voltage the wrong way round says more than those of the other bars.
+  const lowest = Math.min(...across)
+  return { current: -pins[DISPLAY.common], volts: lowest < -0.5 ? lowest : Math.max(...across), pins }
+}
+
 /** Nodal analysis with Newton iteration for LEDs and transistors, and backward Euler for capacitors. */
 function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solution {
   const node = new Map<string, number>()
@@ -241,6 +259,12 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
       const [first, last] = sidesOf(p)
       add(a, b, 1 / first)
       add(b, pin(p, POTENTIOMETER.last), 1 / last)
+    } else if (p.type === 'display') {
+      for (const bar of SEGMENTS) {
+        const mid = n++
+        add(pin(p, DISPLAY[bar]), mid, 1 / BAR_OHMS)
+        junctionOf(`${p.id}.${bar}`, mid, pin(p, DISPLAY.common), LED.red, 1, LED_LEAK)
+      }
     } else if (p.type === 'led' || p.type === 'buzzer' || p.type === 'diode') {
       const mid = n++
       add(a, mid, 1 / seriesOhms(p))
@@ -374,6 +398,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   }
   const junction: Solution['junction'] = {}
   for (const j of junctions) junction[j.key] = j.v
+  for (const p of circuit.parts) if (p.type === 'display') parts[p.id] = readDisplay(p, (i) => volts[pin(p, i)], junction)
   for (const d of oneWay) parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / seriesOhms(d.part)
   for (const { part: p, inner, collector, emitter, be, bc } of transistors) {
     const [forward, backward] = [diodeAt(SILICON, be.v).i, diodeAt(SILICON, bc.v).i]

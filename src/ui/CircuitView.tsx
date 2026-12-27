@@ -164,7 +164,7 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
   const meter = part.type === 'meter'
   const transistor = part.type === 'transistor'
   const knob = part.type === 'potentiometer'
-  const [w, h] = relay ? [140, 124] : transistor || knob ? [100, 100] : meter ? [128, 128] : [100, part.type === 'battery' ? 52 : 68]
+  const [w, h] = part.type === 'display' ? [148, 144] : relay ? [140, 124] : transistor || knob ? [100, 100] : meter ? [128, 128] : [100, part.type === 'battery' ? 52 : 68]
   let flow = undefined
   if (relay) {
     flow = relayFlow(own, picture)
@@ -172,7 +172,7 @@ function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; si
     flow = transistorFlow(own, picture)
   } else if (knob) {
     flow = knobFlow(part, own, picture)
-  } else if (flowing) {
+  } else if (flowing && part.type !== 'display') {
     // Charge gathers on the plates of a capacitor. Nothing crosses the gap.
     const [d, length] = meter ? (picture ? ['M-80 0H-64M64 0H80', 32] : ['M-80 0H-30M30 0H80', 100])
       : part.type === 'led' && picture ? ['M-60 0H-42V29H-9V12M9 12V19H27V0H60', 180]

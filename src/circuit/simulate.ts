@@ -1,6 +1,6 @@
 import { pinsOf } from './geometry'
 import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
-import { key, RELAY, type Circuit, type Part, type Terminal } from './types'
+import { DISPLAY, key, RELAY, SEGMENTS, type Circuit, type Part, type Terminal } from './types'
 
 /**
  * `blocked`: the loop may be complete, but a diode or an LED facing the wrong way stops the current.
@@ -23,9 +23,9 @@ export interface PartSim {
   halo: number
   /** Motors: 1 on one fresh battery, negative when turning left. */
   speed: number
-  /** Too much for this part: a smoking LED, lamp, motor, diode, transistor, potentiometer or capacitor, or a shorted battery. */
+  /** Too much for this part: a smoking LED, number display, lamp, motor, diode, transistor, potentiometer or capacitor, or a shorted battery. */
   over: boolean
-  /** Diode, LED, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
+  /** Diode, LED, number display, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
   /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. */
   contact: number
@@ -35,6 +35,10 @@ export interface PartSim {
   middle: number
   /** Transistors: how far the base current opens the way for the large one, from 0 to 1. Diodes: how clearly current passes. */
   open: number
+  /** Parts with many legs: current into each of them. */
+  pins: number[]
+  /** Number displays: the light of every bar, in the order of their names. */
+  segments: number[]
   /** Multimeters on Ω: infinite without a path, not a number when something else pushes current. */
   ohms: number
 }
@@ -68,7 +72,7 @@ const TRANSISTOR_MAX_WATTS = 1.5
 /** With this base current a transistor passes enough for a lamp. */
 const BASE_FULL_AMPS = 0.0015
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, ohms: Infinity }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], ohms: Infinity }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
@@ -84,9 +88,9 @@ export const isTimed = (c: Circuit) =>
  */
 export const backwardsLimit = (c: Circuit) => (c.parts.filter((p) => p.type === 'transistor').length > 1 ? 1 : 0.5)
 
-export function readPart(part: Part, { current, volts, contact = 0, middle = 0, ohms = Infinity }: PartReading, backwards = 0.5): PartSim {
+export function readPart(part: Part, { current, volts, contact = 0, middle = 0, pins = [], ohms = Infinity }: PartReading, backwards = 0.5): PartSim {
   const amps = Math.abs(current)
-  const base = { ...IDLE, current, volts, contact, middle, ohms }
+  const base = { ...IDLE, current, volts, contact, middle, pins, ohms }
   switch (part.type) {
     case 'lamp': {
       const light = (amps * amps * LAMP_OHMS) / LAMP_FULL_WATTS
@@ -96,6 +100,8 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
       const light = Math.max(0, current) / LED_FULL_AMPS
       return { ...base, light, halo: light, over: amps > LED_MAX_AMPS, reversed: volts < -0.5 }
     }
+    case 'display':
+      return { ...base, segments: SEGMENTS.map((bar) => Math.max(0, pins[DISPLAY[bar]]) / LED_FULL_AMPS), over: SEGMENTS.some((bar) => pins[DISPLAY[bar]] > LED_MAX_AMPS), reversed: volts < -0.5 }
     case 'diode':
       return { ...base, open: Math.min(1, Math.sqrt(Math.max(0, current) / 0.01)), over: amps > DIODE_MAX_AMPS, reversed: volts < -0.5 }
     case 'buzzer':
@@ -120,10 +126,11 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
 }
 
 /** A part that gets too much goes dark, falls silent or stops, whatever its current says. */
-export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0, speed: 0 } : p)
+export const burn = (p: PartSim): PartSim => (p.over ? { ...p, light: 0, halo: 0, speed: 0, segments: p.segments.map(() => 0) } : p)
 
 /** What each pin of a part takes from whatever it is connected to, in amperes. */
-export function intake(part: Part, { current, contact, pulled, middle }: PartSim): number[] {
+export function intake(part: Part, { current, contact, pulled, middle, pins: legs }: PartSim): number[] {
+  if (legs.length > 0) return legs
   if (part.type === 'transistor' || part.type === 'potentiometer') return [current, middle, -current - middle]
   if (part.type !== 'relay') return [current, -current]
   const pins = [current, -current, contact, 0, 0]
@@ -162,10 +169,11 @@ export function simulate(circuit: Circuit): Sim {
   return { status: statusOf(circuit, parts), parts, wires }
 }
 
-/** Leaves out the pins that a part can do without: a relay may well have spare contacts, and a potentiometer works with two of its three legs. */
+/** Leaves out the pins that a part can do without: a relay may well have spare contacts, a number display dark bars, and a potentiometer works with two of its three legs. */
 export const needed = (circuit: Circuit, loose: Terminal[]): Terminal[] =>
   loose.filter((t) => {
     const type = circuit.parts.find((p) => p.id === t.part)?.type
+    if (type === 'display') return t.pin === DISPLAY.common
     return type !== 'relay' && (type !== 'potentiometer' || loose.filter((o) => o.part === t.part).length > 1)
   })
 

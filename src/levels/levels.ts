@@ -225,6 +225,16 @@ const FIRE: Circuit = {
     'b1.0 h1.0', 'h1.1 t1.1', 'h1.1 r1.0', 'r1.1 b1.1', 'h1.0 z1.0', 'z1.1 t1.0', 'z1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 r1.1',
   ),
 }
+/** C and H share two bars. The contacts of the relay give the current to the other ones. */
+const C_OR_H: Circuit = {
+  parts: [
+    part('b1', 'battery', -300, 60, 90), part('k1', 'relay', -120, -100), part('s1', 'switch', -120, 80, 180, { closed: false }), part('n1', 'display', 180, 0),
+  ],
+  wires: wires(
+    'b1.0 k1.0', 'b1.0 k1.2', 'k1.1 s1.0', 's1.1 b1.1', 'b1.1 n1.2', 'b1.0 n1.0', 'b1.0 n1.6',
+    'k1.3 n1.5', 'k1.3 n1.1', 'k1.4 n1.7', 'k1.4 n1.4', 'k1.4 n1.3',
+  ),
+}
 /** While the capacitor fills up, no current flows into the transistor. */
 const FRIDGE: Circuit = {
   parts: [
@@ -2276,6 +2286,71 @@ export const chapters: Chapter[] = [
           { heats: [0], buzzers: ['silent'] },
           { heats: [1], buzzers: ['loud'] },
           { heats: [0], buzzers: ['loud'] },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Number displays',
+    badge: 'display',
+    levels: [
+      {
+        id: 'two-or-three',
+        title: 'Two or three?',
+        task: 'The display shows a 2. Turn it into a 3.',
+        learned: 'Every bar has its own leg. The letters tell which one.',
+        introduces: 'display',
+        start: {
+          parts: [part('b1', 'battery', -200, 0, 90), part('n1', 'display', 60, 0)],
+          wires: wires('b1.1 n1.2', 'b1.0 n1.7', 'b1.0 n1.5', 'b1.0 n1.4', 'b1.0 n1.0', 'n1.0 n1.1'),
+        },
+        stock: { battery: 1, display: 1 },
+        rows: [{ shows: ['3'] }],
+      },
+      {
+        id: 'one-to-seven',
+        title: 'From 1 to 7',
+        task: 'The switch must change the 1 into a 7.',
+        learned: 'The 7 has the same bars as the 1, and one more. The switch adds it.',
+        start: {
+          parts: [part('b1', 'battery', -240, 0, 90), part('n1', 'display', 120, 0)],
+          wires: wires('b1.1 n1.2'),
+        },
+        stock: { battery: 1, switch: 1, display: 1 },
+        rows: [
+          { switches: [false], shows: ['1'] },
+          { switches: [true], shows: ['7'] },
+        ],
+      },
+      {
+        id: 'two-digits',
+        title: 'Two digits',
+        task: 'One button must show a 1, the other one a 7.',
+        learned: 'The diode leads the current of the 7 to the bars of the 1. In the other direction, it blocks.',
+        start: board(
+          [part('b1', 'battery', -280, 0, 90), part('n1', 'display', 160, 0), part('p1', 'button', -80, 160)],
+          ['+1 -1', 'h9 h10 h11 h12 c12 c11 c10 c9', 'h2 h5'], '+2 a2', 'e2 f2', '-14 a14', 'e14 f14', 'j14 j11', 'j5 j12', 'a12 a13', 'e13 f13', 'j13 i12',
+        ),
+        stock: { battery: 1, button: 2, diode: 1, display: 1 },
+        rows: [
+          { buttons: [true, false], shows: ['1'] },
+          { buttons: [false, true], shows: ['7'] },
+        ],
+      },
+      {
+        id: 'pcb-cold-hot',
+        title: 'Cold or hot',
+        task: 'The switch must change the C into an H.',
+        learned: 'C and H share two bars. The relay takes care of the other five.',
+        start: pcb(
+          [16, 13, 2], ['b1', 'k1', 'n1'].map((id) => C_OR_H.parts.find((p) => p.id === id)!), ['5 0', '1 8', '8 10'],
+          '5,0 5,1 0,1 0,8 1,8', '0,4 1,4', '5,1 10,1 10,4', '0,8 0,12 8,12 8,10', '9,0 15,0 15,12 12,12 12,10',
+        ),
+        plan: C_OR_H,
+        stock: { battery: 1, relay: 1, switch: 1, display: 1 },
+        rows: [
+          { switches: [false], shows: ['C'] },
+          { switches: [true], shows: ['H'] },
         ],
       },
     ],

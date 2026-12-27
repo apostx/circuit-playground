@@ -511,6 +511,28 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   'star-hot-fan': (l) => [
     more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('p1', 'button')], 't1.0 p1.0', 'p1.1 t1.2'),
   ],
+  'two-or-three': (l) => [
+    { ...l.start, wires: l.start.wires.map((w) => (w.id === 'w5' ? { ...w, b: { part: 'n1', pin: 1 } } : w.id === 'w6' ? { ...w, a: { part: 'n1', pin: 3 } } : w)) },
+    more({ ...l.start, wires: l.start.wires.filter((w) => w.id !== 'w5' && w.id !== 'w6') }, [], 'b1.0 n1.1', 'b1.0 n1.3'),
+  ],
+  'one-to-seven': (l) => [more(l.start, [extra('s1', 'switch', { closed: false })], 'b1.0 n1.4', 'b1.0 n1.3', 'b1.0 s1.0', 's1.1 n1.5')],
+  'two-digits': (l) => [
+    board(
+      [...l.start.parts, extra('p2', 'button'), extra('g1', 'diode')],
+      ['+1 -1', 'h9 h10 h11 h12 c12 c11 c10 c9', 'h2 h5', 'c3 c6', 'd7 h7'],
+      '+2 a2', 'e2 f2', '-14 a14', 'e14 f14', 'j14 j11', 'j5 j12', 'a12 a13', 'e13 f13', 'j13 i12', '+3 a3', 'a6 a11', 'b6 b7', 'j7 i5',
+    ),
+  ],
+  'pcb-cold-hot': (l) => [
+    pcb(
+      [16, 13, 2], l.plan!.parts, ['5 0', '1 8', '5 11 180', '8 10'],
+      '5,0 5,1 0,1 0,8 1,8', '0,4 1,4', '5,1 10,1 10,4', '0,8 0,12 8,12 8,10', '9,0 15,0 15,12 12,12 12,10', '5,8 5,11', '_12,10 12,12 1,12 1,11',
+      '_5,4 5,2 12,2 12,4', '_12,4 12,6 10,6 10,10', '5,6 8,6 8,4', '8,6 14,6 14,4', '14,6 14,10',
+    ),
+  ],
+  'star-one-to-seven': (l) => [
+    more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('s2', 'switch', { closed: false })], 'b1.0 s2.0', 's2.1 n1.6', 's2.1 n1.7'),
+  ],
   'star-one-way-fan': (l) => [
     make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
   ],

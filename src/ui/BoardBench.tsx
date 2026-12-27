@@ -4,7 +4,7 @@ import {
 } from '../circuit/board'
 import { removePart, removeWire, tap } from '../circuit/edit'
 import { distanceToPath, type Box } from '../circuit/geometry'
-import { COLS, colOf, hole, holeAt, holeName, holePosition, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
+import { COLS, colOf, covered, hole, holeAt, holeName, holePosition, isStiff, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
 import { partText, pinNames, ui } from '../texts'
@@ -63,8 +63,9 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   const finger = usePress(circuit, onOperate)
 
   const used = useMemo(() => plugged(circuit), [circuit])
+  const under = useMemo(() => covered(circuit), [circuit])
   const from = (held: Held) => ('hole' in held ? held.hole : leadHole(circuit, held.lead)!)
-  const fits = (held: Held) => (h: number) => ('hole' in held ? !used.has(h) && h !== held.hole : canPlug(circuit, held.lead, h))
+  const fits = (held: Held) => (h: number) => ('hole' in held ? !used.has(h) && !under.has(h) && h !== held.hole : canPlug(circuit, held.lead, h))
   const put = (held: Held, h: number) => ('hole' in held ? jump(circuit, held.hole, h) : plug(circuit, held.lead, h))
 
   const holding = gesture?.kind === 'held' && gesture.moved ? gesture : null
@@ -158,6 +159,11 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     // Generous for fingers, but never so far that a lead takes the touch meant for the next hole.
     const tip = nearestHole(p, Math.min(0.95 * PITCH, Math.max(9, 13 / scale)), (h) => used.has(h))
     const lead = tip === null ? undefined : used.get(tip)
+    // Legs that cannot be bent move together.
+    if (lead && 'part' in lead && isStiff(typeOf(lead.part)!) && !(hint?.kind === 'plug' && holeName(tip!) === hint.from)) {
+      setGesture({ kind: 'part', id: lead.part, start: p, at: p, moved: false })
+      return
+    }
     // The cap of a button is for pressing, even close to its legs, unless a hint asks for one of them.
     const isHinted = hint?.kind === 'plug' && tip !== null && holeName(tip) === hint.from
     if (lead && (!body || isHinted || (ownerOf(lead) === body.id && body.type !== 'button'))) return hold({ lead }, p, null)
@@ -253,6 +259,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       return
     }
     const lead = used.get(h)
+    if (lead && 'part' in lead && isStiff(typeOf(lead.part)!)) return tapPart(lead.part)
     setPending(lead ? { lead } : { hole: h })
     setSelected(lead ? ownerOf(lead) : null)
   }

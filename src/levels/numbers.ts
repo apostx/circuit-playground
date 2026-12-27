@@ -15,5 +15,6 @@ export const NUMBERS: readonly string[] = [
   'copper-detour', 'copper-bridge', 'copper-turn', 'pcb-probe', 'pcb-crack', 'pcb-current', 'pcb-largest', 'pcb-switch', 'pcb-place', 'pcb-sides',
   'pcb-blinker', 'pcb-fader', 'pcb-reversed', 'pcb-alarm', 'pcb-turns', 'pcb-night', 'pcb-daylight', 'pcb-fan', 'pcb-barrier', 'pcb-horn',
   'pcb-quiet', 'pcb-fridge', 'pcb-burglar', 'one-way-fan', 'spare-battery', 'two-for-one', 'pcb-rectifier', 'hot-fan',
-  'blue-or-red', 'too-early', 'pcb-fire-alarm',
+  'blue-or-red', 'too-early', 'pcb-fire-alarm', 'two-or-three', 'one-to-seven',
+  'two-digits', 'pcb-cold-hot',
 ]

@@ -5,6 +5,7 @@ import { BATTERY_VOLTS } from '../circuit/solver'
 import type { PartSim } from '../circuit/simulate'
 import { valueOf } from '../circuit/edit'
 import { DEFAULT_OHMS, sensorOhms, thermistorOhms, TINTS, type Part, type Tint } from '../circuit/types'
+import { Digit, DisplayFace, LEG_NAMES, LEG_X } from './display'
 import { CAP, SLIDE, TRACK, TRACK_HALF } from './knob'
 import { everyFrame, reducedMotion } from './ticker'
 
@@ -863,6 +864,38 @@ function ThermistorSymbol({ part, upright, flow }: Inner) {
   )
 }
 
+const DISPLAY_LEGS = LEG_X.map((x, pin) => (pin < 4 ? `M${x} 80V66` : `M${x}-80V-66`)).join('')
+const barNames = (upright: string, y: number) =>
+  LEG_NAMES.map((name, pin) => <text key={pin} className="value small" transform={`translate(${LEG_X[pin]} ${pin < 4 ? y : -y}) ${upright} translate(0 5)`}>{name}</text>)
+
+function DisplayPicture({ sim, upright }: Inner) {
+  return (
+    <>
+      <g className="plate">
+        <path d={DISPLAY_LEGS} stroke={v('copper')} strokeWidth="8" />
+        <Tile x={-74} y={-72} w={148} h={144} />
+        {barNames(upright, 61)}
+      </g>
+      <DisplayFace sim={sim} />
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+function DisplaySymbol({ sim, upright }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path className="plate" d={DISPLAY_LEGS.replaceAll('66', '58')} />
+        <rect x="-72" y="-58" width="144" height="116" fill={PAPER} />
+      </g>
+      <g className="outlined"><Digit sim={sim} dx={15} dy={26} t={9} /></g>
+      <g className="plate">{barNames(upright, 46)}</g>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
 function LedSymbol({ part, sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
@@ -979,11 +1012,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, buzzer: BuzzerPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
 }
 

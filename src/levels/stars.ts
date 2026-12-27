@@ -149,6 +149,15 @@ export const stars: Star[] = [
       { buttons: [false], heats: [1], motors: ['right'] },
     ],
   },
+  {
+    level: 'one-to-seven', task: 'A second switch must turn the 1 into a 4.',
+    learned: 'A 4 is a 1 with two more bars, so one switch can add both.', stock: { switch: 2 },
+    rows: [
+      { switches: [false, false], shows: ['1'] },
+      { switches: [true, false], shows: ['7'] },
+      { switches: [false, true], shows: ['4'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

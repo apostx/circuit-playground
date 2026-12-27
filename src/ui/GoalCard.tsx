@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Tint } from '../circuit/types'
-import { heatText, knobText, lightText, partText, shineText, soundText, tintText, turnedText, turnText, ui } from '../texts'
+import { heatText, knobText, lightText, partText, shineText, showsText, soundText, tintText, turnedText, turnText, ui } from '../texts'
 import { AS_LIGHT, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
@@ -65,6 +65,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
         const outputs = [...lights, ...leds].filter((o) => o.light !== null).sort((a, b) => a.n - b.n)
         const buzzers = row.buzzers ?? []
         const motors = row.motors ?? []
+        const shows = row.shows ?? []
         const meters = row.meters ?? []
         const spoken = [
           ...(row.turned ?? []).map((turned) => `${partText.battery.name}: ${turnedText(turned)}`),
@@ -76,14 +77,16 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
           ...buzzers.map((sound) => `${partText.buzzer.name}: ${soundText[sound]}`),
           ...motors.map((turn) => `${partText.motor.name}: ${turnText[turn]}`),
           ...outputs.map((o) => `${partText[o.type].name} ${o.tint ? tintText[o.tint] : o.many ? o.n : ''}: ${lightText[o.light!]}`),
+          ...shows.map((sign) => `${partText.display.name}: ${showsText(sign)}`),
           ...meters.map((reading) => `${partText.meter.name}: ${reading}`),
         ].join(', ')
         return (
-          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + buzzers.length + motors.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
+          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + buzzers.length + motors.length + shows.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
             {inputs.length > 0 && <span className="inputs">{inputs}</span>}
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
               {motors.map((turn, m) => <span key={`e${m}`} className="output"><Mini tight type="motor" view={view} turn={turn} /></span>)}
+              {shows.map((sign, n) => <span key={`n${n}`} className="output"><Mini tight type="display" view={view} shows={sign} /></span>)}
               {outputs.map((o, at) => (
                 <span key={`${o.type}${o.n}`} className="output">
                   <Mini tight type={o.type} view={view} light={o.light!} tint={o.tint} badge={o.many ? o.n : undefined} second={row.alternate && at === 1} />

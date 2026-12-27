@@ -27,6 +27,12 @@ const TWO_PINS: Shape = {
   reach: { x: 60, y: 44 },
 }
 
+/** Two rows of four pins, numbered as on a chip: from the lower left corner around it. */
+const CHIP_PINS = (y: number): PinSpec[] => [
+  ...[-60, -20, 20, 60].map((x) => ({ x, y, out: DOWN })),
+  ...[60, 20, -20, -60].map((x) => ({ x, y: -y, out: UP })),
+]
+
 const SHAPES: Record<PartType, Shape> = {
   battery: TWO_PINS,
   lamp: TWO_PINS,
@@ -43,6 +49,7 @@ const SHAPES: Record<PartType, Shape> = {
   thermistor: TWO_PINS,
   diode: TWO_PINS,
   led: TWO_PINS,
+  display: { pins: CHIP_PINS(80), body: { x: 72, y: 72 }, reach: { x: 72, y: 80 } },
   buzzer: TWO_PINS,
   motor: TWO_PINS,
   capacitor: TWO_PINS,

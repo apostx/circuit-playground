@@ -1,6 +1,6 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
-import type { Part, PartType, Tint } from '../circuit/types'
+import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
 import type { Light, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { PartArt, type View } from '../parts/art'
@@ -31,6 +31,8 @@ interface Props {
   shine?: number
   /** How hot it is at a heat sensor. */
   heat?: number
+  /** What a number display shows. */
+  shows?: string
   /** What a multimeter shows. */
   reading?: Reading
   /** Cropped close and without the mounting plate, for small sizes. */
@@ -48,6 +50,7 @@ const CROP: Record<PartType, string> = {
   thermistor: '-50 -50 78 74',
   diode: '-54 -36 108 72',
   led: '-54 -58 108 94',
+  display: '-39 -47 78 94',
   buzzer: '-50 -33 100 66',
   motor: '-35 -35 70 70',
   capacitor: '-54 -42 108 88',
@@ -57,10 +60,10 @@ const CROP: Record<PartType, string> = {
 }
 
 /** Whole parts that do not fit into the usual frame. */
-const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
+const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', display: '-106 -90 212 180', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, heat = 0.9, reading = '0 V', tight = false, second = false }: Props) {
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, heat = 0.9, shows = '8', reading = '0 V', tight = false, second = false }: Props) {
   const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
@@ -72,7 +75,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
       })}
-      <PartArt part={part} sim={{ ...IDLE, light: amount, over, open: type === 'transistor' || type === 'diode' ? amount : 0, speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
+      <PartArt part={part} sim={{ ...IDLE, light: amount, over, open: type === 'transistor' || type === 'diode' ? amount : 0, segments: SEGMENTS.map((bar) => (type === 'display' && SIGNS[shows].includes(bar) ? 1 : 0)), speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
       {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
       {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (

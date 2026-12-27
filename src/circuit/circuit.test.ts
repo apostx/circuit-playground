@@ -11,7 +11,7 @@ import { readingOf } from './meter'
 import { route } from './router'
 import { IDLE, simulate } from './simulate'
 import { BATTERY_OHMS, BATTERY_VOLTS, LAMP_OHMS, MOTOR_OHMS, solve } from './solver'
-import { BOARD_PARTS, EMPTY, PART_TYPES, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from './types'
+import { DISPLAY, BOARD_PARTS, EMPTY, PART_TYPES, RESISTOR_VALUES, type Circuit, type Part, type PartType, type Rotation } from './types'
 
 const part = (id: string, type: PartType, extra: Partial<Part> = {}): Part => ({ id, type, x: 0, y: 0, rot: 0, ...extra })
 const circuit = (parts: Part[], ...list: string[]): Circuit => ({ parts, wires: wires(...list) })
@@ -574,13 +574,14 @@ describe('breadboard', () => {
   it('puts new parts where they touch and cover nothing', () => {
     // All of them together would fill the board, so a few of them at a time.
     const types = BOARD_PARTS.slice(1)
-    for (const some of [types.slice(0, 4), types.slice(4, 8), types.slice(8)]) {
+    for (const some of [0, 3, 6, 9, 12].map((from) => types.slice(from, from + 3))) {
       let c: Circuit = working
       for (const type of some) {
         const before = simulate(c)
         c = addToBoard(c, type)
         const { holes } = c.parts.at(-1)!
-        expect(looseHoles(c), type).toEqual(expect.arrayContaining(holes!))
+        // Only one leg of a number display has to be connected.
+        expect(looseHoles(c), type).toEqual(expect.arrayContaining(type === 'display' ? [holes![DISPLAY.common]] : holes!))
         expect(simulate(c).parts.d1.current).toBeCloseTo(before.parts.d1.current, 6)
       }
       expect(c.parts).toHaveLength(working.parts.length + some.length)
