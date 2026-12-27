@@ -93,6 +93,13 @@ const DEMO: Record<InfoTopic, Circuit> = {
     ],
     wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1'),
   },
+  timer: {
+    parts: [
+      part('b1', 'battery', -180, -40, 90), part('u1', 'timer', -30, -40), part('r1', 'resistor', 110, -40, 90, { ohms: 220 }),
+      part('c1', 'capacitor', 180, -40, 90, { uf: 2200 }), part('r2', 'resistor', 40, 120, 0, { ohms: 220 }), part('d1', 'led', -100, 120, 180),
+    ],
+    wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.2 r1.1', 'u1.5 r1.0', 'u1.1 u1.5', 'r1.0 c1.0', 'd1.1 b1.1', 'u1.2 r2.1', 'r2.0 d1.0', 'c1.1 d1.1'),
+  },
   meter: {
     parts: [part('b1', 'battery', -160, 0, 90), part('l1', 'lamp', 0, 0, 90), part('m1', 'meter', 160, 0, 90, { mode: 'V' })],
     wires: wires('b1.0 l1.0', 'l1.1 b1.1', 'l1.0 m1.0', 'l1.1 m1.1'),
@@ -223,6 +230,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
     transistor: flick,
+    timer: stepper('r1'),
     meter: (
       <>
         {([['V', DEMO.meter], ['A', IN_PATH], ['Ω', ALONE]] as const).map(([mode, c]) => (

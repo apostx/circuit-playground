@@ -1,6 +1,6 @@
 import { pinsOf } from './geometry'
 import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
-import { DISPLAY, key, RELAY, SEGMENTS, type Circuit, type Part, type Terminal } from './types'
+import { DISPLAY, key, RELAY, SEGMENTS, TIMER, type Circuit, type Part, type Terminal } from './types'
 
 /**
  * `blocked`: the loop may be complete, but a diode or an LED facing the wrong way stops the current.
@@ -27,7 +27,7 @@ export interface PartSim {
   over: boolean
   /** Diode, LED, number display, buzzer, capacitor or transistor facing the wrong way while a voltage pushes against it. */
   reversed: boolean
-  /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. */
+  /** Relays: current through the contact, whether the magnet holds the lever down, and whether it flutters. A timer chip that is on counts as pulled. */
   contact: number
   pulled: boolean
   rattling: boolean
@@ -39,6 +39,8 @@ export interface PartSim {
   pins: number[]
   /** Number displays: the light of every bar, in the order of their names. */
   segments: number[]
+  /** Timer chips with power: the voltage of every leg as a share of the supply, from 0 at − to 1 at +. */
+  levels: number[]
   /** Multimeters on Ω: infinite without a path, not a number when something else pushes current. */
   ohms: number
 }
@@ -69,18 +71,21 @@ const KNOB_MAX_AMPS = 1
 const DIODE_MAX_AMPS = 1.5
 const COLLECTOR_MAX_AMPS = 1
 const TRANSISTOR_MAX_WATTS = 1.5
+/** What the switches inside a timer chip can stand, and the voltage it needs to work. */
+const CHIP_MAX_AMPS = 0.2
+export const CHIP_MIN_VOLTS = 2
 /** With this base current a transistor passes enough for a lamp. */
 const BASE_FULL_AMPS = 0.0015
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], ohms: Infinity }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], levels: [], ohms: Infinity }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
 export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
 
-/** Circuits that depend on what happened before. Two transistors can hold each other in one of two states. Everything else settles at once. */
+/** Circuits that depend on what happened before. A timer chip remembers whether it is on. Two transistors can hold each other in one of two states. Everything else settles at once. */
 export const isTimed = (c: Circuit) =>
-  c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay') || c.parts.filter((p) => p.type === 'transistor').length > 1
+  c.parts.some((p) => p.type === 'capacitor' || p.type === 'relay' || p.type === 'timer') || c.parts.filter((p) => p.type === 'transistor').length > 1
 
 /**
  * How much voltage a capacitor takes the wrong way round. Between two transistors that switch each other, 0.7 V is normal and harmless.
@@ -88,7 +93,7 @@ export const isTimed = (c: Circuit) =>
  */
 export const backwardsLimit = (c: Circuit) => (c.parts.filter((p) => p.type === 'transistor').length > 1 ? 1 : 0.5)
 
-export function readPart(part: Part, { current, volts, contact = 0, middle = 0, pins = [], ohms = Infinity }: PartReading, backwards = 0.5): PartSim {
+export function readPart(part: Part, { current, volts, contact = 0, middle = 0, pins = [], levels = [], ohms = Infinity }: PartReading, backwards = 0.5): PartSim {
   const amps = Math.abs(current)
   const base = { ...IDLE, current, volts, contact, middle, pins, ohms }
   switch (part.type) {
@@ -102,6 +107,8 @@ export function readPart(part: Part, { current, volts, contact = 0, middle = 0, 
     }
     case 'display':
       return { ...base, segments: SEGMENTS.map((bar) => Math.max(0, pins[DISPLAY[bar]]) / LED_FULL_AMPS), over: SEGMENTS.some((bar) => pins[DISPLAY[bar]] > LED_MAX_AMPS), reversed: volts < -0.5 }
+    case 'timer':
+      return { ...base, levels: volts < CHIP_MIN_VOLTS ? [] : levels.map((v) => v / volts), over: [TIMER.out, TIMER.empty].some((leg) => Math.abs(pins[leg]) > CHIP_MAX_AMPS), reversed: volts < -0.5 }
     case 'diode':
       return { ...base, open: Math.min(1, Math.sqrt(Math.max(0, current) / 0.01)), over: amps > DIODE_MAX_AMPS, reversed: volts < -0.5 }
     case 'buzzer':
@@ -169,11 +176,12 @@ export function simulate(circuit: Circuit): Sim {
   return { status: statusOf(circuit, parts), parts, wires }
 }
 
-/** Leaves out the pins that a part can do without: a relay may well have spare contacts, a number display dark bars, and a potentiometer works with two of its three legs. */
+/** Leaves out the pins that a part can do without: a relay may well have spare contacts, a number display dark bars, a timer chip legs that nobody uses, and a potentiometer works with two of its three legs. */
 export const needed = (circuit: Circuit, loose: Terminal[]): Terminal[] =>
   loose.filter((t) => {
     const type = circuit.parts.find((p) => p.id === t.part)?.type
     if (type === 'display') return t.pin === DISPLAY.common
+    if (type === 'timer') return [TIMER.plus, TIMER.minus, TIMER.start, TIMER.stop].includes(t.pin)
     return type !== 'relay' && (type !== 'potentiometer' || loose.filter((o) => o.part === t.part).length > 1)
   })
 

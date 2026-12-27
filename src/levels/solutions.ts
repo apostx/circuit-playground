@@ -13,7 +13,7 @@ export const make = (level: Level, parts: Part[], ...list: string[]): Circuit =>
 /** The circuit with further parts and wires. */
 export const more = (c: Circuit, parts: Part[], ...list: string[]): Circuit => ({
   parts: [...c.parts, ...parts],
-  wires: [...c.wires, ...wires(...list).map((w) => ({ ...w, id: `x${w.id}` }))],
+  wires: [...c.wires, ...wires(...list).map((w, i) => ({ ...w, id: `x${c.wires.length + i}` }))],
 })
 const s1 = extra('s1', 'switch', { closed: false })
 const s2 = extra('s2', 'switch', { closed: true })
@@ -533,6 +533,26 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   'star-one-to-seven': (l) => [
     more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('s2', 'switch', { closed: false })], 'b1.0 s2.0', 's2.1 n1.6', 's2.1 n1.7'),
   ],
+  'first-chip': (l) => [
+    more(l.start, [extra('r2', 'resistor', { ohms: 220 })], 'u1.2 r2.1', 'r2.0 u1.5'),
+    more(l.start, [extra('r2', 'resistor', { ohms: 220 })], 'u1.2 r2.0', 'r2.1 u1.5'),
+  ],
+  'take-turns-chip': (l) => [more(l.start, [extra('r3', 'resistor', { ohms: 220 }), extra('d2', 'led')], 'b1.0 r3.0', 'r3.1 d2.0', 'd2.1 u1.2')],
+  'stairway-light': (l) => [
+    board(
+      [...l.start.parts, extra('p1', 'button')],
+      ['+1 -1', 'f6 f7 f8 f9 e9 e8 e7 e6', 'g2 g7', 'c2 c8', 'b8 b11', 'h8 h11', 'i11 i13', 'i4 i7'],
+      '+2 a2', 'e2 f2', '-4 a4', 'e4 f4', 'j4 j6', '+6 a6', '-11 a11', '-13 a13', 'e13 f13', 'd7 d8',
+    ),
+  ],
+  'pcb-chip-alarm': (l) => [
+    pcb(
+      [16, 14], l.plan!.parts, ['5 0', '5 8', '5 12', '7 10 180', '10 10'],
+      '5,0 5,4', '5,2 13,2 13,8 11,8', '9,0 15,0 15,13 1,13 1,8 5,8', '14,10 15,10', '9,4 9,6 7,6 7,8',
+      '7,8 7,12 5,12', '3,10 1,10', '9,8 9,12', '9,10 10,10',
+    ),
+  ],
+  'star-first-chip': (l) => [more(l.start, [extra('s1', 'switch', { closed: false })], 'u1.3 s1.0', 's1.1 b1.1')],
   'star-one-way-fan': (l) => [
     make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
   ],

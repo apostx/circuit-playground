@@ -4,6 +4,7 @@ import { COLS, HOLES, holePosition, isStiff, PITCH, STRIPS, stripOf } from '../c
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
 import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SwitchBody, ThermistorBody, TransistorBody } from '../parts/art'
+import { ChipBody } from '../parts/chip'
 import { DisplayBody } from '../parts/display'
 import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
@@ -149,8 +150,8 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
   }
   if (isStiff(part.type)) {
     const legs = part.holes!.map(holePosition)
-    const half = { x: 39, y: 50 }
-    return { body: mid, half, light: mid, angle: a.x < b.x ? 0 : 180, leads: legs.map((p) => straight(p, { x: p.x, y: mid.y + Math.sign(p.y - mid.y) * (half.y - 4) })) }
+    const half = part.type === 'timer' ? { x: 40, y: 34 } : { x: 39, y: 50 }
+    return { body: mid, half, light: mid, angle: a.x < b.x ? 0 : 180, leads: legs.map((p) => straight(p, { x: p.x, y: mid.y + Math.sign(p.y - mid.y) * (part.type === 'timer' ? 10 : half.y - 4) })) }
   }
   const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
   if (part.type === 'lamp' || part.type === 'led') {
@@ -344,6 +345,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'display':
       body = <DisplayBody sim={own} wide={!!part.pads} upright={upright} />
       break
+    case 'timer':
+      body = <ChipBody sim={own} wide={!!part.pads} upright={upright} />
+      break
     case 'resistor':
       body = <ResistorBody part={part} />
       break
@@ -385,7 +389,7 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'potentiometer':
       body = <KnobBody part={part} sim={own} flow={knobFlow(part, own, true)} base />
   }
-  const scale = part.type === 'battery' || part.type === 'display' ? 1 : part.type === 'led' || part.type === 'sensor' || part.type === 'thermistor' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
+  const scale = part.type === 'battery' || part.type === 'display' || part.type === 'timer' ? 1 : part.type === 'led' || part.type === 'sensor' || part.type === 'thermistor' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
   return (
     <g className="art picture" transform={`translate(${p.x} ${p.y}) rotate(${angle}) scale(${scale})`}>
       {body}

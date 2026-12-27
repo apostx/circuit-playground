@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -80,7 +80,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
@@ -112,6 +112,9 @@ export const SIGNS: Record<string, string> = {
   0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
   A: 'abcefg', C: 'adef', E: 'adefg', F: 'aefg', H: 'bcefg', L: 'def', P: 'abefg', U: 'bcdef', '-': 'g', '': '',
 }
+
+/** The pins of a timer chip, numbered as on a real one: from the lower left corner around it. */
+export const TIMER = { minus: 0, start: 1, out: 2, reset: 3, tune: 4, stop: 5, empty: 6, plus: 7 }
 
 /** Potentiometer pins: the two ends of the resistor, and between them the contact that the knob moves along it. */
 export const POTENTIOMETER = { first: 0, contact: 1, last: 2 }

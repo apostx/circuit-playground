@@ -293,7 +293,9 @@ export function judge(trace: Trace, id: string, expected: Light, glow = DEFAULT_
 /** Two lights are on together for a noticeable part of the time. */
 function overlap(trace: Trace, ids: string[]): boolean {
   const index = ids.map((id) => trace.lights.indexOf(id))
-  const both = trace.samples.filter((s) => index.every((i) => s.light[i] > 0.5)).length
+  // Half of its own brightness, because a green LED never gets as bright as a lamp.
+  const half = index.map((i) => Math.max(...trace.samples.map((s) => s.light[i])) / 2)
+  const both = trace.samples.filter((s) => index.every((i, n) => s.light[i] > half[n])).length
   return both > 0.08 * trace.samples.length
 }
 

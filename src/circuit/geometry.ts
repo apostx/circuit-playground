@@ -50,6 +50,7 @@ const SHAPES: Record<PartType, Shape> = {
   diode: TWO_PINS,
   led: TWO_PINS,
   display: { pins: CHIP_PINS(80), body: { x: 72, y: 72 }, reach: { x: 72, y: 80 } },
+  timer: { pins: CHIP_PINS(80), body: { x: 72, y: 72 }, reach: { x: 72, y: 80 } },
   buzzer: TWO_PINS,
   motor: TWO_PINS,
   capacitor: TWO_PINS,

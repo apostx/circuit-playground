@@ -3,7 +3,7 @@ import { IDLE } from '../circuit/simulate'
 import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
 import type { Light, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
-import { PartArt, type View } from '../parts/art'
+import { PartArt, tintClass, type View } from '../parts/art'
 import { Hand } from './Icons'
 
 const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1, fading: 1, flash: 1, blink: 1 }
@@ -56,11 +56,12 @@ const CROP: Record<PartType, string> = {
   capacitor: '-54 -42 108 88',
   relay: '-92 -78 184 156',
   transistor: '-74 -63 148 126',
+  timer: '-82 -80 164 160',
   meter: '-84 -70 168 140',
 }
 
 /** Whole parts that do not fit into the usual frame. */
-const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', display: '-106 -90 212 180', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
+const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', display: '-106 -90 212 180', relay: CROP.relay, transistor: CROP.transistor, timer: '-106 -90 212 180', meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
 export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, heat = 0.9, shows = '8', reading = '0 V', tight = false, second = false }: Props) {
@@ -95,9 +96,9 @@ const STRIP: Partial<Record<Light, string>> = {
 }
 
 /** A light or a sound that changes, drawn the way the tape on the bench records it. */
-export function MiniStrip({ light, second = false }: { light: Light; second?: boolean }) {
+export function MiniStrip({ light, tint, second = false }: { light: Light; tint?: Tint; second?: boolean }) {
   const d = second ? 'M11 20V4H20V20H29V4H38V20H47V4H50V20Z' : STRIP[light]
-  return d && <svg className="mini-strip" viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
+  return d && <svg className={`mini-strip ${tintClass(tint) ?? ''}`} viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
 }
 
 /** The wire as a tray-sized picture. */

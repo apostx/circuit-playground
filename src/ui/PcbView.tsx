@@ -92,11 +92,12 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
       const body = at(0, -19)
       return { body, half: KNOB_HALF, light: body, angle, label: { x: body.x + 34, y: body.y - (upright ? 18 : 4) }, leads: [straight(p, at(-26, 0)), straight(q, at(0, 8)), straight(e, at(26, 0))] }
     }
-    case 'display': {
+    case 'display':
+    case 'timer': {
       const [ux, uy] = [Math.sign(q.x - p.x), Math.sign(q.y - p.y)]
       // Every leg goes straight from its pad to the edge of the case.
       const leads = pads.map((pad, i) => straight(pad, { x: pad.x + uy * (i < 4 ? 14 : -14), y: pad.y - ux * (i < 4 ? 14 : -14) }))
-      return { body: mid, half: upright ? { x: 50, y: 70 } : { x: 70, y: 50 }, light: mid, angle, leads }
+      return { body: mid, half: upright ? { x: part.type === 'timer' ? 28 : 50, y: 70 } : { x: 70, y: part.type === 'timer' ? 28 : 50 }, light: mid, angle, leads }
     }
     case 'relay':
       return { body: mid, half: { x: 34, y: 34 }, light: mid, angle, leads: legs(0) }

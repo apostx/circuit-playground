@@ -243,6 +243,7 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   diode: inLine(4, 0.7),
   led: inLine(3, 0.8),
   display: chip(6, 3.6),
+  timer: chip(4, 3.6),
   buzzer: inLine(4, 0.95),
   motor: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),

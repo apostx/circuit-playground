@@ -146,6 +146,7 @@ export function stateOf(part: Part, sim: Sim): string {
   if (part.type === 'switch' || part.type === 'button') return part.closed ? '●' : '○'
   if (part.type === 'meter') return readingOf(part, partSim(sim, part.id))
   if (part.type === 'display') return showsText(signOf(partSim(sim, part.id).segments))
+  if (part.type === 'timer') return partSim(sim, part.id).pulled ? ui.on : ui.off
   if (part.type === 'thermistor') return `${formatValue(part)} ${degrees(part.heat!)}`
   const share = part.type === 'potentiometer' ? part.knob : part.shine
   return share === undefined ? formatValue(part) : `${formatValue(part)} ${percent(share)}`

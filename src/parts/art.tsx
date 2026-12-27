@@ -6,6 +6,7 @@ import type { PartSim } from '../circuit/simulate'
 import { valueOf } from '../circuit/edit'
 import { DEFAULT_OHMS, sensorOhms, thermistorOhms, TINTS, type Part, type Tint } from '../circuit/types'
 import { Digit, DisplayFace, LEG_NAMES, LEG_X } from './display'
+import { busyLegs, CHIP_LEGS, ChipFace } from './chip'
 import { CAP, SLIDE, TRACK, TRACK_HALF } from './knob'
 import { everyFrame, reducedMotion } from './ticker'
 
@@ -864,17 +865,22 @@ function ThermistorSymbol({ part, upright, flow }: Inner) {
   )
 }
 
-const DISPLAY_LEGS = LEG_X.map((x, pin) => (pin < 4 ? `M${x} 80V66` : `M${x}-80V-66`)).join('')
-const barNames = (upright: string, y: number) =>
-  LEG_NAMES.map((name, pin) => <text key={pin} className="value small" transform={`translate(${LEG_X[pin]} ${pin < 4 ? y : -y}) ${upright} translate(0 5)`}>{name}</text>)
+const EIGHT_LEGS = LEG_X.map((x, pin) => (pin < 4 ? `M${x} 80V66` : `M${x}-80V-66`)).join('')
+const eightNames = (names: string[], upright: string, y: number, busy?: Set<number>) =>
+  names.map((name, pin) => (
+    <g key={pin} transform={`translate(${LEG_X[pin]} ${pin < 4 ? y : -y}) ${upright}`} className={busy?.has(pin) ? 'busy' : undefined}>
+      {busy?.has(pin) && <rect x="-19.5" y="-9" width="39" height="18" rx="7" />}
+      <text className={name.length > 1 ? 'value small word' : 'value small'} y={name.length > 1 ? 4 : 5}>{name}</text>
+    </g>
+  ))
 
 function DisplayPicture({ sim, upright }: Inner) {
   return (
     <>
       <g className="plate">
-        <path d={DISPLAY_LEGS} stroke={v('copper')} strokeWidth="8" />
+        <path d={EIGHT_LEGS} stroke={v('copper')} strokeWidth="8" />
         <Tile x={-74} y={-72} w={148} h={144} />
-        {barNames(upright, 61)}
+        {eightNames(LEG_NAMES, upright, 61)}
       </g>
       <DisplayFace sim={sim} />
       {sim.over && <Smoke upright={upright} />}
@@ -886,11 +892,39 @@ function DisplaySymbol({ sim, upright }: Inner) {
   return (
     <>
       <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
-        <path className="plate" d={DISPLAY_LEGS.replaceAll('66', '58')} />
+        <path className="plate" d={EIGHT_LEGS.replaceAll('66', '58')} />
         <rect x="-72" y="-58" width="144" height="116" fill={PAPER} />
       </g>
       <g className="outlined"><Digit sim={sim} dx={15} dy={26} t={9} /></g>
-      <g className="plate">{barNames(upright, 46)}</g>
+      <g className="plate">{eightNames(LEG_NAMES, upright, 46)}</g>
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+function TimerPicture({ sim, upright }: Inner) {
+  return (
+    <>
+      <g className="plate">
+        <path d={EIGHT_LEGS} stroke={v('copper')} strokeWidth="8" />
+        <Tile x={-82} y={-72} w={164} h={144} />
+        {eightNames(CHIP_LEGS, upright, 58, busyLegs(sim))}
+      </g>
+      <ChipFace sim={sim} />
+      {sim.over && <Smoke upright={upright} />}
+    </>
+  )
+}
+
+function TimerSymbol({ sim, upright }: Inner) {
+  return (
+    <>
+      <g {...line} className={sim.over ? 'hot-symbol' : undefined}>
+        <path className="plate" d={EIGHT_LEGS.replaceAll('66', '58')} />
+        <rect x="-82" y="-58" width="164" height="116" fill={PAPER} />
+      </g>
+      <text className="value" transform={upright} y="8" style={{ fontSize: 22 }}>555</text>
+      <g className="plate">{eightNames(CHIP_LEGS, upright, 45, busyLegs(sim))}</g>
       {sim.over && <Smoke upright={upright} />}
     </>
   )
@@ -1013,11 +1047,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 
 const PICTURE = {
   battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, motor: MotorPicture,
-  capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, meter: MeterPicture,
+  capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, timer: TimerPicture, meter: MeterPicture,
 }
 const SYMBOL = {
   battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, motor: MotorSymbol,
-  capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, meter: MeterSymbol,
+  capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, timer: TimerSymbol, meter: MeterSymbol,
 }
 
 /** Shared gradients. Every theme sets their strength with its own variables. */
