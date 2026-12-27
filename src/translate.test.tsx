@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { Engine } from './circuit/engine'
-import { levels } from './levels/levels'
+import { chapters, levels } from './levels/levels'
 import { evaluate, naturalRoles } from './levels/evaluate'
 import { partText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
@@ -11,6 +11,7 @@ import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { PlayScreen } from './ui/PlayScreen'
+import { Gallery, ShareList } from './ui/PlayTools'
 import { TimeBar } from './ui/TimeBar'
 import { WinCard } from './ui/WinCard'
 
@@ -51,9 +52,13 @@ describe('browser translation', () => {
     expect(mixedTexts(<p><b translate="no">one <i>two</i></b><span>three</span></p>)).toEqual([])
   })
 
+  const expectAlone = (screens: ReactNode[]) => {
+    for (const screen of screens) expect(mixedTexts(screen)).toEqual([])
+  }
+
   it('finds every text alone in its element', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
-    const screens: ReactNode[] = [
+    expectAlone([
       <Home done={['first-light']} onInfo={nothing} />,
       ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
       <WinCard heading={ui.allDone} learned="It works." next="switch" onPlay={nothing} onClose={nothing} />,
@@ -61,6 +66,13 @@ describe('browser translation', () => {
       <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,
       ...(Object.keys(statusText) as (keyof typeof statusText)[]).map((status) => <StatusChip status={status} rate={2} />),
       ...(Object.keys(partText) as InfoTopic[]).map((topic) => <InfoCard topic={topic} view="picture" onClose={nothing} />),
+      <Gallery onOpen={nothing} />,
+      <ShareList circuit={levels[0].start} onPicture={nothing} />,
+    ])
+  })
+
+  it.each(chapters)('finds every text of "$title" alone in its element', ({ levels }) => {
+    expectAlone([
       ...levels.map((level) => <LevelScreen {...looks} level={level} next={null} allDone isLast onDone={nothing} onPlay={nothing} />),
       ...levels.map((l) => (
         <GoalRows
@@ -68,8 +80,7 @@ describe('browser translation', () => {
           marks={evaluate(l.start, l.rows).rows.map((r) => r.verdict)}
         />
       )),
-    ]
-    for (const screen of screens) expect(mixedTexts(screen)).toEqual([])
+    ])
   })
 
   it('has short whole sentences to translate', () => {

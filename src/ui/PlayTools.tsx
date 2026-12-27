@@ -22,7 +22,7 @@ function moment(circuit: Circuit): Sim {
   return engine.sim
 }
 
-function Gallery({ onOpen }: { onOpen: (c: Circuit) => void }) {
+export function Gallery({ onOpen }: { onOpen: (c: Circuit) => void }) {
   const shown = useMemo(() => examples.map((e) => ({ ...e, sim: { ...moment(e.circuit), wires: {} } })), [])
   return (
     <ul className="gallery">
@@ -76,7 +76,7 @@ interface ShowProps {
   xray: boolean
 }
 
-function ShareList({ circuit, onPicture }: { circuit: Circuit; onPicture: () => void }) {
+export function ShareList({ circuit, onPicture }: { circuit: Circuit; onPicture: () => void }) {
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState<boolean | null>(null)
   // Ready before the press, because browsers let a page copy only right after one.
