@@ -52,6 +52,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![Two timer chips and a speaker make a siren, and the tape shows its two tones](docs/siren.png)
 
+![The printed plan of a circuit board for that siren: a picture with all parts, a list of them, and both sides in their true size](docs/plan.png)
+
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
@@ -65,6 +67,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
 - **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips, speakers and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
+- **A circuit board for any circuit.** One button turns whatever is on the free table or breadboard into a task: to build the same on a circuit board of the right size. The page lays out a board of its own first, so there is always a way, and hints lead to it. The finished plan can be printed in its true size, with a list of the parts and holes 2.54 mm apart, as on a real prototyping board.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
@@ -122,6 +125,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/circuit/beat.ts` | Works out the tone of a timer chip that switches faster than those steps. |
 | `src/circuit/board.ts` | Everything one can do on the breadboard, and the schematic of a finished board. `holes.ts` next to it says which holes are joined. |
 | `src/circuit/pcb.ts` | Circuit boards: copper on a grid, footprints, finding a way for a line, and the comparison with the schematic. |
+| `src/circuit/design.ts` | Lays out a board for any circuit: places the parts, and finds a line for every connection. |
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
 | `src/ui/sound.ts` | The tones of buzzers and speakers, and the clicks. Browsers allow sound only after a click or a key press. |
@@ -133,6 +137,8 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/stars.ts` | The second problems of levels, with other goals or limits. |
 | `src/levels/puzzle.ts` | Puts a broken circuit and its level into a link, and checks what comes out of one. |
 | `src/levels/examples.ts` | The examples of free play. |
+| `src/levels/maker.ts` | Turns somebody's own circuit into a level with a circuit board. |
+| `src/ui/PrintSheet.tsx` | The plan of a circuit board on paper, in millimeters. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |
 | `src/progress.ts` | Packs the solved levels into a link. It counts on the fixed numbers in `src/levels/numbers.ts`. |
 | `src/worker.ts` | The service worker: what is kept, and when the copy is used. `vite.config.ts` gives it the list of files. |

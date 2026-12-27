@@ -375,7 +375,7 @@ export function SensorBody({ part, upright }: { part: Part; upright: string }) {
       <path d="M-15-9H8A4.5 4.5 0 0 1 8 0H-8A4.5 4.5 0 0 0-8 9H15" stroke={v('sensor-track')} strokeWidth="4.5" fill="none" strokeLinecap="round" />
       <circle r="19" fill={SHADE} />
       <circle className="shadow" r="19" fill={NIGHT} opacity={0.55 * (1 - part.shine!)} />
-      <g transform={`translate(-31 -17) ${upright}`}><Sky shine={part.shine!} /></g>
+      <g className="around" transform={`translate(-31 -17) ${upright}`}><Sky shine={part.shine!} /></g>
     </>
   )
 }
@@ -454,7 +454,7 @@ export function ThermistorBody({ part, upright }: { part: Part; upright: string 
         <circle cy="7.5" r="4.2" fill={HOT} />
         <path d={`M0 7V${(4 - 13 * part.heat!).toFixed(1)}`} stroke={HOT} strokeWidth="4" strokeLinecap="round" />
       </g>
-      <g transform={`translate(-31 -17) ${upright}`}><Climate heat={part.heat!} /></g>
+      <g className="around" transform={`translate(-31 -17) ${upright}`}><Climate heat={part.heat!} /></g>
     </>
   )
 }

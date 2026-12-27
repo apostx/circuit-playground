@@ -80,6 +80,9 @@ export const ui = {
   copyLink: 'Copy the link',
   copied: 'Link copied',
   savePicture: 'Save a picture',
+  makeBoard: 'Make a circuit board from this',
+  ownDone: 'Your own circuit board!',
+  print: 'Print the plan',
   badLink: 'This link does not work.',
   deeper: 'More details',
   pin: 'contact',
@@ -205,6 +208,26 @@ export const lightText = {
   fading: 'fades out',
   flash: 'flashes once',
   blink: 'blinks',
+}
+
+/** What to do before a circuit can become a circuit board. */
+export const obstacleText = {
+  loose: 'Connect some parts first.',
+  noBattery: 'Connect a battery first.',
+  batteries: 'A circuit board has room for one battery.',
+  hot: 'Something overheats. Repair that first.',
+  tooBig: 'There are too many parts for one circuit board.',
+}
+
+/** The printed plan of a circuit board. */
+export const printText = {
+  title: 'My circuit board',
+  parts: 'Parts',
+  above: 'Side with the parts',
+  below: 'Other side, seen from below',
+  ruler: 'Print at 100 %. This line must be 5 cm long.',
+  holes: 'The holes are 2.54 mm apart, as on most prototyping boards.',
+  legs: 'If the legs of a part do not reach its holes, connect them with short wires.',
 }
 
 export const tintText = { red: '(red)', yellow: '(yellow)', green: '(green)', blue: '(blue)' }

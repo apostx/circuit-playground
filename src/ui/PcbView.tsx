@@ -175,15 +175,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
       {b.sides === 2 && <g className="other-side">{copper(side === 0 ? 1 : 0)}</g>}
       {copper(side)}
 
-      <g className="silk">
-        {placed.map(({ part, body, half }) =>
-          part.type === 'battery' || part.type === 'relay' || part.type === 'meter' ? null
-            : part.type === 'lamp' || part.type === 'led' || part.type === 'buzzer' || part.type === 'speaker' || part.type === 'motor' || part.type === 'sensor' || part.type === 'thermistor' ? <circle key={part.id} cx={body.x} cy={body.y} r={{ lamp: 21, led: 18, buzzer: 20, speaker: 22, motor: 24, sensor: 19, thermistor: 19 }[part.type]} />
-              : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
-        )}
-        {circuit.parts.map((p) => isPolar(p.type) && p.type !== 'meter' && p.type !== 'diode' && <Polarity key={p.id} part={p} b={b} />)}
-        {circuit.parts.map((p) => p.type === 'transistor' && <LegNames key={p.id} part={p} b={b} />)}
-      </g>
+      <Silk circuit={circuit} placed={placed} />
 
       {check?.rats.map(({ net, from, to }) => {
         const [p, q] = [positionOf(b, from), positionOf(b, to)]
@@ -230,7 +222,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
           const label = formatValue(part)
           const tall = half.x < half.y || !!beside
           const spot = beside ?? (tall ? { x: body.x + half.x + 5, y: body.y + 4 } : { x: body.x, y: body.y + half.y + 11 })
-          return label && <text key={part.id} className="value on-board" {...spot} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>
+          return label && <text key={part.id} className={`value on-board ${part.type}`} {...spot} style={tall ? { textAnchor: 'start' } : undefined}>{label}</text>
         })}
         {/* The cables pass over the parts, so both probes stay in reach. */}
         {placed.filter(({ part }) => part.type === 'meter').map(({ part, own, leads }) => (
@@ -240,6 +232,22 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
           </g>
         ))}
       </g>
+    </g>
+  )
+}
+
+/** What is printed on the side with the parts: where they stand, and which way around. */
+export function Silk({ circuit, placed }: { circuit: Circuit; placed: (Pick<Placement, 'body' | 'half'> & { part: Part })[] }) {
+  const b = circuit.pcb!
+  return (
+    <g className="silk">
+      {placed.map(({ part, body, half }) =>
+        part.type === 'battery' || part.type === 'relay' || part.type === 'meter' ? null
+          : part.type === 'lamp' || part.type === 'led' || part.type === 'buzzer' || part.type === 'speaker' || part.type === 'motor' || part.type === 'sensor' || part.type === 'thermistor' ? <circle key={part.id} cx={body.x} cy={body.y} r={{ lamp: 21, led: 18, buzzer: 20, speaker: 22, motor: 24, sensor: 19, thermistor: 19 }[part.type]} />
+            : <rect key={part.id} x={body.x - half.x - 2} y={body.y - half.y - 2} width={2 * half.x + 4} height={2 * half.y + 4} rx="4" />,
+      )}
+      {circuit.parts.map((p) => isPolar(p.type) && p.type !== 'meter' && p.type !== 'diode' && <Polarity key={p.id} part={p} b={b} />)}
+      {circuit.parts.map((p) => p.type === 'transistor' && <LegNames key={p.id} part={p} b={b} />)}
     </g>
   )
 }

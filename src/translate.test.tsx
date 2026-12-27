@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { Engine } from './circuit/engine'
 import { chapters, levels } from './levels/levels'
 import { evaluate, naturalRoles } from './levels/evaluate'
+import { examples } from './levels/examples'
+import { ownLevel } from './levels/maker'
 import { stars } from './levels/stars'
-import { partText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
+import { obstacleText, partText, printText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
 import { ArriveCard, DevicesCard } from './ui/Devices'
@@ -14,6 +16,7 @@ import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { PlayScreen } from './ui/PlayScreen'
 import { Gallery, ShareList } from './ui/PlayTools'
+import { PrintSheet } from './ui/PrintSheet'
 import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
 import { StarScreen } from './ui/Star'
 import { TimeBar } from './ui/TimeBar'
@@ -64,6 +67,7 @@ describe('browser translation', () => {
 
   it('finds every text alone in its element', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
+    const own = ownLevel(examples[0].circuit)!
     expectAlone([
       <Home done={['first-light', 'main-switch', 'rails']} stars={['rails']} onInfo={nothing} />,
       ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
@@ -82,6 +86,10 @@ describe('browser translation', () => {
       <DevicesCard progress={{ done: ['switch'], repairs: 2, stars: [] }} install={nothing} onClose={nothing} />,
       ...[['switch'], []].map((done) => <ArriveCard progress={{ done, repairs: 2, stars: ['rails'] }} onAdd={nothing} onClose={nothing} />),
       <ShareList circuit={levels[0].start} onPicture={nothing} />,
+      <ShareList circuit={own.designs![0]} onPicture={nothing} />,
+      <LevelScreen {...looks} level={own} own next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
+      <WinCard heading={ui.ownDone} learned={own.learned} next={null} board={own.designs![0]} onPlay={nothing} onClose={nothing} />,
+      <PrintSheet circuit={own.designs![0]} />,
     ])
   })
 
@@ -103,7 +111,7 @@ describe('browser translation', () => {
 
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), printText.ruler, printText.holes, printText.legs, ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)

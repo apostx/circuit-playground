@@ -39,6 +39,8 @@ export interface Level {
   /** Part explained before the first try, because it appears here for the first time. */
   introduces?: InfoTopic
   hint?: Hint
+  /** Solutions of a level that is not among those of the map. */
+  designs?: Circuit[]
 }
 
 export interface Chapter {

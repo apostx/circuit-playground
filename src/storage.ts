@@ -17,7 +17,8 @@ function read(name: string): unknown {
 
 function write(name: string, value: unknown) {
   try {
-    localStorage.setItem(PREFIX + name, JSON.stringify(value))
+    if (value === undefined) localStorage.removeItem(PREFIX + name)
+    else localStorage.setItem(PREFIX + name, JSON.stringify(value))
   } catch {
     // Nothing to do: progress lasts until the tab closes.
   }
@@ -42,6 +43,18 @@ export const saveIntroduced = (part: string) => remember('introduced', part)
 
 export const loadCircuit = (name: string): Circuit | null => parseCircuit(read(`circuit:${name}`))
 export const saveCircuit = (name: string, circuit: Circuit) => write(`circuit:${name}`, circuit)
+
+/** Boards made from somebody's own circuits: the last ones are kept, each under the name of its circuit. */
+const MOST_BOARDS = 12
+
+export function openOwn(name: string, start: Circuit) {
+  const names = [name, ...readList('boards').filter((other) => other !== name)]
+  write('boards', names.slice(0, MOST_BOARDS))
+  for (const old of names.slice(MOST_BOARDS)) write(`circuit:${old}`, undefined)
+  // A later version of the page may lay out the same circuit on another board.
+  const { pcb } = loadCircuit(name) ?? {}
+  if (pcb && (pcb.cols !== start.pcb!.cols || pcb.rows !== start.pcb!.rows)) saveCircuit(name, start)
+}
 
 /** Puts a circuit on a bench of its own, unless exactly this one is there already and somebody has worked on it. */
 export function openBench(name: string, key: string, circuit: Circuit) {

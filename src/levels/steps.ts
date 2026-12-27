@@ -6,7 +6,7 @@ import { covered, end, endNode, HOLE, holePosition, isStiff, pinNode, plugged, S
 import { addToPcb, canTouch, checkPcb, cut, draw, etch, extend, hasMetal, middleOf, moveOnPcb, netsOf, positionOf, runsOf, turnOf, turnOnPcb, type Check, type Rat, type Side } from '../circuit/pcb'
 import { isPolar, key, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
 import { stockLeft, type Level } from './levels'
-import { solutions } from './solutions'
+import { designsOf } from './solutions'
 
 /** One thing to do with the hands that brings the circuit closer to a solution. */
 export type Step =
@@ -233,7 +233,7 @@ const HIDDEN = 200
 
 function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean): Step | null {
   const metal = metalOf(c)
-  const designs = solutions[level.id](level).map((s): Circuit => {
+  const designs = designsOf(level).map((s): Circuit => {
     const { wires } = s.board ? schematicOf(s) : s
     // Parts that only lie around are not worth a hint.
     return { wires, parts: s.parts.filter((p) => wires.some((w) => w.a.part === p.id || w.b.part === p.id)) }
@@ -379,7 +379,7 @@ const ASIDE: Point[] = [-160, -100, -40, 0, 40, 100, 160].flatMap((x) => [-160, 
 
 function stepOnPcb(level: Level, c: Circuit): Step | null {
   const b = c.pcb!
-  const [design] = solutions[level.id](level)
+  const [design] = designsOf(level)
   const plan = level.plan ?? schematicOf(design)
   const place = (id: string) => design.parts.find((p) => p.id === id)?.pads
 

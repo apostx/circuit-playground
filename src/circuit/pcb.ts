@@ -290,15 +290,42 @@ function roomOf(b: Pcb, type: PartType, pads: number[]) {
   return { x: middle.x + dx * PITCH, y: middle.y + dy * PITCH, w: (upright ? across : along) * PITCH, h: (upright ? along : across) * PITCH }
 }
 
-function overlaps(b: Pcb, type: PartType, pads: number[], other: Part): boolean {
+/** Enough for the value below a part. */
+export const AIR = 0.8
+
+function overlaps(b: Pcb, type: PartType, pads: number[], other: Part, air = 0): boolean {
   const [p, q] = [roomOf(b, type, pads), roomOf(b, other.type, other.pads!)]
-  return Math.abs(p.x - q.x) < p.w + q.w && Math.abs(p.y - q.y) < p.h + q.h
+  return Math.abs(p.x - q.x) < p.w + q.w && Math.abs(p.y - q.y) < p.h + q.h + air * PITCH
 }
 
 /** Whether a part would stand too far over the edge of the board. */
 function overhangs(b: Pcb, type: PartType, pads: number[]): boolean {
   const { x, y, w, h } = roomOf(b, type, pads)
   return Math.abs(x) + w > ((b.cols - 1) / 2 + EDGE) * PITCH || Math.abs(y) + h > ((b.rows - 1) / 2 + EDGE) * PITCH
+}
+
+/** A place for a part: its pads, and the room it takes up, measured in grid steps from the middle of the board. */
+export interface Spot {
+  pads: number[]
+  x: number
+  y: number
+  /** Half of its width and height. */
+  w: number
+  h: number
+}
+
+/** Every place on an empty board where a part of this type can stand. The cable of the battery ends at the upper edge. */
+export function freeSpots(b: Pcb, type: PartType): Spot[] {
+  const spots: Spot[] = []
+  for (const turn of type === 'battery' ? ([0] as const) : ([0, 90, 180, 270] as const)) {
+    for (let point = 0; point < (type === 'battery' ? b.cols : pointsOf(b)); point++) {
+      const pads = padsAt(b, type, colOf(b, point), rowOf(b, point), turn)
+      if (!pads || overhangs(b, type, pads)) continue
+      const { x, y, w, h } = roomOf(b, type, pads)
+      spots.push({ pads, x: x / PITCH, y: y / PITCH, w: w / PITCH, h: h / PITCH })
+    }
+  }
+  return spots
 }
 
 /** Whether saved pads really form this part. */
@@ -310,7 +337,7 @@ export const validPads = (b: Pcb, part: Part): boolean => {
 }
 
 /** The free place nearest to a point for the middle of a part. */
-function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self?: string): number[] | null {
+function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self?: string, air = 0): number[] | null {
   const b = c.pcb!
   const others = c.parts.filter((p) => p.id !== self && p.pads)
   let best: number[] | null = null
@@ -320,7 +347,7 @@ function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < b.cols; col++) {
       const pads = padsAt(b, type, col, row, turn)
-      if (!pads || overhangs(b, type, pads) || others.some((p) => overlaps(b, type, pads, p))) continue
+      if (!pads || overhangs(b, type, pads) || others.some((p) => overlaps(b, type, pads, p, air))) continue
       const middle = middleOf(b, pads)
       const distance = Math.hypot(middle.x - at.x, middle.y - at.y)
       if (distance < bestDistance) {
@@ -390,7 +417,7 @@ export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit,
     return { ...c, parts: [...c.parts, { ...part, ...home(c, part, source), tips: [-1, -1] }] }
   }
   const place = at ?? { x: 0, y: 0 }
-  const pads = nearestPads(c, type, 0, place) ?? (type === 'battery' ? null : nearestPads(c, type, 90, place))
+  const pads = (at ? null : nearestPads(c, type, 0, place, undefined, AIR)) ?? nearestPads(c, type, 0, place) ?? (type === 'battery' ? null : nearestPads(c, type, 90, place))
   if (!pads) return c
   const part = planned ?? newPart(c, type)
   return etch([...c.parts, { ...part, ...home(c, part, source), pads }], c.pcb!)

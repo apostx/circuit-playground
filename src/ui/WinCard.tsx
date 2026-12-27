@@ -1,8 +1,10 @@
+import type { Circuit } from '../circuit/types'
 import { ui } from '../texts'
 import { STAR } from '../levels/stars'
 import { Close, Flask, Next, Star } from './Icons'
 import { Medal } from './Medal'
-import { Mini } from './Mini'
+import { Mini, MiniTopic } from './Mini'
+import { PrintButton } from './PrintSheet'
 
 interface Props {
   heading?: string
@@ -12,6 +14,8 @@ interface Props {
   repair?: { chapter: number; count: number; onNext: () => void; next?: string }
   /** The star of the level, or the next one after a star. */
   star?: { won: boolean; open?: string; next?: string | null }
+  /** An own circuit board that is ready to be printed. */
+  board?: Circuit
   learned: string
   next: string | null
   onPlay: () => void
@@ -21,16 +25,18 @@ interface Props {
 /** A star that is won. */
 export const BigStar = () => <span className="big-star"><Star /></span>
 
-export function WinCard({ heading, completes, repair, star, learned, next, onPlay, onClose }: Props) {
+export function WinCard({ heading, completes, repair, star, board, learned, next, onPlay, onClose }: Props) {
   return (
     <section className="win" role="status">
-      <div className="win-lamp">{repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : star?.won && completes === undefined ? <BigStar /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
+      <div className="win-lamp">{board ? <MiniTopic topic="pcb" view="picture" /> : repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : star?.won && completes === undefined ? <BigStar /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
       <div className="win-text">
         {heading && <strong>{heading}</strong>}
         <p>{learned}</p>
       </div>
       <div className="win-buttons">
-        {repair
+        {board
+          ? <PrintButton circuit={board} className="primary"><span>{ui.print}</span></PrintButton>
+          : repair
           ? <button type="button" className="primary" onClick={repair.onNext}><span>{repair.next ?? ui.nextRepair}</span><Next /></button>
           : star?.next !== undefined
           ? <a className="primary" href={star.next ? `#${STAR}${star.next}` : '#'}><span>{star.next ? ui.nextStar : ui.map}</span><Next /></a>
