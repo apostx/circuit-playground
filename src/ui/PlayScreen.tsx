@@ -11,6 +11,7 @@ import { HistoryButtons, StatusChip } from './Extras'
 import { Copper, Holes, Table } from './Icons'
 import type { ScreenProps } from './LevelScreen'
 import { isAudible, useSound } from './sound'
+import { Free } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
 import { Tray } from './Tray'
@@ -69,6 +70,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
   const none = (type: PartType) => full || (pcb ? addToPcb(circuit, type) === circuit : board && noRoom(circuit, type))
 
   return (
+    <Free value>
     <main className={`screen play ${view}`}>
       <TopBar title={ui.play} view={view} onView={onView} play {...(board && { xray, onXray })} {...(pcb && { side, onSide: setSide })}>
         <nav className="switcher">
@@ -94,5 +96,6 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         onAdd={(t) => bench.current?.add(t)} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
       />
     </main>
+    </Free>
   )
 }

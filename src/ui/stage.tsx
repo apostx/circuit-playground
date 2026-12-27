@@ -1,12 +1,12 @@
-import { useLayoutEffect, useState, type ReactNode, type RefObject } from 'react'
-import { flipPart, setMode, setShine, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flipPart, nextTint, setMode, setShine, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
 import { partSim, type Sim } from '../circuit/simulate'
-import { isPolar, type Circuit, type Part } from '../circuit/types'
+import { isPolar, type Circuit, type Part, type Tint } from '../circuit/types'
 import { ui } from '../texts'
-import { formatValue, type View } from '../parts/art'
+import { formatValue, tintClass, type View } from '../parts/art'
 import { Flip, Minus, Moon, Plus, Sun, Unscrew } from './Icons'
 
 const MAX_SCALE = 1.7
@@ -88,6 +88,20 @@ export function useSize(box: RefObject<HTMLDivElement | null>): Size {
   return size
 }
 
+/** Where the last tap ended. */
+const tapped = { x: -1, y: -1 }
+if (typeof addEventListener === 'function') addEventListener('pointerup', (e) => Object.assign(tapped, { x: e.clientX, y: e.clientY }), true)
+
+/** The tools for whatever is selected. When they appear right where somebody has just tapped, a second quick tap goes through them. */
+export function Toolbar({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const { left, right, top, bottom } = bar.current!.getBoundingClientRect()
+    if (tapped.x >= left && tapped.x <= right && tapped.y >= top && tapped.y <= bottom) bar.current!.classList.add('under')
+  }, [])
+  return <div ref={bar} className="toolbar" role="toolbar">{children}</div>
+}
+
 export function Tool({ label, children, onClick, disabled, pressed }: { label: string; children: ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
   return <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}>{children}</button>
 }
@@ -136,11 +150,18 @@ export const KnobSlider = ({ part, onTurn }: { part: Part; onTurn: (knob: number
 export const ShineSlider = ({ part, onShine }: { part: Part; onShine: (shine: number) => void }) =>
   <span className="shine"><Moon /><Slider value={part.shine!} label={ui.shine} onSlide={onShine} /><Sun /></span>
 
+/** In free play, everything about a part can be changed. In a level, the color of an LED belongs to the problem. */
+export const Free = createContext(false)
+
+export const Swatch = ({ tint }: { tint?: Tint }) => <span className={`swatch ${tintClass(tint) ?? ''}`} />
+
 /** Everything one can change on the part itself, the same on every kind of bench. */
 export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circuit; part: Part; onEdit: (c: Circuit) => void; onOperate?: (c: Circuit) => void }) {
   const value = valueOf(part)
+  const free = useContext(Free)
   return (
     <>
+      {free && part.type === 'led' && <Tool label={ui.recolor} onClick={() => onEdit(nextTint(circuit, part.id))}><Swatch tint={part.tint} /></Tool>}
       {value && (
         <>
           <Tool label={ui.less} disabled={value.value === value.values[0]} onClick={() => onEdit(stepValue(circuit, part.id, -1))}><Minus /></Tool>

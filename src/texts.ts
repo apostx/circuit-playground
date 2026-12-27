@@ -31,6 +31,7 @@ export const ui = {
   flip: 'Turn around',
   turnKnob: 'Turn the knob',
   shine: 'Change the light on the sensor',
+  recolor: 'Change the color',
   measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
   noSmoke: 'Nothing overheats',
@@ -83,6 +84,7 @@ export const reasonText = {
   overload: 'Too much current. A resistor can limit it.',
   reversed: 'The LED is connected backwards.',
   gap: 'The circuit is open here.',
+  held: 'Another LED keeps the voltage too low for this one.',
   bypass: 'The electric current found another path.',
   tooDim: 'This light is too dim.',
   tooBright: 'This light is too bright.',
@@ -125,6 +127,8 @@ export const lightText = {
   flash: 'flashes once',
   blink: 'blinks',
 }
+
+export const tintText = { red: '(red)', yellow: '(yellow)', green: '(green)', blue: '(blue)' }
 
 export const soundText = { silent: 'silent', beeps: 'beeps', quiet: 'beeps quietly', loud: 'beeps loudly', pulses: 'beeps on and off' }
 
@@ -194,7 +198,7 @@ export const partText = {
     'LED',
     'An LED is a small light that needs very little current. Current can pass through it in only one direction.',
     'Turn the LED around. Now it blocks the current and stays dark.',
-    'The + leg of the LED must face the + side of the battery. An LED also needs a resistor in its path. Without one, too much current flows and destroys the LED.',
+    'The + leg of the LED must face the + side of the battery. An LED also needs a resistor in its path. Without one, too much current flows and destroys the LED. The color decides how much voltage it needs: about 2 V for red and about 3 V for blue.',
   ),
   buzzer: explain(
     'Buzzer',

@@ -1,6 +1,8 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
-import { DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, POTENTIOMETER, RELAY, TRANSISTOR, sensorOhms, type Circuit, type Part } from './types'
+import {
+  DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, LED_VOLTS, POTENTIOMETER, RELAY, TINTS, TRANSISTOR, sensorOhms, type Circuit, type Part, type Tint,
+} from './types'
 
 export const BATTERY_VOLTS = 4.5
 export const BATTERY_OHMS = 0.1
@@ -26,9 +28,8 @@ const OPEN_OHMS = 5e5
 /** More than this between the two contacts comes from a battery and spoils the measurement. */
 const DISTURBING_VOLTS = 0.001
 
-// Red LED: about 1.9 V at 10 mA, plus the resistance of the chip and its legs.
+// The color of an LED decides which voltage it needs. The resistance of the chip and its legs comes on top.
 const LED_NVT = 0.05
-const LED_IS = 0.01 * Math.exp(-1.9 / LED_NVT)
 const LED_SERIES_OHMS = 8
 // The electronics inside a buzzer need about 2 V to start, and current gets in only from the + side. That is close enough to an LED.
 const BUZZER_OHMS = 130
@@ -109,7 +110,7 @@ interface Diode {
 }
 
 const diode = (nvt: number, is: number): Diode => ({ nvt, is, critical: nvt * Math.log(nvt / (Math.SQRT2 * is)) })
-const LED = diode(LED_NVT, LED_IS)
+const LED = Object.fromEntries(TINTS.map((tint) => [tint, diode(LED_NVT, 0.01 * Math.exp(-LED_VOLTS[tint] / LED_NVT))])) as Record<Tint, Diode>
 const SILICON = diode(BJT_VT, BJT_IS)
 
 interface Junction {
@@ -240,7 +241,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
       const mid = n++
       add(a, mid, 1 / seriesOhms(p))
       oneWay.push({ part: p, a, mid })
-      junctionOf(p.id, mid, b, LED, 1, LED_LEAK)
+      junctionOf(p.id, mid, b, LED[p.tint ?? 'red'], 1, LED_LEAK)
     } else if (p.type === 'transistor') {
       const inner = n++
       const [collector, emitter] = [pin(p, TRANSISTOR.collector), pin(p, TRANSISTOR.emitter)]

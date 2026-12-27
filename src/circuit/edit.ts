@@ -2,7 +2,7 @@ import { nearestFree, shapeOf, type Box } from './geometry'
 import { HOLE, isHole, plugged } from './holes'
 import { etch, isPcb, validPads, validTips } from './pcb'
 import {
-  BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, POTENTIOMETER_VALUES, RESISTOR_VALUES, sameTerminal,
+  BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, POTENTIOMETER_VALUES, RESISTOR_VALUES, sameTerminal, TINTS,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
 } from './types'
 
@@ -115,6 +115,10 @@ export function valueOf(part: Part): { value: number; values: number[] } | null 
   return null
 }
 
+/** Gives an LED the next color. */
+export const nextTint = (c: Circuit, id: string): Circuit =>
+  updatePart(c, id, (p) => ({ ...p, tint: TINTS[(TINTS.indexOf(p.tint ?? 'red') + 1) % TINTS.length] }))
+
 export const stepValue = (c: Circuit, id: string, by: 1 | -1): Circuit =>
   updatePart(c, id, (p) => {
     const v = valueOf(p)
@@ -153,6 +157,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (p.type === 'potentiometer' && !(POTENTIOMETER_VALUES.includes(p.ohms as number) && isShare(p.knob))) return null
     if (p.type === 'sensor' && !isShare(p.shine)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
+    if (p.tint !== undefined && !(p.type === 'led' && TINTS.includes(p.tint))) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
     if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== shapeOf(p.type).pins.length || !p.holes.every(isHole) : p.holes) return null
     if (pcb ? !(p.type === 'meter' ? validTips(p, parts) : validPads(pcb, p)) : p.pads || p.tips) return null

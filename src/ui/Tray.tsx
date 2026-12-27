@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import type { PartType } from '../circuit/types'
+import type { PartType, Tint } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import type { View } from '../parts/art'
 import { Question } from './Icons'
@@ -12,6 +12,7 @@ export interface TrayItem {
   /** The value of the next resistor or capacitor, when a plan asks for one. */
   ohms?: number
   uf?: number
+  tint?: Tint
   unmarked?: boolean
 }
 
@@ -78,7 +79,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
 
   return (
     <div className="tray" role="group" aria-label={ui.tray}>
-      {items.map(({ type, left, ohms, uf, unmarked }) => {
+      {items.map(({ type, left, ohms, uf, tint, unmarked }) => {
         const name = partText[type].name
         const empty = left !== undefined && left <= 0
         return (
@@ -89,7 +90,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
               // Pointers are handled above; a click without one comes from the keyboard.
               onClick={(e) => e.detail === 0 && onAdd(type)}
             >
-              <Mini type={type} view={view} ohms={ohms} uf={uf} unmarked={unmarked} light={type === 'lamp' || type === 'led' || type === 'buzzer' ? 'bright' : 'dark'} />
+              <Mini type={type} view={view} ohms={ohms} uf={uf} tint={tint} unmarked={unmarked} light={type === 'lamp' || type === 'led' || type === 'buzzer' ? 'bright' : 'dark'} />
               <span className={name.length > 10 ? 'long' : undefined}>{name}</span>
               {left !== undefined && left > 1 && <b className="count" translate="no">{`${left}×`}</b>}
             </button>

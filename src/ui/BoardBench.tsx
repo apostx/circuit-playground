@@ -12,7 +12,7 @@ import { onKnob, turnTowards } from '../parts/knob'
 import { FIRM, LOOSE, PullHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, toPicture, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
-import { Backdrop, fit, PartTools, stateOf, Tool, useSize } from './stage'
+import { Backdrop, fit, PartTools, stateOf, Tool, Toolbar, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -353,18 +353,18 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       <p className="unseen" role="status">{hover === cursor ? `${holeName(cursor)} ${contents(cursor)}` : ''}</p>
 
       {!gesture && selectedPart && (
-        <div className="toolbar" role="toolbar">
+        <Toolbar>
           <PartTools circuit={circuit} part={selectedPart} onEdit={edit} onOperate={onOperate} />
           {!isBeside(selectedPart.type) && <Tool label={ui.rotate} onClick={() => edit(turnOnBoard(circuit, selectedPart.id))}><Rotate /></Tool>}
           <Tool label={ui.remove} onClick={() => remove(selectedPart.id)}><Trash /></Tool>
           <Tool label={ui.about} onClick={() => onInfo(selectedPart.type)}><Question /></Tool>
-        </div>
+        </Toolbar>
       )}
       {!gesture && selectedWire && (
-        <div className="toolbar" role="toolbar">
+        <Toolbar>
           <Tool label={ui.pull} onClick={() => remove(selectedWire.id)}><Trash /></Tool>
           <Tool label={ui.about} onClick={() => onInfo('wire')}><Question /></Tool>
-        </div>
+        </Toolbar>
       )}
     </div>
   )

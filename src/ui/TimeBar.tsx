@@ -1,7 +1,7 @@
 import { TAPE_SECONDS, type Engine } from '../circuit/engine'
 import type { Circuit } from '../circuit/types'
 import { ui } from '../texts'
-import { glow } from '../parts/art'
+import { glow, tintClass } from '../parts/art'
 import { Pause, Play, Turtle } from './Icons'
 import type { Pace } from './useSim'
 
@@ -28,7 +28,7 @@ export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
           {lights.map((id, i) => {
             const seen = samples.filter((s) => s.t >= time - TAPE_SECONDS)
             const top = seen.map((s) => `L${x(s.t)} ${(HEIGHT - 2 - Math.min(1, glow(s.light[i] ?? 0)) * (HEIGHT - 5)).toFixed(1)}`).join('')
-            const type = circuit.parts.find((p) => p.id === id)?.type
+            const part = circuit.parts.find((p) => p.id === id)
             return (
               <div key={id} className="tape">
                 {badges?.[id] !== undefined && <b translate="no">{badges[id]}</b>}
@@ -36,7 +36,7 @@ export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
                   {Array.from({ length: TAPE_SECONDS + 1 }, (_, n) => (
                     <path key={n} className="second" d={`M${x(Math.floor(time) - n)} 0V${HEIGHT}`} />
                   ))}
-                  {seen.length > 1 && <path className={`light ${type}`} d={`M${x(seen[0].t)} ${HEIGHT - 2}${top}V${HEIGHT - 2}Z`} />}
+                  {seen.length > 1 && <path className={`light ${part?.type} ${tintClass(part?.tint) ?? ''}`} d={`M${x(seen[0].t)} ${HEIGHT - 2}${top}V${HEIGHT - 2}Z`} />}
                 </svg>
               </div>
             )

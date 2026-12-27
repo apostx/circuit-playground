@@ -7,7 +7,7 @@ import { PART_TYPES, type Circuit, type PartType } from '../circuit/types'
 import { reducedMotion } from '../parts/ticker'
 import { reasonText, ui, type InfoTopic } from '../texts'
 import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type Verdict } from '../levels/evaluate'
-import { chapterOf, hasStates, levels, stockLeft, type Level } from '../levels/levels'
+import { chapterOf, hasStates, levels, stockLeft, tintsOf, type Level } from '../levels/levels'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { chapterColor } from '../theme'
 import type { BenchHandle } from './Bench'
@@ -67,7 +67,7 @@ type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
 export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
-  const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked), [level])
+  const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
     if (!introduces || wasIntroduced(introduces)) return
     saveIntroduced(introduces)
@@ -200,7 +200,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const copper = !!level.start.pcb
   const layout = copper && !!level.plan
   const showSafe = layout ? reason === 'overload' : (levels.indexOf(level) >= 3 && !!level.stock.battery) || safe === 'fail'
-  const timedLevel = !!(level.stock.capacitor || level.stock.relay)
+  const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
   const cells = rows.length + (layout ? 2 : 0) + Number(showSafe) + 1
   const planCells = !level.plan ? 0 : cells <= 4 ? 2 : 1
@@ -212,7 +212,8 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
     const left = stockLeft(level, shown, type)
     // An empty tile keeps the value it had.
     const planned = spare(shown, type, level.plan?.parts) ?? (left > 0 ? undefined : level.plan?.parts.findLast((p) => p.type === type))
-    return { type, left, ohms: planned?.ohms, uf: planned?.uf, unmarked: !!spare(shown, type, kept) }
+    const back = spare(shown, type, kept)
+    return { type, left, ohms: planned?.ohms, uf: planned?.uf, tint: back?.tint, unmarked: back?.unmarked }
   })
   const placed = (copper || !!level.plan) && items.every((item) => item.left <= 0)
   const drawing = copper && placed
@@ -224,7 +225,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
-        <GoalRows rows={rows} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
+        <GoalRows rows={rows} tints={tintsOf(level)} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
         <button type="button" className={`primary test${(cells + planCells) % 2 ? ' wide' : ''}${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
           <Play /><span>{ui.test}</span>
         </button>

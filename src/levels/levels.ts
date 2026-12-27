@@ -1,4 +1,4 @@
-import type { Circuit, Part, PartType, Pcb, Pin, Rotation, Wire } from '../circuit/types'
+import type { Circuit, Part, PartType, Pcb, Pin, Rotation, Tint, Wire } from '../circuit/types'
 import { end, hole } from '../circuit/holes'
 import { crack, draw, etch, extend, padsAt, pointAt } from '../circuit/pcb'
 import type { InfoTopic } from '../texts'
@@ -986,6 +986,78 @@ export const chapters: Chapter[] = [
     ],
   },
   {
+    title: 'Colored LEDs',
+    levels: [
+      {
+        id: 'weak-blue',
+        title: 'Weak blue light',
+        task: 'The blue LED must be as bright as the red one.',
+        learned: 'A blue LED needs about 3 V, a red one only 2 V. So the blue one needs a smaller resistor.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 20, 90), part('r1', 'resistor', -40, -140, 0, { ohms: 100 }), part('d1', 'led', 80, 20, 90, { tint: 'red' }),
+            part('r2', 'resistor', 140, -200, 0, { ohms: 220 }), part('d2', 'led', 260, 20, 90, { tint: 'blue' }),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 'b1.0 r2.0', 'r2.1 d2.0', 'd2.1 d1.1'),
+        },
+        stock: { battery: 1, resistor: 2, led: 2 },
+        rows: [{ leds: ['bright', 'bright'] }],
+      },
+      {
+        id: 'own-resistor',
+        title: 'Not for two',
+        task: 'The blue LED stays dark. Make both LEDs light up.',
+        learned: 'The red LED held the voltage at 2 V, and that is too little for blue. So each LED needs its own resistor.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 20, 90), part('r1', 'resistor', -80, -140, 0, { ohms: 100 }),
+            part('d1', 'led', 80, 20, 90, { tint: 'red' }), part('d2', 'led', 260, 20, 90, { tint: 'blue' }),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 'd1.0 d2.0', 'd2.1 d1.1'),
+        },
+        stock: { battery: 1, resistor: 2, led: 2 },
+        rows: [{ leds: ['lit', 'lit'] }],
+      },
+      {
+        id: 'stop-and-go',
+        title: 'Stop and go',
+        task: 'Press the button for red. Let it go for green.',
+        learned: 'The red LED needs less voltage than the green one. So it takes the whole current, and the green one goes out.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 20, 90), part('r1', 'resistor', -80, -140, 0, { ohms: 100 }),
+            part('d1', 'led', 80, 60, 90, { tint: 'red' }), part('d2', 'led', 260, 20, 90, { tint: 'green' }),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 d2.0', 'd2.1 b1.1'),
+        },
+        stock: { battery: 1, button: 1, resistor: 1, led: 2 },
+        rows: [
+          { buttons: [false], leds: ['dark', 'lit'] },
+          { buttons: [true], leds: ['lit', 'dark'] },
+        ],
+      },
+      {
+        id: 'rising-lights',
+        title: 'Rising lights',
+        task: 'Turn the knob. The LEDs must light up one by one.',
+        learned: 'The knob sets the voltage. Red lights up at 2 V, green follows, and blue comes last.',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, 40, 90), part('v1', 'potentiometer', -140, -40, 270, { ohms: 100, knob: 0 }), part('r1', 'resistor', 20, -120, 0, { ohms: 100 }),
+            part('d1', 'led', 180, -120, 0, { tint: 'red' }), part('d2', 'led', 180, 0, 0, { tint: 'green' }), part('d3', 'led', 180, 120, 0, { tint: 'blue' }),
+          ],
+          wires: wires('b1.0 v1.2', 'v1.0 b1.1', 'v1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+        },
+        stock: { battery: 1, potentiometer: 1, resistor: 3, led: 3 },
+        rows: [
+          { knobs: [0.5], leds: ['lit', 'dark', 'dark'] },
+          { knobs: [0.7], leds: ['lit', 'lit', 'dark'] },
+          { knobs: [1], leds: ['lit', 'lit', 'lit'] },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Transistors',
     levels: [
       {
@@ -1206,6 +1278,91 @@ export const chapters: Chapter[] = [
           { sensors: [0], buzzers: ['silent'] },
           { sensors: [1], buzzers: ['silent'], delay: 1 },
           { sensors: [1], buzzers: ['loud'], seconds: 3 },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Logic',
+    levels: [
+      {
+        id: 'both-hands',
+        title: 'Both hands',
+        task: 'The lamp must light up only while both are pressed.',
+        learned: 'The current has to pass through both transistors. This is called an AND circuit.',
+        start: {
+          parts: [
+            part('b1', 'battery', -320, 0, 90), part('p1', 'button', -180, -140), part('p2', 'button', -180, 60),
+            part('r1', 'resistor', -20, -140, 0, { ohms: 1000 }), part('r2', 'resistor', -20, 60, 0, { ohms: 1000 }),
+            part('t1', 'transistor', 180, -20), part('l1', 'lamp', 200, -160, 90),
+          ],
+          wires: wires('b1.0 p1.0', 'b1.0 p2.0', 'p1.1 r1.0', 'p2.1 r2.0', 'r1.1 t1.1', 'l1.1 t1.0', 'l1.0 b1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, button: 2, resistor: 2, transistor: 2, lamp: 1 },
+        rows: [
+          { buttons: [true, false], lamps: ['dark'] },
+          { buttons: [false, true], lamps: ['dark'] },
+          { buttons: [true, true], lamps: ['lit'] },
+        ],
+      },
+      {
+        id: 'quiz-show',
+        title: 'Quiz show',
+        task: 'Only the lamp of the first button may light up.',
+        learned: 'Each relay cuts the path of the other button. So whoever presses first blocks the other one.',
+        start: {
+          parts: [
+            part('b1', 'battery', -340, 20, 90), part('p1', 'button', -200, -120), part('p2', 'button', -200, 80),
+            part('k1', 'relay', 0, -80), part('k2', 'relay', 0, 100), part('l1', 'lamp', 280, -60, 90), part('l2', 'lamp', 180, 120, 90),
+          ],
+          wires: wires('b1.0 p1.0', 'p1.0 p2.0', 'p1.1 k2.2', 'p2.1 k1.2', 'k1.0 l1.0', 'k2.0 l2.0', 'k1.1 l1.1', 'l1.1 l2.1', 'k2.1 l2.1', 'l2.1 b1.1'),
+        },
+        stock: { battery: 1, button: 2, relay: 2, lamp: 2 },
+        rows: [
+          { buttons: [true, false], lamps: ['lit', 'dark'] },
+          { buttons: [true, true], lamps: ['lit', 'dark'] },
+          { buttons: [false, true], lamps: ['dark', 'lit'] },
+          { buttons: [true, true], lamps: ['dark', 'lit'] },
+        ],
+      },
+      {
+        id: 'two-floors',
+        title: 'Upstairs, downstairs',
+        task: 'Each of the two switches must change the light.',
+        learned: 'The current finds a way through only when one lever is up and the other one is down.',
+        start: {
+          parts: [
+            part('b1', 'battery', -340, 0, 90), part('s1', 'switch', -200, 140, 0, { closed: false }), part('s2', 'switch', -80, -140, 0, { closed: false }),
+            part('k1', 'relay', -60, 0), part('k2', 'relay', 140, 0, 180), part('l1', 'lamp', 300, 100, 90),
+          ],
+          wires: wires('b1.0 k1.2', 'b1.0 s1.0', 'b1.0 s2.0', 's1.1 k1.0', 's2.1 k2.1', 'k1.1 b1.1', 'k2.2 l1.0', 'k2.0 l1.1', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 2, relay: 2, lamp: 1 },
+        rows: [
+          { switches: [false, false], lamps: ['dark'] },
+          { switches: [true, false], lamps: ['lit'] },
+          { switches: [true, true], lamps: ['dark'] },
+          { switches: [false, true], lamps: ['lit'] },
+        ],
+      },
+      {
+        id: 'memory',
+        title: 'Memory',
+        task: 'The lamp of the last button must stay lit.',
+        learned: 'Each transistor keeps the other one off. Computers remember everything with tiny circuits like this one.',
+        start: {
+          parts: [
+            part('b1', 'battery', -340, 0, 90), part('l1', 'lamp', -160, -120, 90), part('l2', 'lamp', 160, -120, 90),
+            part('t1', 'transistor', -180, 60), part('t2', 'transistor', 140, 60), part('p1', 'button', -40, 80, 90), part('p2', 'button', 280, 80, 90),
+          ],
+          wires: wires('b1.0 l1.0', 'l1.0 l2.0', 'l1.1 t1.0', 'l2.1 t2.0', 't1.0 p1.0', 't2.0 p2.0', 'b1.1 t1.2', 't1.2 p1.1', 'p1.1 t2.2', 't2.2 p2.1'),
+        },
+        stock: { battery: 1, button: 2, resistor: 2, transistor: 2, lamp: 2 },
+        rows: [
+          { buttons: [true, false], lamps: ['lit', 'dark'] },
+          { buttons: [false, false], lamps: ['lit', 'dark'] },
+          { buttons: [false, true], lamps: ['dark', 'lit'] },
+          { buttons: [false, false], lamps: ['dark', 'lit'] },
         ],
       },
     ],
@@ -1936,6 +2093,12 @@ export const chapterOf = (level: Level) => chapters.findIndex((c) => c.levels.in
 
 export const stockLeft = (level: Level, circuit: Circuit, type: PartType) =>
   (level.stock[type] ?? 0) - circuit.parts.filter((p) => p.type === type).length
+
+/** The colors of the LEDs in a goal, in the order of the goal, or nothing when they are all the usual ones. */
+export const tintsOf = (level: Level): Tint[] | undefined => {
+  const leds = level.start.parts.filter((p) => p.type === 'led')
+  return leds.some((p) => p.tint) ? leds.map((p) => p.tint ?? 'red') : undefined
+}
 
 /** A goal with no switches or bulbs to operate is met the moment the light is right. */
 export const hasStates = (rows: Row[]) => rows.length > 1

@@ -1,6 +1,6 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
-import type { Part, PartType } from '../circuit/types'
+import type { Part, PartType, Tint } from '../circuit/types'
 import type { Light, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { PartArt, type View } from '../parts/art'
@@ -18,6 +18,7 @@ interface Props {
   badge?: number
   ohms?: number
   uf?: number
+  tint?: Tint
   unmarked?: boolean
   /** The second of two lamps that blink in turn: it is on while the first one is off. */
   second?: boolean
@@ -55,8 +56,8 @@ const CROP: Record<PartType, string> = {
 const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', relay: CROP.relay, transistor: CROP.transistor, meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, reading = '0 V', tight = false, second = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, unmarked, knob, shine: type === 'sensor' ? shine : undefined, mode: modeFor(reading) }
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, reading = '0 V', tight = false, second = false }: Props) {
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = type === 'buzzer' && light === 'dim' ? 0.4 : LIGHT[light]
