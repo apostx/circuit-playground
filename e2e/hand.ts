@@ -65,11 +65,18 @@ export async function followHints(page: Page, name: string) {
       if (gesture.tool) {
         const tool = page.locator('.toolbar .hinted')
         await expect(tool, trail.join(' / ')).toBeVisible()
-        await press(page, '.toolbar .hinted')
+        // The button pulses, so waiting until it stands still would take forever.
+        const { x, y, width, height } = (await tool.boundingBox())!
+        await at({ x: x + width / 2, y: y + height / 2 })
       }
     }
     await expect.poll(async () => JSON.stringify(await saved(page, `circuit:${name}`)), { message: trail.join(' / ') }).not.toBe(before)
-    await page.waitForTimeout(300)
+    // Without switches to try, a finished circuit is tested by itself a moment later.
+    await page.waitForTimeout(600)
+    if (await page.locator('.test').isDisabled() || await page.locator('.win').isVisible()) {
+      await expect(page.locator('.win')).toBeVisible()
+      return
+    }
   }
   throw new Error(`Too many hints: ${trail.join(' / ')}`)
 }

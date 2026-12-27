@@ -49,7 +49,7 @@ test('a circuit goes into a link and comes out of it', async ({ page }) => {
   const before = await saved(page, 'circuit:play')
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => ((window as { copied?: string }).copied = text, Promise.resolve()) } }))
   await press(page, '.sharing > .round')
-  await press(page, '.share-list button:enabled')
+  await press(page, '.share-list button:first-of-type')
   await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
   const link = await page.evaluate(() => (window as { copied?: string }).copied!)
   await page.evaluate(() => localStorage.clear())

@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // Most of the time goes by with watching lamps blink, so the tests hardly get in each other's way.
+  workers: '100%',
   timeout: 60_000,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://localhost:${PORT}/`, locale: 'en-US', screenshot: 'only-on-failure' },
