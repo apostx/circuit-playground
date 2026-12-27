@@ -13,7 +13,7 @@ import type { View } from '../parts/art'
 import { onKnob, turnTowards } from '../parts/knob'
 import { CircuitLayers, useRoutes } from './CircuitView'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
-import { Backdrop, circuitBox, contains, fit, PartTools, stateOf, Tool, Toolbar, union, useSize } from './stage'
+import { Backdrop, circuitBox, contains, fit, isShown, PartTools, stateOf, Tool, Toolbar, union, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -141,6 +141,11 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     return best
   }
 
+  const distanceTo = (p: Point, t: Terminal) => {
+    const at = terminalPosition(circuit, t)!
+    return Math.hypot(at.x - p.x, at.y - p.y)
+  }
+
   const partAt = (p: Point) =>
     circuit.parts.findLast((part) => {
       const h = halfExtents(part)
@@ -179,21 +184,22 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
       setGesture({ kind: 'knob', id: part.id, start: p, moved: false })
       return
     }
-    // On a small screen, a short wire lies completely within reach of its contacts. The wire that the hand shows comes first.
-    const isPointedAt = hint?.kind === 'wire' && wireAt(p) === hint.id && !nearestPin(p, pinReach / 2)
-    const pin = board || isPointedAt ? null : nearestPin(p, pinReach)
-    if (pin) {
+    const hinted = hint?.kind === 'wire' && !board ? hint.id : null
+    const isHinted = !!hinted && isShown(p, openSpot(hinted), scale)
+    const pin = board || isHinted || (hinted && wireAt(p) === hinted && !nearestPin(p, pinReach / 2)) ? null : nearestPin(p, pinReach)
+    // On a small screen, all of a part is within reach of its contacts. Its middle still means the part.
+    if (pin && !(part && distanceTo(p, pin) > Math.hypot(part.x - p.x, part.y - p.y))) {
       setSelected(null)
       setGesture({ kind: 'wire', from: pin, start: p, at: p, target: null, moved: false })
       return
     }
-    if (part) {
+    if (part && !isHinted) {
       if (part.type === 'button') finger.press(part.id)
       setGesture({ kind: 'part', id: part.id, grab: { x: p.x - part.x, y: p.y - part.y }, start: p, at: { x: part.x, y: part.y }, moved: false })
       return
     }
     setPending(null)
-    const wire = board ? null : wireAt(p)
+    const wire = isHinted ? hinted : board ? null : wireAt(p)
     if (wire && isSecondTap(wire)) remove(wire)
     else setSelected(wire)
   }

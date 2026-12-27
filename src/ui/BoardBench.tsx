@@ -12,7 +12,7 @@ import { onKnob, turnTowards } from '../parts/knob'
 import { FIRM, LOOSE, PullHand, TapHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, toPicture, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
-import { Backdrop, fit, PartTools, stateOf, Tool, Toolbar, useSize } from './stage'
+import { Backdrop, fit, isShown, PartTools, stateOf, Tool, Toolbar, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
 import { usePress } from './usePress'
@@ -148,6 +148,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     if (e.button !== 0 || now.current) return
     const p = toLocal(e.clientX, e.clientY)
     svg.current!.setPointerCapture(e.pointerId)
+    if (hint?.kind === 'wire' && isShown(p, middleOf(hint.id), scale)) return tapWire(hint.id)
     const body = bodyAt(p)
     if (body && grabsKnob(body, p)) {
       setPending(null)
@@ -157,8 +158,9 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     // Generous for fingers, but never so far that a lead takes the touch meant for the next hole.
     const tip = nearestHole(p, Math.min(0.95 * PITCH, Math.max(9, 13 / scale)), (h) => used.has(h))
     const lead = tip === null ? undefined : used.get(tip)
-    // The cap of a button is for pressing, even close to its legs.
-    if (lead && (!body || (ownerOf(lead) === body.id && body.type !== 'button'))) return hold({ lead }, p, null)
+    // The cap of a button is for pressing, even close to its legs, unless a hint asks for one of them.
+    const isHinted = hint?.kind === 'plug' && tip !== null && holeName(tip) === hint.from
+    if (lead && (!body || isHinted || (ownerOf(lead) === body.id && body.type !== 'button'))) return hold({ lead }, p, null)
     if (body) {
       if (body.type === 'button') finger.press(body.id)
       setGesture({ kind: 'part', id: body.id, start: p, at: p, moved: false })
@@ -167,6 +169,10 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     const wire = wireAt(p)
     const free = nearestHole(p, 15)
     if (free !== null) return hold({ hole: free }, p, wire)
+    tapWire(wire)
+  }
+
+  function tapWire(wire: string | null) {
     setPending(null)
     if (wire && isSecondTap(wire)) remove(wire)
     else setSelected(wire)

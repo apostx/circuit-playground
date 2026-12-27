@@ -17,7 +17,7 @@ import { boardRegion } from './BoardBench'
 import { Confetti } from './Confetti'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
-import { Play, Point } from './Icons'
+import { Play, Point, Skip } from './Icons'
 import { regionOf } from './PcbView'
 import { PlanCard } from './PlanCard'
 import { isAudible, useSound } from './sound'
@@ -41,6 +41,8 @@ interface LevelProps extends ScreenProps {
   isLast: boolean
   onDone: (id: string) => void
   onPlay: (c: Circuit) => void
+  /** In the workshop: the level that was broken, how many repairs there will be with this one, and the way to another one. */
+  repair?: { origin: Level; count: number; onNext: () => void }
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -70,8 +72,10 @@ const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLo
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
-export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
+export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
+  const origin = repair?.origin ?? level
+  const chapter = chapterOf(origin)
   const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
     if (!introduces || wasIntroduced(introduces)) return
@@ -205,7 +209,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const help = () => {
     stop()
     bench.current?.rest()
-    const next = advise(level, circuit, report.passed)
+    const next = advise(origin, circuit, report.passed)
     // Breadboards and circuit boards are only built in the picture.
     if (next.hand && (circuit.board || circuit.pcb)) onView('picture')
     if (next.side !== undefined) setSide(next.side)
@@ -227,7 +231,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   // On circuit boards with a schematic two checks of the copper take its place.
   const copper = !!level.start.pcb
   const layout = copper && !!level.plan
-  const showSafe = layout ? reason === 'overload' : (levels.indexOf(level) >= 3 && !!level.stock.battery) || safe === 'fail'
+  const showSafe = layout ? reason === 'overload' : (levels.indexOf(origin) >= 3 && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
   const cells = rows.length + (layout ? 2 : 0) + Number(showSafe) + 1
@@ -249,11 +253,11 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const region = level.start.pcb ? regionOf(level.start.pcb, meters) : level.start.board ? boardRegion(meters) : null
 
   return (
-    <main className={`screen ${view}${copper ? ' copper' : ''}${region ? ' roomy' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapterOf(level)), ...(region && roomFor(region, timedLevel, !!meters)) }}>
-      <TopBar title={level.title} task={level.task} view={view} onView={onView} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
+    <main className={`screen ${view}${copper ? ' copper' : ''}${region ? ' roomy' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapter), ...(region && roomFor(region, timedLevel, !!meters)) }}>
+      <TopBar title={level.title} task={level.task} view={view} onView={onView} last={repair && <button type="button" className="round" aria-label={ui.otherRepair} title={ui.otherRepair} onClick={repair.onNext}><Skip /></button>} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
-        <GoalRows rows={rows} tints={tintsOf(level)} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
+        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
         <div className={`actions${(cells + planCells) % 2 ? ' wide' : ''}`}>
           <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
             <Play /><span>{ui.test}</span>
@@ -281,7 +285,8 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
             {won && <Confetti />}
             <WinCard
               learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
-              heading={allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapterOf(level) : undefined}
+              heading={repair ? ui.repaired : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
+              repair={repair && { ...repair, chapter }}
             />
           </>
         )}

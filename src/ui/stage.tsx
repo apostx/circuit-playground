@@ -4,7 +4,7 @@ import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
 import { partSim, type Sim } from '../circuit/simulate'
-import { isPolar, type Circuit, type Part, type Tint } from '../circuit/types'
+import { isPolar, type Circuit, type Part, type Tint, type Point } from '../circuit/types'
 import { ui } from '../texts'
 import { formatValue, tintClass, type View } from '../parts/art'
 import { Flip, Minus, Moon, Plus, Sun, Unscrew } from './Icons'
@@ -21,6 +21,9 @@ export function union(a: Box, b: Box): Box {
 }
 
 /** The space that a circuit takes up with its wires, or null for an empty one. */
+/** On a small screen, many things are within reach of one finger. The one that the hand of a hint points at comes first. */
+export const isShown = (p: Point, hand: Point | null | undefined, scale: number) => !!hand && Math.hypot(hand.x - p.x, hand.y - p.y) <= Math.max(9, 14 / scale)
+
 export function circuitBox(parts: Part[], routes: Routes, margin: number): Box | null {
   const around = (x: number, y: number, w: number, h: number): Box => ({ x: x - w, y: y - h, width: 2 * w, height: 2 * h })
   const boxes = parts.map((p) => {
@@ -44,17 +47,23 @@ export interface Size {
 const TOP = 60
 const BOTTOM = 72
 const SHORT_BENCH = 400
+/** How far the controls for time reach into the bench. */
+const TIME_BAR = 276
 
 /** Fits a region into the clear part of the bench. `area` is that clear part in circuit units, and `free` is where new parts may go. */
 export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, maxScale = MAX_SCALE) {
   const w = size.w - size.inset
   const squeeze = Math.min(1, size.h / SHORT_BENCH)
-  // Buttons leave gaps to look through, but the time bar covers everything below it.
-  const top = timed ? TOP + size.bar : TOP * squeeze
-  const h = Math.max(80, size.h - top - bottom * squeeze)
-  const scale = Math.min(w / region.width, h / region.height, maxScale)
-  // Short benches are used up to the top, but new parts never land under the buttons there.
-  const lost = timed ? 0 : TOP - top
+  const below = (top: number) => {
+    const h = Math.max(80, size.h - top - bottom * squeeze)
+    return { top, h, scale: Math.min(w / region.width, h / region.height, maxScale) }
+  }
+  // Short benches are used up to the top, because the buttons leave gaps to look through.
+  // The time bar covers everything below it, so the circuit has to fit next to it or start lower.
+  const high = below(TOP * squeeze)
+  const { top, h, scale } = timed && (w - region.width * high.scale) / 2 < TIME_BAR ? below(TOP + size.bar) : high
+  // New parts never land under the buttons.
+  const lost = TOP + (timed ? size.bar : 0) - top
   const area: Box = {
     x: region.x + region.width / 2 - w / scale / 2,
     y: region.y + region.height / 2 - h / scale / 2,

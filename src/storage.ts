@@ -1,5 +1,7 @@
 import { parseCircuit } from './circuit/edit'
 import type { Circuit } from './circuit/types'
+import { levels } from './levels/levels'
+import type { Job } from './levels/workshop'
 import type { View } from './parts/art'
 
 // Storage can be blocked or full. The page works without it, it just forgets.
@@ -38,6 +40,22 @@ export const saveIntroduced = (part: string) => remember('introduced', part)
 
 export const loadCircuit = (name: string): Circuit | null => parseCircuit(read(`circuit:${name}`))
 export const saveCircuit = (name: string, circuit: Circuit) => write(`circuit:${name}`, circuit)
+
+/** The broken circuit on the workbench, and how many are repaired. */
+export interface Repairs {
+  count: number
+  job: Job | null
+}
+
+export function loadRepairs(): Repairs {
+  const { count, job } = (read('repairs') ?? {}) as { count?: unknown; job?: { level?: unknown; start?: unknown } }
+  const start = parseCircuit(job?.start)
+  const level = levels.find((l) => l.id === job?.level)
+  // A level may have moved to another kind of board since then.
+  const fits = start && level && !start.board === !level.start.board && !start.pcb === !level.start.pcb
+  return { count: Number.isInteger(count) && Number(count) > 0 ? Number(count) : 0, job: fits ? { level: level.id, start } : null }
+}
+export const saveRepairs = (repairs: Repairs) => write('repairs', repairs)
 
 export const loadSound = () => read('sound') !== false
 export const saveSound = (on: boolean) => write('sound', on)
