@@ -9,7 +9,7 @@ import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
 import { partText, pinNames, ui } from '../texts'
 import { onKnob, turnTowards } from '../parts/knob'
-import { FIRM, LOOSE, PullHand } from './Bench'
+import { FIRM, LOOSE, PullHand, TapHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, toPicture, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
 import { Backdrop, fit, PartTools, stateOf, Tool, Toolbar, useSize } from './stage'
@@ -104,6 +104,10 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       return true
     },
     add: (type) => place(type),
+    rest() {
+      setPending(null)
+      setSelected(null)
+    },
   }))
 
   /** The free hole meant by a point. An occupied one stands for its strip, where any other hole does the same job. */
@@ -296,6 +300,15 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     return `${partText[part.type].name} ${pinNames[part.type]?.[lead.pin] ?? (lead.pin === 0 ? '+' : '−')}`
   }
 
+  const middleOf = (id: string): Point | undefined => {
+    const part = circuit.parts.find((p) => p.id === id)
+    if (part) return placementOf(part, circuit, meters).body
+    const wire = circuit.wires.find((w) => w.id === id)
+    if (!wire) return
+    const { points } = jumperCurve(holePosition(wire.a.pin), holePosition(wire.b.pin))
+    return points[Math.floor(points.length / 2)]
+  }
+
   const held = holding?.held ?? pending
   const start = held && from(held)
   const target = holding?.target ?? null
@@ -319,6 +332,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
 
         {gaps && looseHoles(circuit).filter((h) => gaps.includes(ownerOf(used.get(h)!))).map((h) => <circle key={h} className="gap" {...at(holePosition(h))} r="13" />)}
         {!gesture && !pending && !selected && hint?.kind === 'plug' && <PullHand a={holePosition(hole(hint.from))} b={holePosition(hole(hint.to))} size={12} />}
+        {!gesture && !pending && !selected && (hint?.kind === 'part' || hint?.kind === 'wire') && <TapHand at={middleOf(hint.id)} />}
 
         {/* Pointers are handled on the whole board. These targets serve the keyboard and screen readers. */}
         <g className="keys">

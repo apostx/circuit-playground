@@ -33,7 +33,7 @@ describe.each(THEMES)('theme %s', (theme) => {
 
   it('sets every variable that the page uses', () => {
     // These are set on the element itself.
-    const local = ['cable', 'cable-5', 'chapter', 'dx', 'dy', 'inset', 'room', 'tray']
+    const local = ['cable', 'cable-5', 'chapter', 'drift', 'dx', 'dy', 'inset', 'room', 'time-bar', 'tray', 'turns']
     const used = new Set(Object.values(files).flatMap((text) => [...text.matchAll(/var\(--([\w-]+)|\bv\('([\w-]+)'\)/g)].map((m) => m[1] ?? m[2])))
     const missing = [...used].filter((name) => !has.has(name) && !local.includes(name) && !name.startsWith('chapter-'))
     expect(used.size).toBeGreaterThan(50)

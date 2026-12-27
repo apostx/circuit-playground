@@ -19,7 +19,8 @@ export interface TrayItem {
 interface Props {
   items: TrayItem[]
   view: View
-  nudge?: boolean
+  /** What to take next: anything, or one part. */
+  nudge?: boolean | PartType
   onDrop: (type: PartType, x: number, y: number) => boolean
   onAdd: (type: PartType) => void
   onInfo: (topic: InfoTopic) => void
@@ -83,7 +84,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
         const name = partText[type].name
         const empty = left !== undefined && left <= 0
         return (
-          <div key={type} className={`tile${empty ? ' empty' : ''}${nudge && !empty ? ' nudge' : ''}`}>
+          <div key={type} className={`tile${empty ? ' empty' : ''}${(nudge === true || nudge === type) && !empty ? ' nudge' : ''}`}>
             <button
               type="button" className="take" disabled={empty} aria-label={left === undefined ? name : `${name}, ${left}`}
               onPointerDown={down(type)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}

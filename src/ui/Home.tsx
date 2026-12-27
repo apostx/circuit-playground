@@ -5,6 +5,7 @@ import { chapters, levels } from '../levels/levels'
 import { chapterColor } from '../theme'
 import { Flow } from './Flow'
 import { Check, Flask } from './Icons'
+import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
 import { ThemePicker } from './ThemePicker'
 
@@ -84,7 +85,10 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
                 })}
               </svg>
               {chapters.map((c, r) => (
-                <h2 key={r} style={{ ...chapterColor(r), top: r * row + 15, [r % 2 ? 'right' : 'left']: EDGE + cell * (0.5 - SWING) + 14 }}>{c.title}</h2>
+                <div key={r} className="chapter" style={{ ...chapterColor(r), top: r * row + 10, [r % 2 ? 'right' : 'left']: EDGE + cell * (0.5 - SWING) + 6 }}>
+                  <Medal chapter={r} won={c.levels.every((l) => done.includes(l.id))} />
+                  <h2>{c.title}</h2>
+                </div>
               ))}
               {levels.map((l, i) => (
                 <a

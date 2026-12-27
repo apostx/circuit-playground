@@ -1,15 +1,15 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { tap } from '../circuit/edit'
 import {
-  addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runThrough,
+  addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runsOf, runThrough,
   takeOff, touch, turnOnPcb,
 } from '../circuit/pcb'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Pcb, Point } from '../circuit/types'
 import { onKnob, turnTowards } from '../parts/knob'
 import { partText, pinNames, ui } from '../texts'
-import { FIRM, LOOSE, PullHand } from './Bench'
-import { Question, Rotate, Scissors, Trash } from './Icons'
+import { FIRM, LOOSE, PullHand, TapHand } from './Bench'
+import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
 import { toPicture, type MeterSide } from './BoardView'
 import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
 import { Backdrop, fit, PartTools, stateOf, Tool, Toolbar, useSize, type Size } from './stage'
@@ -51,6 +51,17 @@ function along(points: Point[], distance: number): Point {
   }
   return points[points.length - 1]
 }
+
+const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0)
+
+/** A hand that draws a line with all its corners. */
+const LineHand = ({ d, ends }: { d: string; ends: Point[] }) => (
+  <g className="hand pull">
+    <path className="pull-line" d={d} pathLength="1" />
+    {ends.map(({ x, y }) => <circle key={`${x},${y}`} className="gap" cx={x} cy={y} r="13" />)}
+    <g className="line-hand" style={{ offsetPath: `path('${d}')` }}><Hand /></g>
+  </g>
+)
 
 interface Probe {
   id: string
@@ -131,6 +142,11 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       return true
     },
     add: (type) => place(type),
+    rest() {
+      setPen(null)
+      setPending(null)
+      setSelected(null)
+    },
   }))
 
   const isPad = (point: number) => circuit.parts.some((p) => p.pads?.includes(point))
@@ -382,7 +398,12 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     return { cx: p.x, cy: p.y }
   }
   const spot = ([col, row]: [number, number]) => positionOf(b, pointAt(b, col, row))
-  const hinted = hint?.kind === 'draw' ? [spot(hint.from), spot(hint.to)] : hint?.kind === 'touch' && probes.length > 0 ? [probes[hint.pin].tip, spot(hint.to)] : null
+  const pointedPart = hint?.kind === 'part' || hint?.kind === 'shift' ? circuit.parts.find((p) => p.id === hint.id) : undefined
+  const pointedAt = pointedPart && placementOn(b, pointedPart, meters).body
+  const pointedRun = hint?.kind === 'wire' ? runsOf(circuit).find((r) => r.id === hint.id)?.points.map((p) => positionOf(b, p)) : undefined
+  const hinted = hint?.kind === 'draw' ? [spot(hint.from), spot(hint.to)]
+    : hint?.kind === 'touch' && probes.length > 0 ? [probes[hint.pin].tip, spot(hint.to)]
+    : hint?.kind === 'shift' && pointedAt ? [pointedAt, { x: pointedAt.x + hint.by.x, y: pointedAt.y + hint.by.y }] : null
   // With a schematic the missing lines themselves stand out.
   const loose = gaps && !plan ? looseOnPcb(circuit).filter((t) => gaps.includes(t.part)).map(({ part, pin }) => {
     const point = circuit.parts.find((p) => p.id === part)!.pads?.[pin]
@@ -406,7 +427,14 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
         {target >= 0 && <circle className="picked" {...at(target)} r="13" />}
         {pending && probes.filter((q) => q.id === pending.id && q.pin === pending.pin).map(({ tip }) => <circle key={pending.pin} className="picked" cx={tip.x} cy={tip.y} r="13" />)}
         {loose.map(({ x, y }) => <circle key={`${x},${y}`} className="gap" cx={x} cy={y} r="13" />)}
-        {!gesture && !pen && !pending && !selected && hinted && <PullHand a={hinted[0]} b={hinted[1]} size={13} />}
+        {!gesture && !pen && !pending && !selected && (
+          <>
+            {hinted && <PullHand a={hinted[0]} b={hinted[1]} size={13} />}
+            {hint?.kind === 'line' && <LineHand d={copperPath(b, hint.path)} ends={[hint.path[0], hint.path.at(-1)!].map((p) => positionOf(b, p))} />}
+            {hint?.kind === 'part' && <TapHand at={pointedAt} />}
+            {pointedRun && <TapHand at={along(pointedRun, lengthOf(pointedRun) / 2)} />}
+          </>
+        )}
 
         {/* Pointers are handled on the whole board. These targets serve the keyboard and screen readers. */}
         <g className="keys">

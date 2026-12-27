@@ -10,6 +10,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![Two lamps on a breadboard, with the metal strips under the holes visible and the schematic next to it](docs/board.png)
 
+![A hint: a hand draws the copper line that is still missing](docs/hint.png)
+
 ![A multimeter in the shared path of two resistors, showing 90 mA](docs/meter.png)
 
 ![A push button held down: the motor turns right and the LED next to it is lit](docs/motor.png)
@@ -37,6 +39,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 ## What works today
 
 - **116 levels in 29 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, and with light sensors. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
+- **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
 - **A free bench** with batteries, lamps, switches, push buttons, resistors, potentiometers, light sensors, LEDs, buzzers, motors, capacitors, relays, transistors and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
@@ -87,13 +91,15 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 | `src/ui/sound.ts` | The tone of the buzzers. Browsers allow sound only after a click or a key press. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
+| `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |
+| `src/levels/steps.ts` | The search behind the hints: one step from any circuit towards a solution. |
 | `src/parts/art.tsx` | Both drawings of every part. |
 | `src/themes.css` | The colours of the three themes as variables. `theme.test.ts` checks that no theme misses one and that text stays readable. |
 | `src/texts.ts` | All other words of the page. `translate.test.tsx` checks that a browser can translate them safely. |
 
 To add a theme, add a block to `themes.css`, its name to `THEMES` in `theme.ts` and a label to `texts.ts`.
 
-To add a level, add an entry to `levels.ts` and a working design to `solutions` in `levels.test.ts`. The tests check that it starts unsolved and can be solved with the parts provided.
+To add a level, add an entry to `levels.ts` and a working design to `solutions.ts`. The tests check that it starts unsolved, that it can be solved with the parts provided, and that hints lead to a solution even from a mess.
 
 The rest of this document describes product expectations. The milestones below are proposals.
 

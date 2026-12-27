@@ -10,15 +10,18 @@ import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type 
 import { chapterOf, hasStates, levels, stockLeft, tintsOf, type Level } from '../levels/levels'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { chapterColor } from '../theme'
+import { advise, type Advice } from './advice'
+import { AdviceText } from './AdviceText'
 import type { BenchHandle } from './Bench'
 import { boardRegion } from './BoardBench'
+import { Confetti } from './Confetti'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
-import { Play } from './Icons'
+import { Play, Point } from './Icons'
 import { regionOf } from './PcbView'
 import { PlanCard } from './PlanCard'
 import { isAudible, useSound } from './sound'
-import { roomFor } from './stage'
+import { Hinted, roomFor } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar, type ViewProps } from './TopBar'
 import { Tray } from './Tray'
@@ -34,6 +37,8 @@ export interface ScreenProps extends Required<Omit<ViewProps, 'side' | 'onSide'>
 interface LevelProps extends ScreenProps {
   next: string | null
   allDone: boolean
+  /** This is the last unsolved level of its chapter. */
+  isLast: boolean
   onDone: (id: string) => void
   onPlay: (c: Circuit) => void
 }
@@ -65,7 +70,7 @@ const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLo
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
-export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
+export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
   const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
@@ -87,6 +92,8 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   const [safe, setSafe] = useState<Verdict | null>(null)
   const [reason, setReason] = useState<Reason | null>(null)
   const [cardOpen, setCardOpen] = useState(false)
+  const [won, setWon] = useState(false)
+  const [advice, setAdvice] = useState<Advice | null>(null)
   const [side, setSide] = useState<Side>(0)
   const [net, setNet] = useState<number | null>(null)
   const run = useRef(0)
@@ -115,6 +122,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   /** The tester flips the switches itself, one goal at a time, on the learner's own circuit. */
   async function test() {
     stop()
+    setAdvice(null)
     const id = ++run.current
     const alive = () => run.current === id
     setPhase('testing')
@@ -145,6 +153,7 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       solved.current = true
       setPhase('won')
       setCardOpen(true)
+      setWon(isLast)
       onDone(level.id)
     } else {
       const failure = report.failure ?? { row: 0, reason: 'unknown' as const }
@@ -170,20 +179,39 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
   // Whatever the learner touches continues from what they see on the bench.
   const edit = (c: Circuit) => {
     stop()
+    setAdvice(null)
     dispatch({ type: 'edit', circuit: c })
   }
   const operate = (c: Circuit) => {
     stop()
     dispatch({ type: 'operate', circuit: c })
   }
+  /** On small phones the page scrolls. The whole bench is at its end. */
+  const showBench = () => requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }))
   const add = (type: PartType) => {
     bench.current?.add(type)
-    // On small phones the page scrolls. The whole bench is at its end.
-    requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }))
+    showBench()
   }
-  const undo = () => (stop(), dispatch({ type: 'undo' }))
-  const redo = () => (stop(), dispatch({ type: 'redo' }))
+  const step = (type: 'undo' | 'redo') => {
+    stop()
+    setAdvice(null)
+    dispatch({ type })
+  }
+  const undo = () => step('undo')
+  const redo = () => step('redo')
   useHistoryKeys(undo, redo)
+
+  /** Shows the next step from here to a solution, whatever the circuit looks like. */
+  const help = () => {
+    stop()
+    bench.current?.rest()
+    const next = advise(level, circuit, report.passed)
+    // Breadboards and circuit boards are only built in the picture.
+    if (next.hand && (circuit.board || circuit.pcb)) onView('picture')
+    if (next.side !== undefined) setSide(next.side)
+    setAdvice(next)
+    if (!report.passed) showBench()
+  }
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
@@ -226,29 +254,41 @@ export function LevelScreen({ level, next, allDone, view, onView, xray, onXray, 
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
         <GoalRows rows={rows} tints={tintsOf(level)} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
-        <button type="button" className={`primary test${(cells + planCells) % 2 ? ' wide' : ''}${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
-          <Play /><span>{ui.test}</span>
-        </button>
+        <div className={`actions${(cells + planCells) % 2 ? ' wide' : ''}`}>
+          <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
+            <Play /><span>{ui.test}</span>
+          </button>
+          <button type="button" className="help" aria-label={ui.hint} title={ui.hint} onClick={help} disabled={phase === 'testing'}><Point /></button>
+        </div>
       </aside>
       <section className="stage">
+        <Hinted value={advice?.tool ?? null}>
         <Workbench
           ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} kept={kept} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
-          gaps={reason === 'gap' || reason === 'unconnected' ? openParts(shown, rows) : undefined} hint={!edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined}
+          gaps={reason === 'gap' || reason === 'unconnected' ? openParts(shown, rows) : undefined} hint={advice?.hand ?? (!advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined)}
         />
+        </Hinted>
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}
         {reason && <p className="reason" role="status">{reasonText[reason]}</p>}
+        {advice && !reason && !cardOpen && <AdviceText key={JSON.stringify(advice)} {...advice} />}
         <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo}
           onReset={() => edit(level.start)} audible={isAudible(shown)}
         />
         {cardOpen && (
-          <WinCard learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)} heading={allDone && !next ? ui.allDone : undefined} />
+          <>
+            {won && <Confetti />}
+            <WinCard
+              learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
+              heading={allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapterOf(level) : undefined}
+            />
+          </>
         )}
       </section>
       <Tray
         items={drawing ? [] : items} view={view} onInfo={onInfo}
-        nudge={level.hint?.kind === 'tray' && !edited} onAdd={add} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
+        nudge={advice ? advice.take : level.hint?.kind === 'tray' && !edited} onAdd={add} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}
       />
     </main>
   )

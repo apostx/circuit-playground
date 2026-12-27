@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Circuit } from './circuit/types'
 import type { InfoTopic } from './texts'
-import { levels } from './levels/levels'
+import { chapterOf, chapters, levels } from './levels/levels'
 import { Paints, type View } from './parts/art'
 import { loadDone, loadView, loadXray, saveDone, saveView, saveXray } from './storage'
 import { Home } from './ui/Home'
@@ -44,7 +44,8 @@ export function App() {
   } else if (index >= 0) {
     screen = (
       <LevelScreen
-        key={levels[index].id} level={levels[index]} next={levels[index + 1]?.id ?? null} allDone={levels.every((l) => done.includes(l.id))} {...shared} onDone={onDone}
+        key={levels[index].id} level={levels[index]} next={levels[index + 1]?.id ?? null} allDone={levels.every((l) => done.includes(l.id))}
+        isLast={chapters[chapterOf(levels[index])].levels.every((l) => done.includes(l.id) === (l !== levels[index]))} {...shared} onDone={onDone}
         onPlay={(c) => {
           incoming.current = c
           location.hash = placeFor(c)

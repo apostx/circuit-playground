@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Engine } from './circuit/engine'
 import { levels } from './levels/levels'
 import { evaluate, naturalRoles } from './levels/evaluate'
-import { partText, reasonText, statusText, ui, type InfoTopic } from './texts'
+import { partText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
 import { Home } from './ui/Home'
@@ -61,7 +61,7 @@ describe('browser translation', () => {
       <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,
       ...(Object.keys(statusText) as (keyof typeof statusText)[]).map((status) => <StatusChip status={status} rate={2} />),
       ...(Object.keys(partText) as InfoTopic[]).map((topic) => <InfoCard topic={topic} view="picture" onClose={nothing} />),
-      ...levels.map((level) => <LevelScreen {...looks} level={level} next={null} allDone onDone={nothing} onPlay={nothing} />),
+      ...levels.map((level) => <LevelScreen {...looks} level={level} next={null} allDone isLast onDone={nothing} onPlay={nothing} />),
       ...levels.map((l) => (
         <GoalRows
           rows={l.rows} roles={naturalRoles(l.start)} view="schematic" numbers={{}} active={0} safe={{ verdict: 'fail' }} layout={!!l.start.pcb}
@@ -74,7 +74,7 @@ describe('browser translation', () => {
 
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...levels.flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...levels.flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)
