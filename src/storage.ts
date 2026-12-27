@@ -35,6 +35,8 @@ const remember = (name: string, id: string) => {
 
 export const loadDone = () => readList('done')
 export const saveDone = (id: string) => remember('done', id)
+export const loadStars = () => readList('stars')
+export const saveStar = (id: string) => remember('stars', id)
 export const wasIntroduced = (part: string) => readList('introduced').includes(part)
 export const saveIntroduced = (part: string) => remember('introduced', part)
 

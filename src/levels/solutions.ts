@@ -474,4 +474,86 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
       '5,5 5,8 4,8 4,10', '9,5 9,8 10,8 10,9', '6,7 6,6 9,6', '8,7 8,8 5,8',
     ),
   ],
+
+  // Stars: the second problem of a level. They start with a working circuit.
+  'star-main-switch': (l) => [
+    { ...l.start, wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 l2.0', 'l2.1 b1.1', 's2.0 l2.0', 's2.1 l2.1') },
+    { ...l.start, wires: wires('b1.0 l1.0', 'l1.1 l2.0', 'l2.1 s1.0', 's1.1 b1.1', 's2.0 l1.0', 's2.1 l1.1') },
+  ],
+  'star-night-light': (l) => [{ ...l.start, wires: wires('b1.0 r1.0', 'r1.1 l1.0', 'l1.1 b1.1', 's1.0 l1.0', 's1.1 l1.1') }],
+  'star-measure-battery': (l) => [{ ...l.start, wires: wires('b1.0 m1.1', 'm1.0 b1.1') }],
+  'star-share-voltage': (l) => [{ ...l.start, wires: wires('b1.0 r1.0', 'r1.1 r2.0', 'r2.1 r3.0', 'r3.1 b1.1', 'r1.0 m1.0', 'r2.1 m1.1') }],
+  'star-double-current': (l) => [{ ...l.start, wires: wires('b1.0 m1.0', 'm1.1 r1.0', 'r1.1 r2.0', 'r2.1 b1.1') }],
+  'star-half-ohms': (l) => [make(l, [extra('r3', 'resistor', { ohms: 100 })], 'm1.0 r1.0', 'r1.0 r2.0', 'r1.1 r2.1', 'r1.1 r3.0', 'r3.1 m1.1')],
+  'star-longer': (l) => {
+    const c = { ...l.start, parts: l.start.parts.map((p) => (p.type === 'capacitor' ? { ...p, uf: 10000 } : p)) }
+    return [more(c, [extra('c2', 'capacitor', { uf: 10000 })], 'c1.0 c2.0', 'c1.1 c2.1')]
+  },
+  'star-motor-speed': (l) => [make(l, [extra('b2', 'battery')], 'b1.1 b2.0', 'b1.0 v1.2', 'b2.1 v1.0', 'v1.1 e1.0', 'e1.1 b1.1')],
+  'star-door-alarm': (l) => [{ ...l.start, wires: wires('b1.0 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1', 't1.1 s1.0', 's1.1 b1.1', 's1.0 s2.0', 's2.1 s1.1') }],
+  'star-two-doors': (l) => [{ ...l.start, wires: wires('b1.0 p1.0', 'p1.1 r1.0', 'r1.1 z1.0', 'z1.1 b1.1', 'r1.0 p2.0', 'p2.1 r1.1') }],
+  'star-both-hands': (l) => [
+    { parts: l.start.parts.filter((p) => p.id !== 't2' && p.id !== 'r2'), wires: wires('b1.0 p1.0', 'p1.1 p2.0', 'p2.1 r1.0', 'r1.1 t1.1', 'b1.0 l1.0', 'l1.1 t1.0', 't1.2 b1.1') },
+  ],
+  'star-two-floors': (l) => [
+    { ...l.start, wires: wires('b1.0 k1.2', 'b1.0 s1.0', 'b1.0 s2.0', 's1.1 k1.0', 's2.1 k2.1', 'k1.1 b1.1', 'k2.2 l1.0', 'k2.0 l1.1', 'l1.1 b1.1', 'k1.3 k2.3', 'k1.4 k2.4') },
+  ],
+  'star-rails': (l) => [board(l.start.parts, ['+1 -1', '+6 -6'])],
+  'star-board-led': (l) => [board(l.start.parts, ['+1 -1', '+11 a5', 'b5 -5'])],
+  'star-board-switch': (l) => [board(l.start.parts, ['+1 -1', '+6 a6', 'b6 -12'])],
+  'star-board-afterglow': (l) => [board(l.start.parts, ['+1 -1', '+6 a9', 'e9 e4', 'a4 -4', 'b9 -12'])],
+  'star-board-reversed': (l) => [board(l.start.parts, ['+1 -1', '+14 a14', 'e14 e11', 'b10 a11 -10', 'a10 +5'])],
+  'star-board-weak-knob': (l) => [board(l.start.parts, ['+1 -1', '-5 b7 +5', 'a9 -9', 'e8 e7 e9'], '+8 a8')],
+  'star-board-stairway': (l) => [board(l.start.parts, ['+1 -1', '+8 a4', 'd4 d10', 'c12 b10 -12', 'a12 +6', 'e4 -4'])],
+  'star-board-sensor': (l) => [board(l.start.parts, ['+1 -1', '+14 a14', 'a11 -11', 'c14 c11'])],
+  'star-board-volts': (l) => [board(l.start.parts, ['+1 -1', '+5 a5', 'b5 -11', '+8 d5'])],
+  'star-board-daylight': (l) => [board(l.start.parts, ['+1 -1', '-10 d8', 'a8 +14', 'b5 b8 -6', '+2 a5'])],
+  'star-board-dusk': (l) => [board(l.start.parts, ['+1 -1', '+2 a5 +3', 'd5 -2', 'a7 b5 -7', 'b7 +12'])],
+  'star-board-belt': (l) => [board(l.start.parts, ['+1 -1', '+14 a14', 'd14 d9', 'a9 -4', 'e9 -9'])],
+  'star-board-truck': (l) => [board(l.start.parts, ['+1 -1', 'j8 e10', 'f8 d7', '+3 a3', '+11 a11', 'c7 a10 -7', 'f4 d3 f5', 'b7 b3', 'c11 c10'], '+8 g8', '-5 g5', 'e11 g4')],
+  'star-copper-detour': (l) => [
+    pcb([11, 8, 1], l.start.parts, ['3 0', '3 2'], '3,0 3,2', '7,0 7,2'),
+  ],
+  'star-copper-turn': (l) => [
+    pcb([5, 7, 1], l.start.parts, ['0 0', '0 2'], '0,0 0,2', '4,0 4,2'),
+  ],
+  'star-pcb-switch': (l) => [
+    pcb([11, 9, 1], l.start.parts, ['3 0', '4 1 90', '6 5 270'], '3,0 4,0 4,1', '7,0 7,1 6,1', '4,5 6,5'),
+  ],
+  'star-pcb-place': (l) => [
+    pcb([11, 9, 1], l.start.parts, ['3 0', '4 2 180', '1 4', '7 4 270'], '7,0 7,1', '5,4 7,4', '3,0 3,2 4,2', '0,2 0,4 1,4'),
+  ],
+  'star-pcb-sides': (l) => [
+    pcb([11, 11, 2], l.start.parts, ['3 0', '3 4', '1 6 270', '9 4 270', '3 2'], '7,4 9,4', '1,2 3,2', '7,0 9,0', '7,0 7,2', '3,0 4,0 4,4 3,4', '3,4 3,6 1,6'),
+  ],
+  'star-pcb-blinker': (l) => [
+    pcb([13, 11, 2], l.start.parts, ['4 0', '4 5', '10 1 90', '8 7 180', '9 9 180'], '4,0 4,1', '8,1 10,1', '8,5 9,5', '9,5 10,5', '9,5 9,9', '8,0 5,0 5,5 4,5', '4,5 4,7', '4,7 4,9 5,9', '8,3 7,3 7,7 8,7'),
+  ],
+  'star-pcb-fader': (l) => [
+    pcb([13, 9, 1], l.start.parts, ['4 0', '1 5 270', '3 2', '3 5'], '1,5 3,5', '1,1 3,1 3,2', '8,0 8,2 7,2', '7,2 7,5', '4,0 4,3 2,3'),
+  ],
+  'star-pcb-reversed': (l) => [
+    pcb([13, 11, 1], l.start.parts, ['4 0', '2 0 90', '2 6', '4 3', '0 0 90'], '4,0 2,0', '2,0 0,0', '2,4 2,6', '6,6 6,4', '8,0 8,3', '4,3 0,3 0,4'),
+  ],
+  'star-pcb-alarm': (l) => [
+    pcb([13, 11, 2], l.start.parts, ['4 0', '4 1 90', '8 5 270', '2 7', '2 1 90'], '4,0 4,1', '4,1 2,1', '8,0 8,1', '2,7 2,5', '4,5 4,8', '4,5 8,5', '_8,1 6,1 6,7'),
+  ],
+  'star-pcb-night': (l) => [
+    pcb([13, 9, 1], l.start.parts, ['4 0', '4 1 90', '8 5 270', '6 5 270'], '4,0 4,1', '8,0 8,1', '8,1 6,1 6,2', '4,5 6,5', '6,5 8,5'),
+  ],
+  'star-pcb-fan': (l) => [
+    pcb([13, 11, 2], l.start.parts, ['4 0', '3 1 90', '5 7', '8 5 270', '6 1 90'], '8,0 8,1', '4,0 4,1 3,1', '4,0 6,0 6,1', '8,5 6,5', '3,5 5,5', '5,5 5,7', '5,5 5,3 9,3', '_8,1 8,4 9,4 9,7'),
+  ],
+  'star-pcb-barrier': (l) => [
+    pcb([15, 12, 2], l.start.parts, ['5 0', '10 3 90', '8 7 270', '6 6 90', '2 5', '3 10 270'], '5,0 5,2', '5,2 10,2 10,3', '5,2 5,5 2,5', '2,5 2,10 3,10', '6,5 6,6', '6,6 3,6', '10,7 8,7', '7,3 8,3', '7,3 6,3', '7,3 7,10 6,10', '_9,0 9,3 8,3', '_3,6 3,1 2,1', '_8,7 5,7 5,8'),
+  ],
+  'star-pcb-horn': (l) => [
+    pcb([11, 9, 1], l.start.parts, ['3 0', '4 1 90', '6 5 270'], '3,0 4,0 4,1', '7,0 7,1 6,1', '4,5 6,5'),
+  ],
+  'star-pcb-quiet': (l) => [
+    pcb([11, 9, 1], l.start.parts, ['3 0', '3 1 90', '7 5 270', '3 7'], '3,0 3,1', '7,0 7,1', '3,5 3,7', '7,5 7,7'),
+  ],
+  'star-pcb-burglar': (l) => [
+    pcb([15, 12, 2], l.start.parts, ['5 0', '4 0 180', '1 2 90', '3 6', '9 5 270'], '4,0 5,0', '9,0 9,1', '0,0 0,2 1,2', '1,2 3,2', '1,6 3,6', '3,6 3,4 7,4', '7,4 9,4 9,5', '_9,1 8,1 8,6 7,6'),
+  ],
 }

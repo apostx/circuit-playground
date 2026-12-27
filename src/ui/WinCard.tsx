@@ -1,5 +1,6 @@
 import { ui } from '../texts'
-import { Close, Flask, Next } from './Icons'
+import { STAR } from '../levels/stars'
+import { Close, Flask, Next, Star } from './Icons'
 import { Medal } from './Medal'
 import { Mini } from './Mini'
 
@@ -9,16 +10,21 @@ interface Props {
   completes?: number
   /** After a repair: how many there have been, and the way to the next one. */
   repair?: { chapter: number; count: number; onNext: () => void; next?: string }
+  /** The star of the level, or the next one after a star. */
+  star?: { won: boolean; open?: string; next?: string | null }
   learned: string
   next: string | null
   onPlay: () => void
   onClose: () => void
 }
 
-export function WinCard({ heading, completes, repair, learned, next, onPlay, onClose }: Props) {
+/** A star that is won. */
+export const BigStar = () => <span className="big-star"><Star /></span>
+
+export function WinCard({ heading, completes, repair, star, learned, next, onPlay, onClose }: Props) {
   return (
     <section className="win" role="status">
-      <div className="win-lamp">{repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
+      <div className="win-lamp">{repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : star?.won && completes === undefined ? <BigStar /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
       <div className="win-text">
         {heading && <strong>{heading}</strong>}
         <p>{learned}</p>
@@ -26,8 +32,12 @@ export function WinCard({ heading, completes, repair, learned, next, onPlay, onC
       <div className="win-buttons">
         {repair
           ? <button type="button" className="primary" onClick={repair.onNext}><span>{repair.next ?? ui.nextRepair}</span><Next /></button>
+          : star?.next !== undefined
+          ? <a className="primary" href={star.next ? `#${STAR}${star.next}` : '#'}><span>{star.next ? ui.nextStar : ui.map}</span><Next /></a>
           : <a className="primary" href={next ? `#level-${next}` : '#'}><span>{next ? ui.next : ui.map}</span><Next /></a>}
-        <button type="button" className="round" aria-label={ui.tryFree} title={ui.tryFree} onClick={onPlay}><Flask /></button>
+        {star && !star.won
+          ? <a className="round get-star" href={star.open} aria-label={ui.star} title={ui.star}><Star /></a>
+          : <button type="button" className="round" aria-label={ui.tryFree} title={ui.tryFree} onClick={onPlay}><Flask /></button>}
         <button type="button" className="round" aria-label={ui.close} title={ui.close} onClick={onClose}><Close /></button>
       </div>
     </section>

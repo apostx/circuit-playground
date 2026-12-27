@@ -2,7 +2,7 @@ import type { Circuit, Part, PartType, Pcb, Pin, Point, Rotation, Tint, Wire } f
 import { end, hole } from '../circuit/holes'
 import { crack, draw, etch, extend, padsAt, pointAt } from '../circuit/pcb'
 import type { InfoTopic } from '../texts'
-import type { Row } from './evaluate'
+import type { Most, Row } from './evaluate'
 
 export type Hint =
   | { kind: 'connect'; from: [string, Pin]; to: [string, Pin] }
@@ -34,6 +34,8 @@ export interface Level {
   rows: Row[]
   /** Schematic to build from. A circuit board must have exactly its connections. */
   plan?: Circuit
+  /** For a star: the circuit must not have more than this. */
+  most?: Most
   /** Part explained before the first try, because it appears here for the first time. */
   introduces?: InfoTopic
   hint?: Hint

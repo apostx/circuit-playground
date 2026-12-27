@@ -1,6 +1,7 @@
 import { holeName, holePosition } from '../circuit/holes'
 import { runsOf, type Side } from '../circuit/pcb'
 import type { Circuit, PartType } from '../circuit/types'
+import type { Report } from '../levels/evaluate'
 import type { Hint, Level } from '../levels/levels'
 import { nextStep, type Step } from '../levels/steps'
 import { stepText, ui } from '../texts'
@@ -60,8 +61,11 @@ function show(c: Circuit, step: Step): Advice {
   }
 }
 
-export function advise(level: Level, c: Circuit, passed: boolean): Advice {
+export function advise(level: Level, c: Circuit, { passed, failure, limit }: Pick<Report, 'passed' | 'failure' | 'limit'>): Advice {
   if (passed) return { text: stepText.test }
+  // How to do it with less is the puzzle of a star, so there is only a thought to go on with.
+  if (failure?.reason === 'tooMany' && limit?.what === 'wires') return { text: stepText.share }
+  if (failure?.reason === 'tooMany' && limit?.what === 'copper') return { text: stepText.closer }
   const step = nextStep(level, c, c.board && clearHoles(c))
   return step ? show(c, step) : { text: stepText.restart, tool: ui.restart }
 }

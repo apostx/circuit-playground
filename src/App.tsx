@@ -2,16 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Circuit } from './circuit/types'
 import { ui, type InfoTopic } from './texts'
 import { chapterOf, chapters, levels } from './levels/levels'
+import { isStar, nextStar, STAR, starOf } from './levels/stars'
 import { Paints, type View } from './parts/art'
 import { fromProgress, news, PROGRESS } from './progress'
 import { fromCode, SHARED } from './share'
-import { loadDone, loadRepairs, loadView, loadXray, saveDone, saveIntroduced, saveRepairs, saveView, saveXray } from './storage'
+import { loadDone, loadRepairs, loadStars, loadView, loadXray, saveDone, saveIntroduced, saveRepairs, saveStar, saveView, saveXray } from './storage'
 import { ArriveCard } from './ui/Devices'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { isPlace, placeFor, PlayScreen } from './ui/PlayScreen'
 import { BREAK, BreakScreen, PUZZLE, PuzzleScreen } from './ui/Puzzle'
+import { StarScreen } from './ui/Star'
 import { REPAIR, Workshop } from './ui/Workshop'
 
 /** How long a message stays, in milliseconds. */
@@ -23,6 +25,7 @@ export function App() {
   const [view, setView] = useState<View>(loadView)
   const [xray, setXray] = useState(loadXray)
   const [done, setDone] = useState(loadDone)
+  const [stars, setStars] = useState(loadStars)
   const [info, setInfo] = useState<InfoTopic | null>(null)
   const [notice, setNotice] = useState('')
   const incoming = useRef<Circuit | null>(null)
@@ -42,9 +45,14 @@ export function App() {
     return () => removeEventListener('hashchange', onNavigate)
   }, [])
 
-  const onDone = useCallback((id: string) => {
+  const onStar = useCallback((id: string) => {
+    saveStar(id)
+    setStars((list) => (list.includes(id) ? list : [...list, id]))
+  }, [])
+  const onDone = useCallback((id: string, circuit?: Circuit) => {
     saveDone(id)
     setDone((list) => (list.includes(id) ? list : [...list, id]))
+    if (circuit && isStar(id, circuit)) onStar(id)
   }, [])
   /** Brings a circuit to the free bench it belongs to. */
   const onPlay = (c: Circuit) => {
@@ -76,7 +84,7 @@ export function App() {
   /** What a link with progress brings, compared with what was here when it was opened. */
   const { arriving, fresh } = useMemo(() => {
     const arriving = hash.startsWith(PROGRESS) ? fromProgress(hash.slice(PROGRESS.length)) : undefined
-    return { arriving, fresh: arriving ? news(arriving, { done, repairs: loadRepairs().count }) : null }
+    return { arriving, fresh: arriving ? news(arriving, { done, stars, repairs: loadRepairs().count }) : null }
   }, [hash])
   useEffect(() => {
     if (arriving === undefined || fresh) return
@@ -90,6 +98,7 @@ export function App() {
       // Its new part has been seen, too.
       if (level.introduces) saveIntroduced(level.introduces)
     }
+    fresh!.stars.forEach(onStar)
     location.replace('#')
   }
   useEffect(() => {
@@ -101,6 +110,7 @@ export function App() {
   const shared = { view, onView: setView, xray, onXray: setXray, onInfo: setInfo }
 
   const index = levels.findIndex((l) => hash === `level-${l.id}`)
+  const star = hash.startsWith(STAR) ? starOf(hash.slice(STAR.length)) : undefined
   let screen = null
   if (isPlace(hash)) {
     screen = <PlayScreen key={hash} {...shared} place={hash} incoming={incoming.current} onPlay={onPlay} />
@@ -109,18 +119,21 @@ export function App() {
       <LevelScreen
         key={levels[index].id} level={levels[index]} next={levels[index + 1]?.id ?? null} allDone={levels.every((l) => done.includes(l.id))}
         isLast={chapters[chapterOf(levels[index])].levels.every((l) => done.includes(l.id) === (l !== levels[index]))} {...shared} onDone={onDone} onPlay={onPlay}
+        starred={starOf(levels[index].id) && stars.includes(levels[index].id)}
       />
     )
-  } else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
+  } else if (star) screen = <StarScreen key={hash} {...shared} star={star} next={nextStar(done, stars, star.level)?.level ?? null} onDone={onStar} onPlay={onPlay} />
+  else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
   else if (hash.startsWith(BREAK) && levels.some((l) => l.id === hash.slice(BREAK.length))) screen = <BreakScreen key={hash} {...shared} id={hash.slice(BREAK.length)} done={done} onPlay={onPlay} />
   else if (hash.startsWith(PUZZLE)) screen = <PuzzleScreen key={hash} {...shared} code={hash.slice(PUZZLE.length)} done={done} onLost={onLost} onPlay={onPlay} />
-  else if (code === null) screen = <Home key={fresh ? 'before' : 'after'} done={done} from={last.current} onInfo={setInfo} />
+  else if (code === null) screen = <Home key={fresh ? 'before' : 'after'} done={done} stars={stars} from={last.current} onInfo={setInfo} />
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
     if (isPlace(hash)) incoming.current = null
     if (index >= 0) last.current = levels[index].id
-  }, [hash, index])
+    if (star) last.current = star.level
+  }, [hash, index, star])
 
   return (
     <>

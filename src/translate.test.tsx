@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Engine } from './circuit/engine'
 import { chapters, levels } from './levels/levels'
 import { evaluate, naturalRoles } from './levels/evaluate'
+import { stars } from './levels/stars'
 import { partText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
@@ -14,6 +15,7 @@ import { LevelScreen } from './ui/LevelScreen'
 import { PlayScreen } from './ui/PlayScreen'
 import { Gallery, ShareList } from './ui/PlayTools'
 import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
+import { StarScreen } from './ui/Star'
 import { TimeBar } from './ui/TimeBar'
 import { WinCard } from './ui/WinCard'
 import { Workshop } from './ui/Workshop'
@@ -63,7 +65,7 @@ describe('browser translation', () => {
   it('finds every text alone in its element', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
     expectAlone([
-      <Home done={['first-light']} onInfo={nothing} />,
+      <Home done={['first-light', 'main-switch', 'rails']} stars={['rails']} onInfo={nothing} />,
       ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
       <WinCard heading={ui.allDone} learned="It works." next="switch" onPlay={nothing} onClose={nothing} />,
       <HistoryButtons canUndo canRedo onUndo={nothing} onRedo={nothing} onReset={nothing} />,
@@ -71,13 +73,14 @@ describe('browser translation', () => {
       ...(Object.keys(statusText) as (keyof typeof statusText)[]).map((status) => <StatusChip status={status} rate={2} />),
       ...(Object.keys(partText) as InfoTopic[]).map((topic) => <InfoCard topic={topic} view="picture" onClose={nothing} />),
       <Workshop {...looks} done={[]} onPlay={nothing} />,
+      ...[true, false].map((won) => <WinCard learned="It works." next="switch" star={{ won, open: '#star-rails' }} onPlay={nothing} onClose={nothing} />),
       <WinCard heading={ui.repaired} learned="It works." next={null} repair={{ chapter: 0, count: 3, onNext: nothing }} onPlay={nothing} onClose={nothing} />,
       <Gallery onOpen={nothing} />,
       <Chooser done={['switch']} onClose={nothing} />,
       <BreakScreen {...looks} id="switch" done={[]} onPlay={nothing} />,
       <SendCard link="https://circuits.test/#puzzle-0.abc" onClose={nothing} />,
-      <DevicesCard progress={{ done: ['switch'], repairs: 2 }} install={nothing} onClose={nothing} />,
-      ...[['switch'], []].map((done) => <ArriveCard progress={{ done, repairs: 2 }} onAdd={nothing} onClose={nothing} />),
+      <DevicesCard progress={{ done: ['switch'], repairs: 2, stars: [] }} install={nothing} onClose={nothing} />,
+      ...[['switch'], []].map((done) => <ArriveCard progress={{ done, repairs: 2, stars: ['rails'] }} onAdd={nothing} onClose={nothing} />),
       <ShareList circuit={levels[0].start} onPicture={nothing} />,
     ])
   })
@@ -94,9 +97,13 @@ describe('browser translation', () => {
     ])
   })
 
+  it('finds every text of the stars alone in its element', () => {
+    expectAlone(stars.map((star) => <StarScreen {...looks} star={star} next="rails" onDone={nothing} onPlay={nothing} />))
+  })
+
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...levels.flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)

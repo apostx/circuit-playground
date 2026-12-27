@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { chapters, levels } from '../levels/levels'
+import { STAR, starOf } from '../levels/stars'
 import { loadRepairs } from '../storage'
 import { chapterColor } from '../theme'
 import { Devices } from './Devices'
 import { Flow } from './Flow'
-import { Check, Flask, Wrench } from './Icons'
+import { Check, Flask, Star, Wrench } from './Icons'
 import { Jumps } from './Jumps'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
@@ -50,12 +51,13 @@ function track(a: Spot, b: Spot, cell: number): { d: string; length: number } {
 
 interface Props {
   done: string[]
+  stars: string[]
   /** The level somebody comes back from. */
   from?: string
   onInfo: (topic: InfoTopic) => void
 }
 
-export function Home({ done, from, onInfo }: Props) {
+export function Home({ done, stars, from, onInfo }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [repaired] = useState(() => loadRepairs().count)
@@ -82,7 +84,7 @@ export function Home({ done, from, onInfo }: Props) {
     <div className="home">
       <header className="home-top">
         <h1 translate="no">Circuit Playground</h1>
-        <Devices progress={{ done, repairs: repaired }} />
+        <Devices progress={{ done, repairs: repaired, stars }} />
         <ThemePicker />
         <nav>
           <a className="primary second" href={`#${REPAIR}`}><Wrench /><span>{ui.workshop}</span>{repaired > 0 && <b translate="no">{repaired}</b>}</a>
@@ -128,6 +130,12 @@ export function Home({ done, from, onInfo }: Props) {
                   </span>
                   <span className="node-title">{l.title}</span>
                 </a>
+              ))}
+              {levels.map((l, i) => isDone(i) && starOf(l.id) && (
+                <a
+                  key={l.id} href={`#${STAR}${l.id}`} className={`map-star${stars.includes(l.id) ? ' won' : ''}`} style={{ left: spots[i].x, top: spots[i].y }}
+                  aria-label={`${l.title}: ${stars.includes(l.id) ? ui.starWon : ui.star}`} title={stars.includes(l.id) ? undefined : ui.star}
+                ><Star /></a>
               ))}
             </>
           )}

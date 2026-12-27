@@ -9,7 +9,7 @@ import { evaluate } from './evaluate'
 import { stockLeft, type Level } from './levels'
 import { nextStep, type Step } from './steps'
 
-const isSolved = (level: Level, c: Circuit) => evaluate(c, level.rows, level.plan).passed
+const isSolved = (level: Level, c: Circuit) => evaluate(c, level.rows, level.plan, level.most).passed
 
 /** Does what the hint shows, with the same functions that the benches use. */
 export function follow(level: Level, c: Circuit, step: Step): Circuit {

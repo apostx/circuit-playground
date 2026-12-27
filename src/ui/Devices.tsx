@@ -41,8 +41,8 @@ export function Devices({ progress }: { progress: Progress }) {
 export function ArriveCard({ progress, onAdd, onClose }: { progress: Progress; onAdd: () => void; onClose: () => void }) {
   return (
     <Dialog className="devices" title={ui.arrived} onClose={onClose}>
-      <Medal chapter={0} sign={String(progress.done.length || progress.repairs)} />
-      <p>{progress.done.length > 0 ? ui.solvedThere : ui.repairedThere}</p>
+      <Medal chapter={0} sign={String(progress.done.length || progress.stars.length || progress.repairs)} />
+      <p>{progress.done.length > 0 ? ui.solvedThere : progress.stars.length > 0 ? ui.starsThere : ui.repairedThere}</p>
       <button type="button" className="primary" onClick={onAdd}><Plus /><span>{ui.addHere}</span></button>
     </Dialog>
   )
