@@ -89,7 +89,7 @@ a { color: inherit; text-decoration: none; }
 .goal-rows .mini.meter { width: 62px; }
 .goal-rows .solo .mini.meter { width: 84px; }
 .output:has(.meter) { gap: 3px; }
-.mini.blink .lit, .mini.blink .ray { animation: mini-blink 1.4s linear infinite; }
+.mini.blink .lit, .mini.blink .ray, .mini.blink .waves { animation: mini-blink 1.4s linear infinite; }
 .mini.blink.second .lit, .mini.blink.second .ray { animation-delay: -.7s; }
 .mini.flash .lit, .mini.flash .ray { animation: mini-flash 2.4s linear infinite; }
 .mini.fading .lit, .mini.fading .ray { animation: mini-fade 2.8s linear infinite; }
@@ -134,7 +134,7 @@ a { color: inherit; text-decoration: none; }
 .tape .second { stroke: #2b4260; stroke-width: 1; }
 .tape .light { fill: var(--light); }
 .tape .light.led { fill: #ff5a4d; }
-.tape .light.buzzer { fill: #59d3ff; }
+.tape .light.buzzer, .mini.buzzer + .mini-strip path { fill: #59d3ff; }
 
 .toolbar { position: absolute; left: calc(50% + var(--inset) / 2); bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 18px; background: var(--tool); color: #fff; z-index: 2; }
 .toolbar button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; }

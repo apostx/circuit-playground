@@ -79,7 +79,7 @@ export function GoalRows({ rows, roles, view, numbers, marks, active, safe, layo
                   <MiniStrip light={o.light!} second={!!row.alternate && at === 1} />
                 </span>
               ))}
-              {buzzers.map((sound, b) => <span key={`z${b}`} className="output"><Mini tight type="buzzer" view={view} light={AS_LIGHT[sound]} /></span>)}
+              {buzzers.map((sound, b) => <span key={`z${b}`} className="output"><Mini tight type="buzzer" view={view} light={AS_LIGHT[sound]} /><MiniStrip light={AS_LIGHT[sound]} /></span>)}
               {meters.map((reading, m) => (
                 <span key={`m${m}`} className="output">
                   <Mini tight type="meter" view={view} reading={reading} />

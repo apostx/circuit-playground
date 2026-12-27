@@ -39,8 +39,8 @@ const LED_LEAK = 1e-6
 const BJT_VT = 0.026
 const BJT_IS = 2e-13
 const GAIN = 200
-/** Connected the wrong way round it hardly amplifies. */
-const REVERSE_GAIN = 5
+/** Connected the wrong way round it does not amplify at all, like the common 2N3904. */
+const REVERSE_GAIN = 0.7
 const BASE_OHMS = 10
 // A base without a wire must stay off, so far less leaks in than out.
 const BASE_LEAK = 1e-6

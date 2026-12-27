@@ -100,6 +100,9 @@ export const reasonText = {
   tooSoon: 'The buzzer beeps too soon.',
   tooQuiet: 'The buzzer is too quiet.',
   tooLoud: 'The buzzer is too loud.',
+  noPulse: 'The buzzer does not beep on and off.',
+  pulseFast: 'The beeps are too fast.',
+  pulseSlow: 'The beeps are too slow. A smaller capacitor makes them faster.',
   turning: 'The motor must stand still here.',
   wrongWay: 'The motor turns the wrong way.',
   tooSlow: 'The motor gets too little current.',
@@ -123,7 +126,7 @@ export const lightText = {
   blink: 'blinks',
 }
 
-export const soundText = { silent: 'silent', beeps: 'beeps', quiet: 'beeps quietly', loud: 'beeps loudly' }
+export const soundText = { silent: 'silent', beeps: 'beeps', quiet: 'beeps quietly', loud: 'beeps loudly', pulses: 'beeps on and off' }
 
 export const turnText = { still: 'stands still', right: 'turns right', left: 'turns left' }
 

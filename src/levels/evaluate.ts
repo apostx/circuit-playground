@@ -14,8 +14,8 @@ export type Light = 'dark' | 'lit' | 'dim' | 'bright' | 'fading' | 'flash' | 'bl
 /** Which way a motor turns, seen from the front. */
 export type Turn = 'still' | 'right' | 'left'
 
-/** How loud a buzzer is. `beeps` accepts anything that can be heard. */
-export type Sound = 'silent' | 'beeps' | 'quiet' | 'loud'
+/** How loud a buzzer is. `beeps` accepts anything that can be heard, `pulses` is a sound that comes and goes. */
+export type Sound = 'silent' | 'beeps' | 'quiet' | 'loud' | 'pulses'
 
 /** One line of the pictorial goal: put the circuit in this state and expect these lights. */
 export interface Row {
@@ -48,7 +48,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 export interface RowResult {
   verdict: Verdict
@@ -111,7 +111,7 @@ const lightsOf = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])]
 export function holdOf(row: Row): number {
   if (row.seconds ?? row.delay) return (row.seconds ?? row.delay)!
   const lights = lightsOf(row)
-  if (lights.includes('blink')) return 4
+  if (lights.includes('blink') || row.buzzers?.includes('pulses')) return 4
   if (lights.includes('fading')) return (row.glow ?? DEFAULT_GLOW) + 0.8
   return lights.includes('flash') ? 1.2 : 0.9
 }
@@ -265,13 +265,44 @@ function overlap(trace: Trace, ids: string[]): boolean {
   return both > 0.08 * trace.samples.length
 }
 
-/** A buzzer is judged like a light, because loud and quiet come from the current just like bright and dim. */
-export const AS_LIGHT: Record<Sound, Light> = { silent: 'dark', beeps: 'lit', quiet: 'dim', loud: 'bright' }
+/** A steady buzzer is judged like a light, because loud and quiet come from the current just like bright and dim. */
+export const AS_LIGHT: Record<Sound, Light> = { silent: 'dark', beeps: 'lit', quiet: 'dim', loud: 'bright', pulses: 'blink' }
 const AS_SOUND: Partial<Record<Reason, Reason>> = { reversed: 'backwards', bypass: 'noisy', tooDim: 'tooQuiet', tooBright: 'tooLoud' }
 
+/** A beep has to be this loud, and a pause between two beeps this quiet. */
+const AUDIBLE = 0.4
+const PAUSE = 0.2
+/** More beeps per second than this sound like one rough tone. */
+const FASTEST = 5
+/** Capacitors that fill up through a buzzer make it click, but a click is not a beep. */
+const CLICK = 0.2
+
+function judgePulses(trace: Trace, id: string): Reason | null {
+  if (trace.danger) return dangerReason(trace.danger)
+  const index = trace.lights.indexOf(id)
+  const beeps: number[] = []
+  let paused = false
+  for (const { t, light } of trace.samples) {
+    if (light[index] < PAUSE) paused = true
+    else if (paused && light[index] > AUDIBLE) {
+      beeps.push(t)
+      paused = false
+    }
+  }
+  const settled = trace.samples.filter((s) => s.t > 1).map((s) => s.light[index])
+  const share = settled.filter((v) => v > AUDIBLE).length / settled.length
+  if (trace.crossed && share < CLICK) return 'crossed'
+  if (trace.rattling || (rateOf(beeps) ?? 0) > FASTEST) return 'pulseFast'
+  if (beeps.length >= 2) return null
+  if (settled.some((v) => v > PAUSE) && share === 0) return 'tooQuiet'
+  return settled.every((v) => v > PAUSE) || settled.every((v) => v < DARK_BELOW) ? 'noPulse' : 'pulseSlow'
+}
+
 function judgeBuzzer(trace: Trace, id: string, expected: Sound, delay?: number): Reason | null {
+  if (expected === 'pulses') return judgePulses(trace, id)
   const reason = judge(trace, id, AS_LIGHT[expected])
   if (reason === 'bypass' && delay) return 'tooSoon'
+  if (reason === 'tooDim' && trace.crossed) return 'crossed'
   return reason && (AS_SOUND[reason] ?? reason)
 }
 
@@ -322,7 +353,8 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
   for (const [i, expected] of (row.buzzers ?? []).entries()) {
-    const reason = roles.buzzers[i] ? judgeBuzzer(trace, roles.buzzers[i], expected, row.delay) : 'missing'
+    let reason = roles.buzzers[i] ? judgeBuzzer(trace, roles.buzzers[i], expected, row.delay) : 'missing'
+    if (reason === 'noPulse' && looseParts(circuit).includes(roles.buzzers[i])) reason = 'gap'
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
   for (const [i, expected] of (row.motors ?? []).entries()) {

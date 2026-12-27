@@ -8,6 +8,9 @@ const TONE_HZ = 988
 const LOUDEST = 0.09
 /** Fast enough for short beeps, slow enough not to click. */
 const FADE_SECONDS = 0.008
+/** Nobody can think next to a tone that never ends, so a sound that stays the same becomes softer after a while. */
+const PATIENCE_SECONDS = 6
+const SOFTER = 0.25
 
 let on = loadSound()
 const listeners = new Set<() => void>()
@@ -17,10 +20,19 @@ const players: { loudness: number }[] = []
 
 let audio: AudioContext | null = null
 let volume: GainNode | null = null
+/** How loud the tone was last set to be. */
+let aim = 0
 
 function apply() {
   const loudness = on && !document.hidden ? (players.at(-1)?.loudness ?? 0) : 0
-  if (audio) volume!.gain.setTargetAtTime(LOUDEST * Math.min(1.5, loudness), audio.currentTime, FADE_SECONDS)
+  const next = LOUDEST * Math.min(1.5, loudness)
+  // Tiny changes must not make a soft tone loud again.
+  if (!audio || (next > 0 && Math.abs(next - aim) < 0.02 * LOUDEST) || next === aim) return
+  aim = next
+  const gain = volume!.gain
+  gain.cancelScheduledValues(audio.currentTime)
+  gain.setTargetAtTime(next, audio.currentTime, FADE_SECONDS)
+  gain.setTargetAtTime(SOFTER * next, audio.currentTime + PATIENCE_SECONDS, 0.6)
 }
 
 /** Browsers stay silent until someone clicks or presses a key, and Safari wants to hear about it during the click itself. */

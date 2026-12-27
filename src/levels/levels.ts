@@ -221,6 +221,17 @@ const TURNS: Circuit = {
   ),
 }
 
+/** The same pair of transistors with a buzzer in place of the second lamp. */
+const TRUCK: Circuit = {
+  parts: [
+    part('b1', 'battery', -380, 0, 90), part('r1', 'resistor', -240, -140, 90, { ohms: 1000 }), part('l1', 'lamp', -120, -140, 90),
+    part('r2', 'resistor', 40, -140, 90, { ohms: 1000 }), part('z1', 'buzzer', 160, -140, 90),
+    part('c1', 'capacitor', -40, -20, 0, { uf: 1000 }), part('c2', 'capacitor', -40, 80, 180, { uf: 1000 }),
+    part('t1', 'transistor', -140, 180), part('t2', 'transistor', 140, 180),
+  ],
+  wires: TURNS.wires.map((w) => ({ ...w, a: w.a.part === 'l2' ? { ...w.a, part: 'z1' } : w.a, b: w.b.part === 'l2' ? { ...w.b, part: 'z1' } : w.b })),
+}
+
 export const chapters: Chapter[] = [
   {
     title: 'First circuits',
@@ -1480,6 +1491,71 @@ export const chapters: Chapter[] = [
           { sensors: [0.5], lamps: ['bright'] },
           { sensors: [0], lamps: ['bright'] },
         ],
+      },
+    ],
+  },
+  {
+    title: 'Breadboard buzzers',
+    levels: [
+      {
+        id: 'board-bell',
+        title: 'Endless bell',
+        task: 'The bell never stops. Let the button control it.',
+        learned: 'The battery and the buzzer were in the same strip. Now the current has to go through the button.',
+        start: board([battery, part('p1', 'button', 0, -140), part('z1', 'buzzer', 200, 0, 90)], ['+1 -1', 'c3 c6', 'd6 d10'], '+6 a6', '-10 a10'),
+        stock: { battery: 1, button: 1, buzzer: 1 },
+        rows: [
+          { buttons: [false], buzzers: ['silent'] },
+          { buttons: [true], buzzers: ['loud'] },
+        ],
+      },
+      {
+        id: 'board-volume',
+        title: 'Volume knob',
+        task: 'The buzzer must get louder when you turn right.',
+        learned: 'The knob works with either outer leg. Which one you use decides which way is louder.',
+        start: board(
+          [battery, part('v1', 'potentiometer', 0, -140, 0, { ohms: 1000, knob: 1 }), part('z1', 'buzzer', 200, 0, 90)],
+          ['+1 -1', 'd3 d5 d7', 'c10 c13'], '+3 a3', 'a5 a10', '-13 a13',
+        ),
+        stock: { battery: 1, potentiometer: 1, buzzer: 1 },
+        rows: [
+          { knobs: [0], buzzers: ['quiet'] },
+          { knobs: [1], buzzers: ['loud'] },
+        ],
+      },
+      {
+        id: 'board-belt',
+        title: 'Seat belt alarm',
+        task: 'Beep when the car is on and the seat belt is open.',
+        learned: 'The closed belt lets the current go around the buzzer. The resistor prevents a short circuit.',
+        start: board(
+          [
+            battery, part('s1', 'switch', -80, -140, 0, { closed: false }), part('r1', 'resistor', 100, -140, 0, { ohms: 100 }),
+            part('z1', 'buzzer', 200, 0, 90),
+          ],
+          ['+1 -1', 'c2 c5', 'd5 d9', 'b9 b12'], '+2 a2', '-12 a12',
+        ),
+        stock: { battery: 1, switch: 2, resistor: 1, buzzer: 1 },
+        rows: [
+          { switches: [false, false], buzzers: ['silent'] },
+          { switches: [true, false], buzzers: ['beeps'] },
+          { switches: [true, true], buzzers: ['silent'] },
+        ],
+      },
+      {
+        id: 'board-truck',
+        title: 'Reversing truck',
+        task: 'Finish the truck alarm. It must beep on and off.',
+        learned: 'The transistors switch each other off, over and over. While one capacitor fills up, the buzzer is silent.',
+        start: board(
+          TRUCK.parts.filter((p) => p.type !== 'capacitor'),
+          ['+1 -1', '+6 c6', 'c2 c5', '+9 c9', 'c13 c10', 'j5 j6 j7', 'j10 j9 j8'],
+          '+2 a2', 'e5 f5', 'e6 f6', 'e9 f9', 'e10 f10', '-7 a7', 'e7 f7', '-8 a8', 'e8 f8',
+        ),
+        plan: TRUCK,
+        stock: { battery: 1, resistor: 2, lamp: 1, buzzer: 1, transistor: 2, capacitor: 2 },
+        rows: [{ buzzers: ['pulses'] }],
       },
     ],
   },

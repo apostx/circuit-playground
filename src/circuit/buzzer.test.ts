@@ -73,6 +73,21 @@ describe('buzzer', () => {
     expect(engine.rate).toBeGreaterThan(0.3)
   })
 
+  it('says that it beeps, even when a lamp blinks along', () => {
+    const c = circuit(
+      [b1, part('r1', 'resistor', { ohms: 1000 }), part('r2', 'resistor', { ohms: 1000 }), l1, z1, part('c1', 'capacitor', { uf: 470 }), part('c2', 'capacitor', { uf: 470 }), part('t1', 'transistor'), part('t2', 'transistor')],
+      'b1.0 r1.0', 'b1.0 r2.0', 'b1.0 l1.0', 'b1.0 z1.0', 'r1.1 t1.1', 'l1.1 t1.0', 'r2.1 t2.1', 'z1.1 t2.0', 't1.0 c1.0', 'c1.1 t2.1', 't2.0 c2.0', 'c2.1 t1.1', 't1.2 b1.1', 't2.2 b1.1',
+    )
+    const engine = new Engine(c)
+    engine.run(3)
+    const seen = new Set<string>()
+    for (let i = 0; i < 40; i++) {
+      engine.run(0.05)
+      seen.add(engine.sim.status)
+    }
+    expect([...seen]).toEqual(['beeping'])
+  })
+
   it('cannot be measured as a resistance', () => {
     const c = circuit([z1, part('m1', 'meter', { mode: 'Ω' })], 'z1.0 m1.0', 'z1.1 m1.1')
     expect(readingOf(c.parts[1], simulate(c).parts.m1)).toBe('OL Ω')
