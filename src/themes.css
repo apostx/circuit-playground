@@ -30,7 +30,7 @@
   --bar: #fff; --panel: #fff; --field: #f1f3fa; --button: #e9ecf6; --tool: #2a2350;
   --ink: #2a2350; --soft: #6b6590; --faint: #b0abce;
   --action: #ffc91f; --action-ink: #3a2500; --link: #5a3fd6; --focus: #2a2350;
-  --select: #ffe14d; --pencil: #fff;
+  --select: #ffe14d; --pencil: #fff; --on-canvas: #fff;
   --lift: 0 6px 0 rgb(42 35 80 / .16); --press: 0 5px 0 #d99a00; --key: 0 5px 0 #d5daea; --corner: 18px;
 
   --tile: #fff; --tile-edge: #c9cfe4; --drop: rgb(20 14 60 / .3); --gloss: .5; --shade: .28; --tile-gloss: 0; --tile-shade: .1;
@@ -56,7 +56,7 @@
   --bar: #fff; --panel: #fff; --field: #f5f4f2; --button: #f1f0ed; --tool: #1d1d22;
   --ink: #1d1d22; --soft: #66656c; --faint: #a9a7a0;
   --action: #2747ff; --action-ink: #fff; --link: #2747ff; --focus: #2747ff;
-  --select: #2747ff; --pencil: #1d1d22;
+  --select: #2747ff; --pencil: #1d1d22; --on-canvas: #1d1d22;
   --lift: 0 1px 2px rgb(29 29 34 / .06), 0 10px 30px rgb(29 29 34 / .1); --press: none; --key: none; --corner: 999px;
 
   --tile: #fff; --tile-edge: transparent; --drop: rgb(29 29 34 / .13); --gloss: .14; --shade: .1; --tile-gloss: 0; --tile-shade: .03;
@@ -82,7 +82,7 @@
   --bar: #150f25; --panel: #2b2344; --field: #372d56; --button: #372d56; --tool: #45396b;
   --ink: #f6f1ff; --soft: #b5a9d6; --faint: #8576b3; --alarm: #ff7a59;
   --action: #ffb938; --action-ink: #2a1600; --link: #ffb938; --focus: #ffb938;
-  --select: #ffb938; --pencil: #f6f1ff;
+  --select: #ffb938; --pencil: #f6f1ff; --on-canvas: #f6f1ff;
   --lift: 0 12px 34px rgb(8 4 20 / .5); --press: none; --key: none; --corner: 999px;
 
   --tile: #43376a; --tile-edge: transparent; --drop: rgb(8 4 20 / .5); --gloss: .22; --shade: .32; --tile-gloss: .07; --tile-shade: .2; --shade-color: #0a0620;

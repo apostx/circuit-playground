@@ -10,6 +10,7 @@ import type { BenchHandle } from './Bench'
 import { HistoryButtons, StatusChip } from './Extras'
 import { Copper, Holes, Table } from './Icons'
 import type { ScreenProps } from './LevelScreen'
+import { PlayTools } from './PlayTools'
 import { isAudible, useSound } from './sound'
 import { Free } from './stage'
 import { TimeBar } from './TimeBar'
@@ -48,7 +49,7 @@ export const placeFor = (c: Circuit): Place => (c.pcb ? 'play-pcb' : c.board ? '
 const free = (c: Circuit): Circuit => (c.pcb ? { ...c, pcb: { ...c.pcb, sides: 2 } } : c)
 
 /** The free bench: a table, a breadboard or a circuit board. A circuit brought in from a level is an ordinary edit, so undo brings the old one back. */
-export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming }: ScreenProps & { place: Place; incoming: Circuit | null }) {
+export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming, onPlay }: ScreenProps & { place: Place; incoming: Circuit | null; onPlay: (c: Circuit) => void }) {
   const { first, empty } = PLACES[place]
   const { board, pcb } = empty
   const [history, dispatch] = useReducer(historyReducer, null, () => {
@@ -91,6 +92,14 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
           onReset={() => circuit.parts.length > 0 && dispatch({ type: 'edit', circuit: empty })}
         />
       </section>
+      <PlayTools
+        circuit={circuit} sim={sim} view={view} xray={xray}
+        onOpen={(c) => {
+          bench.current?.rest()
+          if (placeFor(c) === place) dispatch({ type: 'edit', circuit: free(c) })
+          else onPlay(c)
+        }}
+      />
       <Tray
         items={(board ? BOARD_PARTS : PART_TYPES).map((type) => (none(type) ? { type, left: 0 } : { type }))} view={view} onInfo={onInfo}
         onAdd={(t) => bench.current?.add(t)} onDrop={(t, x, y) => bench.current?.drop(t, x, y) ?? false}

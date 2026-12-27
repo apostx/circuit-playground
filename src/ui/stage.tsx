@@ -49,11 +49,12 @@ const SHORT_BENCH = 400
 export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, maxScale = MAX_SCALE) {
   const w = size.w - size.inset
   const squeeze = Math.min(1, size.h / SHORT_BENCH)
-  const top = TOP * squeeze + (timed ? size.bar : 0)
+  // Buttons leave gaps to look through, but the time bar covers everything below it.
+  const top = timed ? TOP + size.bar : TOP * squeeze
   const h = Math.max(80, size.h - top - bottom * squeeze)
   const scale = Math.min(w / region.width, h / region.height, maxScale)
   // Short benches are used up to the top, but new parts never land under the buttons there.
-  const lost = Math.max(0, TOP + (timed ? size.bar : 0) - top)
+  const lost = timed ? 0 : TOP - top
   const area: Box = {
     x: region.x + region.width / 2 - w / scale / 2,
     y: region.y + region.height / 2 - h / scale / 2,

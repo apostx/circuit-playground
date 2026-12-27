@@ -27,9 +27,10 @@ a { color: inherit; text-decoration: none; }
 
 /* The theme button and its samples */
 .themes { position: relative; }
-.theme-list { position: absolute; right: 0; top: calc(100% + 8px); display: grid; gap: 6px; width: max-content; padding: 8px; border-radius: 22px; background: var(--panel); box-shadow: var(--lift), 0 0 0 1px rgb(0 0 0 / .08); animation: pop-in .15s ease-out; }
-.theme-list button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 5px 18px 5px 6px; border: 0; border-radius: 16px; background: none; font-weight: 600; }
-.theme-list button:hover { background: var(--field); }
+.theme-list { top: calc(100% + 8px); }
+.popup, .theme-list { position: absolute; right: 0; display: grid; gap: 6px; width: max-content; padding: 8px; border-radius: 22px; background: var(--panel); box-shadow: var(--lift), 0 0 0 1px rgb(0 0 0 / .08); animation: pop-in .15s ease-out; }
+.popup button, .theme-list button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 5px 18px 5px 6px; border: 0; border-radius: 16px; background: none; font-weight: 600; }
+.popup button:hover, .theme-list button:hover { background: var(--field); }
 .theme-list button[aria-pressed='true'] { background: var(--field); box-shadow: inset 0 0 0 3px var(--action); }
 .sample { width: 74px; height: 42px; border-radius: 11px; background: var(--canvas); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
 .sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
@@ -108,7 +109,7 @@ a { color: inherit; text-decoration: none; }
 .help:hover:not(:disabled) { filter: brightness(1.03); }
 .help:disabled { opacity: .4; }
 
-.stage { --inset: 352px; --time-bar: 48px; grid-area: stage; grid-column: 1 / -1; position: relative; overflow: hidden; }
+.stage { --inset: 352px; --time-bar: 54px; grid-area: stage; grid-column: 1 / -1; position: relative; overflow: hidden; }
 .play .stage { --inset: 0px; }
 .bench { position: absolute; inset: 0; outline: none; }
 .bench > svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
@@ -127,6 +128,26 @@ a { color: inherit; text-decoration: none; }
 }
 .history { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; }
 .history .round { background: var(--panel); box-shadow: var(--lift); }
+
+/* Free play: examples and sharing, in the corner that is left. Tools for a part come first. */
+.extras { grid-area: stage; align-self: end; justify-self: end; z-index: 2; display: flex; gap: 8px; margin: 0 12px 12px 0; }
+.extras > .round, .sharing > .round { background: var(--panel); box-shadow: var(--lift); }
+.stage:has(.toolbar) ~ .extras { visibility: hidden; }
+.sharing { position: relative; }
+.popup { bottom: calc(100% + 8px); }
+.share-list button { padding: 5px 18px 5px 12px; }
+.share-list input { width: 220px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--field); color: var(--ink); font: inherit; }
+.studio { position: fixed; left: 0; top: 0; width: 800px; opacity: 0; pointer-events: none; }
+.caption { fill: var(--ink); font-size: 15px; font-weight: 700; text-anchor: end; opacity: .7; }
+.snapshot:not(.schematic) > svg > .caption { fill: var(--on-canvas); }
+.snapshot > svg { display: block; width: 100%; }
+.info.examples { width: min(980px, calc(100% - 24px)); }
+.gallery { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 4px 18px 20px; }
+.gallery button { width: 100%; display: grid; gap: 6px; padding: 6px 6px 7px; border: 0; border-radius: 20px; background: var(--field); font-weight: 600; box-shadow: var(--key); }
+.gallery button:hover { filter: brightness(1.03); }
+.gallery .snapshot { border-radius: 15px; overflow: hidden; background: var(--canvas); }
+.gallery .snapshot > svg { height: 140px; }
+.notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9; width: max-content; max-width: calc(100% - 24px); padding: 12px 20px; border-radius: 18px; background: var(--tool); color: #fff; font-weight: 600; }
 
 .time { position: absolute; left: calc(var(--inset) + 14px); top: 62px; display: flex; align-items: stretch; gap: 4px; padding: 4px; border-radius: 14px; background: var(--tool); color: #fff; }
 .time button { width: 40px; min-height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; }
@@ -518,6 +539,14 @@ a { color: inherit; text-decoration: none; }
   /* Free play has more parts than fit. Two rows are enough: a swipe to the side brings the others, and half a tile at the edge tells so. */
   .play .tray { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: calc((100% - 32px) / 4.4); justify-content: start; overflow-x: auto; scrollbar-width: thin; }
   .play .tile { width: auto; }
+  /* Here the corner of the bench belongs to the circuit. */
+  @media (max-width: 599px) {
+    .screen.play { grid-template: 'top top' auto 'stage stage' minmax(0, 1fr) 'extras tray' auto / auto minmax(0, 1fr); }
+    .play .tray { grid-auto-columns: calc((100% - 24px) / 3.45); padding-left: 6px; }
+    .play > .extras { grid-area: extras; align-self: stretch; flex-direction: column; justify-content: space-evenly; margin: 0; padding: 0 0 0 10px; background: var(--bar); visibility: visible; }
+    .extras > .round, .sharing > .round { background: var(--button); box-shadow: none; }
+    .extras .popup { right: auto; left: 0; }
+  }
   .play .take { white-space: nowrap; touch-action: pan-x; }
   .play .take .long { font-size: .82em; letter-spacing: -.03em; }
   .play .take .mini { width: 50px; }
@@ -632,6 +661,8 @@ a { color: inherit; text-decoration: none; }
   .seconds { padding: 0 5px; font-size: 13px; }
 }
 @media (max-width: 350px) {
+  /* The bench needs the row that this button would take. The map has one too. */
+  .play .themes { display: none; }
   .history:has(> :nth-child(4)) { gap: 4px; }
   .history:has(> :nth-child(4)) .round { width: 42px; height: 42px; }
   .stage:has(.history > :nth-child(4)) .status { max-width: calc(100% - 202px); gap: 5px; padding: 6px 8px 6px 6px; }
