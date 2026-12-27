@@ -6,6 +6,7 @@ export const ui = {
   play: 'Free play',
   parts: 'Parts',
   map: 'Map',
+  chapters: 'Chapters',
   level: 'level',
   done: 'done',
   picture: 'Picture',

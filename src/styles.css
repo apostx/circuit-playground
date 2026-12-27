@@ -229,8 +229,8 @@ a { color: inherit; text-decoration: none; }
 .medal-edge { fill: #ffc61a; stroke: #e39a00; stroke-width: 3; stroke-linejoin: round; }
 .medal-face { fill: #fff; stroke: #e39a00; stroke-width: 2.5; }
 .medal-slot { fill: none; stroke: var(--faint); stroke-width: 5; stroke-dasharray: 9 10; opacity: .6; }
-.medal-sign { position: absolute; inset: 0 0 auto; aspect-ratio: 1; display: grid; place-items: center; font-weight: 900; line-height: 1; }
-.medal-sign .mini { width: 58%; }
+.medal .sign { position: absolute; inset: 0 0 auto; aspect-ratio: 1; display: grid; place-items: center; font-weight: 900; line-height: 1; }
+.medal .sign .mini { width: 58%; }
 .win .medal { width: 84px; margin: 0 auto -6px; font-size: 40px; animation: pop .5s .15s backwards; }
 .chapter .medal { width: 32px; font-size: 16px; }
 .confetti { position: fixed; inset: 0; z-index: 7; overflow: hidden; pointer-events: none; }
@@ -425,6 +425,23 @@ a { color: inherit; text-decoration: none; }
 .home-top .second { background: var(--panel); color: var(--ink); box-shadow: var(--key), 0 1px 5px rgb(0 0 0 / .14); }
 .home-top .second b { min-width: 26px; padding: 0 7px; border-radius: 13px; background: var(--ok); color: #fff; font-size: 15px; line-height: 26px; text-align: center; }
 .home-top h1 { flex: 1; font-size: clamp(28px, 5vw, 46px); line-height: 1; font-weight: 900; }
+/* Slides in once the page is scrolled. */
+.jumps {
+  position: fixed; z-index: 7; inset: 0 0 auto; display: flex; justify-content: safe center; gap: 3px; padding: 7px 12px; overflow-x: auto; scrollbar-width: none;
+  background: var(--bar); box-shadow: 0 2px 10px rgb(0 0 0 / .18); visibility: hidden; transform: translateY(-110%); transition: transform .18s ease-out, visibility .18s;
+}
+.jumps.shown { visibility: visible; transform: none; }
+.jumps button { position: relative; flex: 0 1 44px; min-width: 32px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--ink); }
+.jumps button::before { content: ''; grid-area: 1 / 1; width: min(100%, 36px); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 3px var(--chapter, var(--faint)); }
+.jumps .won::before { background: #ffe89a; }
+.jumps button:hover { background: var(--field); }
+.jumps [aria-current] { background: var(--chapter, var(--action)) !important; }
+.jumps .sign { grid-area: 1 / 1; z-index: 1; width: 22px; display: grid; justify-items: center; color: #2b2550; font-size: 16px; font-weight: 900; line-height: 1; }
+.jumps .sign .mini { width: 100%; }
+@media (pointer: coarse), (max-width: 760px) {
+  .jumps { justify-content: flex-start; }
+  .jumps button { flex: none; width: 46px; height: 46px; }
+}
 .board { position: relative; max-width: 1060px; margin: 0 auto 24px; }
 .board > svg { position: absolute; inset: 0; }
 .map-row { fill: var(--panel); }
