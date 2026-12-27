@@ -46,6 +46,7 @@ export const ui = {
   badge: 'You won a badge!',
   examples: 'Examples',
   workshop: 'Workshop',
+  install: 'Install on this device',
   repaired: 'Repaired!',
   nextRepair: 'Next repair',
   otherRepair: 'Another repair',

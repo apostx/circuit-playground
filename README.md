@@ -65,6 +65,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A check of the copper.** The test compares the board with its schematic. It shows missing connections and lines that touch by mistake separately, next to what the lamps do.
 - **Useful mistakes.** Short circuits smoke, broken loops show their loose ends, two legs in one strip are pointed out, and a failed test stops in the state that went wrong.
 - **Quick to change.** A double click cuts a wire or a copper line or removes a part, and undo brings it back. Mouse, touch and keyboard all work. Progress is kept in the browser.
+- **Works without a network.** After the first visit the page opens on a plane or in a classroom without Wi-Fi. Browsers that can install pages also get a button for it, so the playground has an icon of its own.
 - **Three themes**: Toy box, Daylight and Night, behind the palette button at the top. The browser remembers the choice.
 - **Any language the browser can translate.** The page is written in plain English, and every text is built so that the translator of the browser can replace it while the circuit keeps running.
 
@@ -85,6 +86,8 @@ Open **Settings → Pages** once and set **Source** to **GitHub Actions**. After
 
 Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer version whenever the page opens or moves to another level, and reloads if there is one. It never interrupts somebody who is building.
 
+A service worker (`src/worker.ts`) keeps a copy of the page for times without a network. The build writes the list of files into it, so there is nothing to maintain. With a network, the page itself always comes from the server. The worker is only part of the built page: use `npm run build` and `npm run preview` to try it.
+
 ### Find your way around
 
 | Path | What it does |
@@ -103,6 +106,8 @@ Browsers may keep a page for ten minutes, so `src/update.ts` looks for a newer v
 | `src/levels/workshop.ts` | Breaks a working design for the workshop. The tests repair every level's circuits by following the hints. |
 | `src/levels/examples.ts` | The examples of free play. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |
+| `src/worker.ts` | The service worker: what is kept, and when the copy is used. `vite.config.ts` gives it the list of files. |
+| `src/install.ts` | Remembers the browser's offer to install the page, for the button on the map. |
 | `src/ui/picture.ts` | Turns a drawing on the page into a PNG file. |
 | `src/parts/art.tsx` | Both drawings of every part. |
 | `src/themes.css` | The colours of the three themes as variables. `theme.test.ts` checks that no theme misses one and that text stays readable. |
