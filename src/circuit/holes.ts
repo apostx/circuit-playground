@@ -1,4 +1,4 @@
-import type { Circuit, Part, Point, Terminal } from './types'
+import type { Circuit, Part, PartType, Point, Terminal } from './types'
 
 /** A small breadboard: two rails along the top, then two halves of five rows with a trench between them. */
 export const PITCH = 20
@@ -37,6 +37,36 @@ export const STRIPS: ReadonlyMap<string, number[]> = (() => {
   for (let h = 0; h < HOLES; h++) strips.set(stripOf(h), [...(strips.get(stripOf(h)) ?? []), h])
   return strips
 })()
+
+/** Parts with two rows of four stiff legs, and how many rows apart these are. They only fit across the trench. */
+const STIFF: Partial<Record<PartType, number>> = { display: 5 }
+export const isStiff = (type: PartType) => type in STIFF
+
+/** Where every leg is as seen from the first one, in rows and columns. */
+export type Offset = [rows: number, cols: number]
+export const offsetsOf = ([first, ...rest]: number[]) => rest.map((h): Offset => [rowOf(h) - rowOf(first), colOf(h) - colOf(first)])
+export const stiffOffsets = (type: PartType): Offset[] => {
+  const rows = STIFF[type]!
+  return [[0, 1], [0, 2], [0, 3], [-rows, 3], [-rows, 2], [-rows, 1], [-rows, 0]]
+}
+
+/** Whether stiff legs are in holes that they fit into, either way round. They stand in the middle, so on both sides equally many holes stay free. */
+export function fitsStiff(type: PartType, holes: number[]): boolean {
+  const rows = holes.map(rowOf)
+  const [top, bottom] = [Math.min(...rows), Math.max(...rows)]
+  const now = offsetsOf(holes)
+  return top + bottom === ROWS + 1 && [1, -1].some((s) => stiffOffsets(type).every(([r, c], i) => now[i][0] === s * r && now[i][1] === s * c))
+}
+
+/** The holes under the case of a stiff part. Nothing else can go in there. */
+export function holesUnder(type: PartType, holes: number[]): number[] {
+  if (!isStiff(type)) return []
+  const [rows, cols] = [holes.map(rowOf), holes.map(colOf)]
+  const [top, bottom, left, right] = [Math.min(...rows), Math.max(...rows), Math.min(...cols), Math.max(...cols)]
+  return Array.from({ length: Math.max(0, bottom - top - 1) * (right - left + 1) }, (_, i) =>
+    holeAt(top + 1 + Math.floor(i / (right - left + 1)), left + (i % (right - left + 1))))
+}
+export const covered = (c: Circuit): Set<number> => new Set(c.parts.flatMap((p) => (p.holes ? holesUnder(p.type, p.holes) : [])))
 
 /** Name of the electrical node a part's pin belongs to. */
 export function pinNode(part: Part, pin: number): string {

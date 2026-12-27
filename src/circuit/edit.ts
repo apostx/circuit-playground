@@ -1,5 +1,5 @@
 import { nearestFree, shapeOf, type Box } from './geometry'
-import { HOLE, isHole, plugged } from './holes'
+import { fitsStiff, HOLE, isHole, isStiff, plugged } from './holes'
 import { etch, isPcb, validPads, validTips } from './pcb'
 import {
   BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, POTENTIOMETER_VALUES, RESISTOR_VALUES, sameTerminal, TINTS,
@@ -8,7 +8,7 @@ import {
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', buzzer: 'z', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', display: 'n', buzzer: 'z', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -52,9 +52,10 @@ export const rotatePart = (c: Circuit, id: string, bounds?: Box): Circuit =>
 /**
  * Pulls the part out and puts it back the other way around: the wires stay where they are and meet the
  * opposite pins. Rotating is different, because there the wires follow their pins and nothing changes.
- * Only for parts with two pins.
+ * Parts with many pins cannot do that.
  */
 export function flipPart(c: Circuit, id: string): Circuit {
+  if (c.parts.some((p) => p.id === id && isStiff(p.type))) return c
   // On a circuit board the copper stays, and the drawing only changes its lines.
   if (c.pcb) return updatePart(c, id, (p) => (p.tips ? { ...p, tips: p.tips.toReversed() } : { ...p, pads: p.pads?.toReversed() }))
   const swap = (t: Terminal): Terminal => (t.part === id ? { part: id, pin: t.pin === 0 ? 1 : 0 } : t)
@@ -165,7 +166,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null
     if (p.tint !== undefined && !(p.type === 'led' && TINTS.includes(p.tint))) return null
     if (p.type === 'meter' && p.mode !== 'V' && p.mode !== 'A' && p.mode !== 'Ω') return null
-    if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== shapeOf(p.type).pins.length || !p.holes.every(isHole) : p.holes) return null
+    if (board ? !BOARD_PARTS.includes(p.type) || !Array.isArray(p.holes) || p.holes.length !== shapeOf(p.type).pins.length || !p.holes.every(isHole) || (isStiff(p.type) && !fitsStiff(p.type, p.holes)) : p.holes) return null
     if (pcb ? !(p.type === 'meter' ? validTips(p, parts) : validPads(pcb, p)) : p.pads || p.tips) return null
     ids.set(p.id, p.type)
   }

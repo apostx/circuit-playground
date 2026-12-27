@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest'
 import { jump, plug, turnOnBoard } from '../circuit/board'
 import { connect, flipPart, removePart, removeWire } from '../circuit/edit'
+import { shapeOf } from '../circuit/geometry'
 import { HOLES } from '../circuit/holes'
 import { cut, draw, extend, moveOnPcb, takeOff, touch, turnOnPcb, type Side } from '../circuit/pcb'
 import { PART_TYPES, type Circuit } from '../circuit/types'
@@ -16,7 +17,7 @@ function fumble(level: Level, c: Circuit, roll: (sides: number) => number): Circ
   const pick = <T>(items: T[]): T | undefined => items[roll(items.length)]
   const part = pick(c.parts)
   const wire = pick(c.wires)
-  const pins = c.parts.flatMap((p) => Array.from({ length: p.type === 'relay' ? 5 : p.type === 'transistor' || p.type === 'potentiometer' ? 3 : 2 }, (_, pin) => ({ part: p.id, pin })))
+  const pins = c.parts.flatMap((p) => shapeOf(p.type).pins.map((_, pin) => ({ part: p.id, pin })))
   const what = roll(8)
   if (what === 0 && wire) return c.pcb ? cut(c, wire.id) : removeWire(c, wire.id)
   if (what === 1 && part) return c.pcb ? takeOff(c, part.id) : removePart(c, part.id)

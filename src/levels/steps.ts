@@ -1,8 +1,8 @@
 import { canPlug, isBeside, middle, plug, schematicOf, turnOnBoard } from '../circuit/board'
 import { canConnect, flipPart, valueOf } from '../circuit/edit'
-import { terminalPosition } from '../circuit/geometry'
+import { shapeOf, terminalPosition } from '../circuit/geometry'
 import { groups } from '../circuit/groups'
-import { end, endNode, HOLE, holePosition, pinNode, plugged, STRIPS, type Lead } from '../circuit/holes'
+import { covered, end, endNode, HOLE, holePosition, isStiff, pinNode, plugged, STRIPS, type Lead } from '../circuit/holes'
 import { addToPcb, canTouch, checkPcb, cut, draw, etch, extend, hasMetal, middleOf, moveOnPcb, netsOf, positionOf, runsOf, turnOf, turnOnPcb, type Check, type Rat, type Side } from '../circuit/pcb'
 import { isPolar, key, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
 import { stockLeft, type Level } from './levels'
@@ -66,6 +66,7 @@ interface Turn {
 
 function turnsOf(c: Circuit, part: Part): Turn[] {
   if (part.type === 'relay') return [{ pins: [0, 1, 2, 3, 4] }, { pins: [1, 0, 2, 3, 4] }]
+  if (isStiff(part.type)) return [{ pins: shapeOf(part.type).pins.map((_, i) => i) }]
   if (part.type === 'transistor' || part.type === 'potentiometer') {
     const turned = c.board && turnOnBoard(c, part.id).parts.find((p) => p.id === part.id)!.holes!
     const reversed = turned && turned.join() === part.holes!.toReversed().join()
@@ -113,6 +114,8 @@ interface State {
   extra: string[]
   /** For each connection, the groups of nodes that are not joined yet. */
   islands: Map<number, string[][]>
+  /** All nodes that wires already join to a node. */
+  joined: (node: string) => string[]
 }
 
 /** Compares the connections with the wanted ones: `labels` has the wanted connection of each pin. */
@@ -124,12 +127,13 @@ function weigh({ pins, wires }: Metal, labels: Map<string, number>, absent: numb
     const here = nets.get(p.node) ?? new Map<number, string[]>()
     nets.set(p.node, here.set(label, [...(here.get(label) ?? []), p.key]))
   }
-  // A strip belongs to the connection that most legs and wires in it want.
+  // A strip belongs to the connection that most legs and wires in it want. Stiff legs cannot move away from the others.
+  const stiff = new Map(pins.filter((p) => isStiff(p.part.type)).map((p) => [p.node, labels.get(p.key)]))
   const owner = new Map<string, number>()
   const misfits: string[] = []
   const wants = (node: string, net: number) => wires.filter((w) => (w.a === node && nets.get(w.b)?.has(net)) || (w.b === node && nets.get(w.a)?.has(net))).length
   for (const [node, here] of nets) {
-    const net = here.size === 1 ? [...here.keys()][0] : lowest(here.keys(), (n) => -here.get(n)!.length - wants(node, n))!
+    const net = here.size === 1 ? [...here.keys()][0] : stiff.get(node) ?? lowest(here.keys(), (n) => -here.get(n)!.length - wants(node, n))!
     owner.set(node, net)
     for (const [other, legs] of here) if (other !== net) misfits.push(...legs)
   }
@@ -169,7 +173,7 @@ function weigh({ pins, wires }: Metal, labels: Map<string, number>, absent: numb
   for (const leg of misfits) count(labels.get(leg)!)
   absent.forEach(count)
   const missing = [...pieces.values()].reduce((sum, n) => sum + n - 1, 0)
-  return { cost: misfits.length + wrong.length + extra.length + missing, misfits, wrong, extra, islands }
+  return { cost: misfits.length + wrong.length + extra.length + missing, misfits, wrong, extra, islands, joined: (node) => [...owner.keys()].filter((other) => find(other) === find(node)) }
 }
 
 interface Fit {
@@ -249,7 +253,8 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
   if (turned) return { kind: turned[1].by!, part: turned[0] }
 
   const used = plugged(c)
-  const freeIn = (strip: string) => STRIPS.get(strip)!.filter((h) => !used.has(h))
+  const under = covered(c)
+  const freeIn = (strip: string) => STRIPS.get(strip)!.filter((h) => !used.has(h) && !under.has(h))
   /** A hole under a part can still take a wire, but nobody sees where it goes. */
   const reach = (from: number, to: number) => distance(holePosition(from), holePosition(to)) + (isClear(to) ? 0 : HIDDEN)
   /** Parts on a breadboard should not stand on top of each other. */
@@ -290,7 +295,12 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
       const dud = c.wires.find((w) => w.fault && !canConnect({ ...c, wires: [w] }, from, to))
       return dud ? { kind: 'cut', wire: dud.id } : { kind: 'connect', from, to }
     }
-    const strips = pairs.map((pair) => pair.map((node) => node.slice(HOLE.length)))
+    // Where a strip is full, another one that is connected to it does the same job.
+    const open = (node: string) => {
+      const strip = node.slice(HOLE.length)
+      return freeIn(strip).length > 0 ? [strip] : [strip, ...state.joined(node).map((other) => other.slice(HOLE.length)).filter((other) => freeIn(other).length > 0)]
+    }
+    const strips = pairs.flatMap(([a, b]) => open(a).flatMap((p) => open(b).map((q) => [p, q])))
     const ways = strips.flatMap(([p, q]) => {
       const holes = [[p, q], [q, p]].flatMap(([a, z]) => freeIn(a).filter(isClear).flatMap((from) => freeIn(z).map((to) => [from, to])))
       const jumper = lowest(holes, ([from, to]) => reach(from, to))

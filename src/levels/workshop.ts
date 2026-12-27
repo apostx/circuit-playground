@@ -3,6 +3,7 @@ import { canConnect, flipPart, removeWire, updatePart, valueOf } from '../circui
 import { GRID, pinPosition, tooClose } from '../circuit/geometry'
 import { isHole, plugged, rowOf } from '../circuit/holes'
 import { crack, draw, etch, hasMetal, neighbour, pointsOf, runsOf, type Side } from '../circuit/pcb'
+import { shapeOf } from '../circuit/geometry'
 import { isPolar, type Circuit, type Part } from '../circuit/types'
 import { evaluate } from './evaluate'
 import { levels, type Level } from './levels'
@@ -27,7 +28,6 @@ const RICH = 4
 const TRIES = 40
 
 const pick = <T>(items: T[], roll: Roll): T | undefined => (items.length > 0 ? items[roll(items.length)] : undefined)
-const pinsOf = (p: Part) => (p.type === 'relay' ? 5 : p.type === 'transistor' || p.type === 'potentiometer' ? 3 : 2)
 
 const flipped: Fault = (c, roll) => {
   const part = pick(c.parts.filter((p) => isPolar(p.type) && p.type !== 'meter' && !(c.pcb && p.type === 'battery')), roll)
@@ -52,7 +52,7 @@ const wrongEnd: Fault = (c, roll) => {
   const part = pick(c.parts, roll)
   if (!wire || !part) return null
   const end = roll(2) ? 'a' : 'b'
-  const to = { part: part.id, pin: roll(pinsOf(part)) }
+  const to = { part: part.id, pin: roll(shapeOf(part.type).pins.length) }
   return canConnect(removeWire(c, wire.id), wire[end === 'a' ? 'b' : 'a'], to) ? { ...c, wires: c.wires.map((w) => (w === wire ? { ...w, [end]: to } : w)) } : null
 }
 

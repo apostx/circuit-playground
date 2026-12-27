@@ -4,8 +4,8 @@ import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
 import { partSim, type Sim } from '../circuit/simulate'
-import { isPolar, type Circuit, type Part, type Tint, type Point } from '../circuit/types'
-import { ui } from '../texts'
+import { isPolar, SEGMENTS, SIGNS, type Circuit, type Part, type Tint, type Point } from '../circuit/types'
+import { showsText, ui } from '../texts'
 import { formatValue, tintClass, type View } from '../parts/art'
 import { Flame, Flip, Minus, Moon, Plus, Snow, Sun, Unscrew } from './Icons'
 
@@ -135,10 +135,17 @@ export function Backdrop({ box, view }: { box: Box; view: View }) {
   )
 }
 
+/** The digit or letter that a number display shows, or the names of its bars. */
+function signOf(segments: number[]): string {
+  const lit = SEGMENTS.filter((_, i) => segments[i] >= 0.035).join('')
+  return Object.keys(SIGNS).find((sign) => SIGNS[sign] === lit) ?? lit
+}
+
 /** What a screen reader says about a part after its name. */
 export function stateOf(part: Part, sim: Sim): string {
   if (part.type === 'switch' || part.type === 'button') return part.closed ? '●' : '○'
   if (part.type === 'meter') return readingOf(part, partSim(sim, part.id))
+  if (part.type === 'display') return showsText(signOf(partSim(sim, part.id).segments))
   if (part.type === 'thermistor') return `${formatValue(part)} ${degrees(part.heat!)}`
   const share = part.type === 'potentiometer' ? part.knob : part.shine
   return share === undefined ? formatValue(part) : `${formatValue(part)} ${percent(share)}`

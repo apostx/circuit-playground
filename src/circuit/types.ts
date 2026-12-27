@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -80,7 +80,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'motor', 'capacitor', 'relay', 'transistor', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000]
@@ -102,6 +102,16 @@ export const RELAY = { coilA: 0, coilB: 1, lever: 2, resting: 3, pulled: 4 }
 
 /** Transistor pins, in the order of the legs of a real one. */
 export const TRANSISTOR = { collector: 0, base: 1, emitter: 2 }
+
+/** The light bars of a number display: a at the top, then clockwise, and g in the middle. */
+export const SEGMENTS = [...'abcdefg']
+/** The pins of a number display: as on a chip, from the lower left corner around it. All bars share the way out to −. */
+export const DISPLAY: Record<string, number> = { e: 0, d: 1, common: 2, c: 3, b: 4, a: 5, f: 6, g: 7 }
+/** What a number display can show, and the bars for it. */
+export const SIGNS: Record<string, string> = {
+  0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
+  A: 'abcefg', C: 'adef', E: 'adefg', F: 'aefg', H: 'bcefg', L: 'def', P: 'abefg', U: 'bcdef', '-': 'g', '': '',
+}
 
 /** Potentiometer pins: the two ends of the resistor, and between them the contact that the knob moves along it. */
 export const POTENTIOMETER = { first: 0, contact: 1, last: 2 }

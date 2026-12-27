@@ -4,7 +4,7 @@ import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
 import { amountOf, modeFor, readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
 import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
-import type { Circuit, PartType } from '../circuit/types'
+import { SEGMENTS, SIGNS, type Circuit, type PartType } from '../circuit/types'
 
 /**
  * `lit` accepts any visible light; `dim` and `bright` are the two halves worth telling apart by eye.
@@ -37,6 +37,8 @@ export interface Row {
   leds?: (Light | null)[]
   buzzers?: Sound[]
   motors?: Turn[]
+  /** What the number displays must show: a digit, a letter, or nothing at all. */
+  shows?: string[]
   /** What the multimeters must show, digit for digit. */
   meters?: Reading[]
   /** Seconds a fading light must stay visible. */
@@ -53,7 +55,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'blocked' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 /** What a circuit must not have more of. Copper counts in steps from one grid point to the next. */
 export type Most = Partial<Record<PartType | 'wires' | 'copper', number>>
@@ -81,6 +83,7 @@ export interface Roles {
   leds: string[]
   buzzers: string[]
   motors: string[]
+  displays: string[]
   meters: string[]
 }
 
@@ -148,6 +151,7 @@ export const naturalRoles = (c: Circuit): Roles => ({
   leds: idsOf(c, 'led'),
   buzzers: idsOf(c, 'buzzer'),
   motors: idsOf(c, 'motor'),
+  displays: idsOf(c, 'display'),
   meters: idsOf(c, 'meter'),
 })
 
@@ -343,6 +347,16 @@ function judgeMotor(trace: Trace, id: string, expected: Turn): Reason | null {
   return speed > 0 === (expected === 'right') ? null : 'wrongWay'
 }
 
+function judgeDisplay(trace: Trace, id: string, expected: string): Reason | null {
+  if (trace.danger) return dangerReason(trace.danger)
+  const { segments, reversed } = partSim(trace.end, id)
+  const wanted = SEGMENTS.map((bar) => SIGNS[expected].includes(bar))
+  if (reversed) return 'minusLeg'
+  if (expected && segments.every((light) => light < DARK_BELOW)) return trace.blocked ? 'blocked' : 'gap'
+  if (segments.some((light, i) => !wanted[i] && light >= DARK_BELOW)) return 'manyBars'
+  return segments.some((light, i) => wanted[i] && light < VISIBLE) ? 'fewBars' : null
+}
+
 function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Reading): Reason | null {
   if (trace.danger) return dangerReason(trace.danger)
   const meter = circuit.parts.find((p) => p.id === id)!
@@ -389,6 +403,10 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
     const reason = roles.motors[i] ? judgeMotor(trace, roles.motors[i], expected) : 'missing'
     if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
   }
+  for (const [i, expected] of (row.shows ?? []).entries()) {
+    const reason = roles.displays[i] ? judgeDisplay(trace, roles.displays[i], expected) : 'missing'
+    if (reason) return { verdict: 'fail', reason }
+  }
   for (const { id, expected } of meters) {
     const reason = id ? judgeMeter(trace, circuit, id, expected) : 'missing'
     if (reason) return { verdict: 'fail', reason }
@@ -408,7 +426,7 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
- * only the lights, the buzzers, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
+ * only the lights, the number displays, the buzzers, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
  * A circuit board must also have exactly the connections of its schematic, and stars can ask for less of something.
  */
 export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit, most?: Most): Report {

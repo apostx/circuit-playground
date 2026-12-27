@@ -2,7 +2,7 @@ import { connect, newPart, updatePart } from './edit'
 import { nearestFree, pinPosition, shapeOf } from './geometry'
 import { groups } from './groups'
 import {
-  COLS, colOf, end, endNode, holeAt, holePosition, HOLES, PITCH, pinNode, plugged, ROWS, rowOf, STRIPS, stripOf, type Lead,
+  COLS, covered, end, endNode, fitsStiff, holeAt, holePosition, HOLES, holesUnder, isStiff, offsetsOf, PITCH, pinNode, plugged, ROWS, rowOf, stiffOffsets, STRIPS, stripOf, type Lead, type Offset,
 } from './holes'
 import { looseOnPcb } from './pcb'
 import { intake, looseTerminals, needed, partSim, readWire, type Sim } from './simulate'
@@ -34,14 +34,13 @@ const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
 function reaches(type: PartType, holes: number[]): boolean {
+  if (isStiff(type)) return fitsStiff(type, holes)
   const reach = (LEGS[type]?.reach ?? Infinity) * PITCH
   return holes.every((a, i) => holes.slice(i + 1).every((b) => a !== b && distance(holePosition(a), holePosition(b)) <= reach))
 }
 
-/** Where every leg is as seen from the first one, in rows and columns. */
-type Offset = [rows: number, cols: number]
-const offsetsOf = ([first, ...rest]: number[]) => rest.map((h): Offset => [rowOf(h) - rowOf(first), colOf(h) - colOf(first)])
 const offsetsFor = (type: PartType): Offset[] => {
+  if (isStiff(type)) return stiffOffsets(type)
   const { span } = LEGS[type]!
   return shapeOf(type).pins.length === 3 ? [[0, span / 2], [0, span]] : [[0, span]]
 }
@@ -53,7 +52,7 @@ export const leadHole = (c: Circuit, lead: Lead): number | undefined => {
 
 /** Whether a lead can go into a hole: one lead per hole, and legs only bend so far. */
 export function canPlug(c: Circuit, lead: Lead, hole: number): boolean {
-  if (plugged(c).has(hole) && leadHole(c, lead) !== hole) return false
+  if ((plugged(c).has(hole) && leadHole(c, lead) !== hole) || covered(c).has(hole)) return false
   if ('wire' in lead) return true
   const part = c.parts.find((p) => p.id === lead.part)
   return !!part?.holes && reaches(part.type, part.holes.with(lead.pin, hole))
@@ -79,19 +78,20 @@ export function nearestHole(p: Point, radius: number, accept: (hole: number) => 
 }
 
 export function jump(c: Circuit, a: number, b: number): Circuit {
-  const used = plugged(c)
+  const used = new Set([...plugged(c).keys(), ...covered(c)])
   return a === b || used.has(a) || used.has(b) ? c : connect(c, end(a), end(b))
 }
 
 /** Every way to put legs with the given offsets into free holes. */
 function* seats(c: Circuit, type: PartType, offsets: Offset[]): Generator<number[]> {
   const used = plugged(c)
+  const taken = new Set([...used.keys(), ...covered(c)])
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const legs = [[row, col], ...offsets.map(([rows, cols]) => [row + rows, col + cols])]
       if (!legs.every(([r, k]) => r >= 0 && r < ROWS && k >= 0 && k < COLS)) continue
       const holes = legs.map(([r, k]) => holeAt(r, k))
-      if (!holes.some((h) => used.has(h)) && reaches(type, holes)) yield holes
+      if (!holes.some((h) => taken.has(h)) && reaches(type, holes) && !holesUnder(type, holes).some((h) => used.has(h))) yield holes
     }
   }
 }
@@ -167,14 +167,14 @@ export function moveOnBoard(c: Circuit, id: string, dx: number, dy: number): Cir
   return holes && holes[0] !== a ? updatePart(c, id, (p) => ({ ...p, holes })) : c
 }
 
-/** A quarter turn, to the nearest place with room for it. Three legs below each other would share one strip, so parts with three make a half turn. */
+/** A quarter turn, to the nearest place with room for it. Three legs below each other would share one strip, so parts with more than two make a half turn. */
 export function turnOnBoard(c: Circuit, id: string): Circuit {
   const part = c.parts.find((p) => p.id === id)
   if (!part?.holes || isBeside(part.type)) return c
   const centre = middle(part.holes)
   let offsets = offsetsOf(part.holes)
   for (let turn = 0; turn < 3; turn++) {
-    offsets = offsets.map(([rows, cols]) => (offsets.length === 2 ? [-rows, -cols] : [cols, -rows]))
+    offsets = offsets.map(([rows, cols]) => (offsets.length > 1 ? [-rows, -cols] : [cols, -rows]))
     const holes = best(seats(without(c, id), part.type, offsets), (option) => distance(middle(option), centre))
     if (holes) return updatePart(c, id, (p) => ({ ...p, holes }))
   }

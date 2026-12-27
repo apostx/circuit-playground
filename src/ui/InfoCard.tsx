@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { schematicOf, schematicSim } from '../circuit/board'
 import { flipPart, nextTint, removeWire, setHeat, setShine, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { toPart } from '../circuit/geometry'
-import type { Circuit, Part, PartType, Rotation } from '../circuit/types'
+import { DISPLAY, SIGNS, type Circuit, type Part, type PartType, type Rotation } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { board, pcb, wires } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
@@ -22,6 +22,12 @@ const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 
 const battery = part('b1', 'battery', -120, 0, 90)
 const lamp = part('l1', 'lamp', 120, 0, 90)
 const lampLeft = part('l1', 'lamp', -140, 0, 90)
+
+/** A number display that shows each digit from 0 to 9. */
+const DIGITS = Array.from({ length: 10 }, (_, n): Circuit => ({
+  parts: [part('b1', 'battery', -170, 0, 90), part('n1', 'display', 80, 0)],
+  wires: wires('n1.2 b1.1', ...[...SIGNS[n]].map((bar) => `b1.0 n1.${DISPLAY[bar]}`)),
+}))
 
 /** Each part gets one tiny working circuit and one thing to try. */
 const DEMO: Record<InfoTopic, Circuit> = {
@@ -65,6 +71,7 @@ const DEMO: Record<InfoTopic, Circuit> = {
     parts: [battery, part('r1', 'resistor', 0, -120, 0, { ohms: 100 }), part('d1', 'led', 120, 0, 90)],
     wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
   },
+  display: DIGITS[3],
   capacitor: {
     parts: [
       part('b1', 'battery', -180, 10, 90), part('s1', 'switch', -90, -120, 0, { closed: true }), part('c1', 'capacitor', 0, 10, 90),
@@ -175,6 +182,11 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     )
   }
 
+  const digit = DIGITS.indexOf(circuit)
+  const count = (by: 1 | -1) => (
+    <button type="button" className="chunky" aria-label={by > 0 ? ui.more : ui.less} disabled={!DIGITS[digit + by]} onClick={() => setCircuit(DIGITS[digit + by])}>{by > 0 ? <Plus /> : <Minus />}</button>
+  )
+
   const controls: Record<InfoTopic, ReactNode> = {
     battery: (
       <>
@@ -207,6 +219,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     sensor: sensor && <ShineSlider part={sensor} onShine={(to) => setCircuit(setShine(circuit, sensor.id, to))} />,
     thermistor: heater && <HeatSlider part={heater} onHeat={(to) => setCircuit(setHeat(circuit, heater.id, to))} />,
+    display: <>{count(-1)}<output translate="no">{digit}</output>{count(1)}</>,
     capacitor: <>{flick}{stepper('c1')}</>,
     relay: flick,
     transistor: flick,

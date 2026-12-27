@@ -229,6 +229,9 @@ const EDGE = 1.4
 
 const inLine = (steps: number, across: number): Footprint => ({ pads: [[0, 0], [steps, 0]], room: [steps / 2 + 0.45, across] })
 
+/** Two rows of four pads, as many steps apart as given. */
+const chip = (rows: number, along: number): Footprint => ({ pads: [[0, 0], [2, 0], [4, 0], [6, 0], [6, -rows], [4, -rows], [2, -rows], [0, -rows]], room: [along, rows / 2 + 0.45] })
+
 const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   battery: inLine(4, 0.45),
   lamp: inLine(4, 1.05),
@@ -239,6 +242,7 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   thermistor: inLine(4, 0.95),
   diode: inLine(4, 0.7),
   led: inLine(3, 0.8),
+  display: chip(6, 3.6),
   buzzer: inLine(4, 0.95),
   motor: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),
@@ -271,7 +275,7 @@ export function turnOf(b: Pcb, pads: number[]): Rotation {
 
 /** The middle of the pads. Those of a relay form a square with an extra one on its edge, three pads a flat triangle. */
 export function middleOf(b: Pcb, pads: number[]): Point {
-  const spots = (pads.length === 3 ? [pads[0], pads[1], pads[1], pads[2]] : pads.slice(0, 4)).map((p) => positionOf(b, p))
+  const spots = (pads.length === 3 ? [pads[0], pads[1], pads[1], pads[2]] : pads.length === 5 ? pads.slice(0, 4) : pads).map((p) => positionOf(b, p))
   return { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, y: spots.reduce((s, p) => s + p.y, 0) / spots.length }
 }
 

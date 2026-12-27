@@ -71,8 +71,8 @@ a { color: inherit; text-decoration: none; }
 .goal-rows .mini.led { width: 66px; }
 .goal-rows .mini:is(.sensor, .thermistor) { width: 58px; }
 .goal-rows .mini.buzzer { width: 62px; }
-.goal-rows .mini.motor { width: 46px; }
-.goal-rows .solo .mini.motor { width: 84px; }
+.goal-rows .mini.motor, .goal-rows .mini.display { width: 46px; }
+.goal-rows .solo .mini.motor, .goal-rows .solo .mini.display { width: 84px; }
 .goal-rows li.solo { padding: 8px 12px; }
 .solo .outputs { flex: 1; justify-content: center; padding-left: 28px; }
 .goal-rows .solo .mini { width: 128px; }
@@ -267,6 +267,13 @@ a { color: inherit; text-decoration: none; }
 .value.small { font-size: 13.5px; }
 /* A resistor that stands upright carries its number in the path of the moving dots. */
 .art.picture .value { stroke: var(--tile); stroke-width: 4; paint-order: stroke; }
+.bar { fill: rgb(255 255 255 / .13); }
+.lit-bar { fill: var(--led); stroke: var(--led); stroke-width: 3; stroke-opacity: .35; transition: opacity .08s; }
+.outlined .bar { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-opacity: 1; }
+.outlined .lit-bar { fill: var(--led); }
+.ways { fill: none; stroke: var(--metal); stroke-width: 3; stroke-linejoin: round; }
+.lit-way { stroke: var(--led-core); }
+.bar-name { fill: rgb(255 255 255 / .82); font-size: 10.5px; font-weight: 700; text-anchor: middle; }
 .value.reading { font-size: 20px; }
 .value.letter { font-size: 28px; }
 .tight .value.reading { display: none; }
@@ -567,10 +574,10 @@ a { color: inherit; text-decoration: none; }
   .goal-rows .mini.switch { width: 37px; }
   .goal-rows .mini.battery { width: 46px; }
   .goal-rows .mini.led { width: 44px; }
-  .goal-rows .mini.motor { width: 34px; }
+  .goal-rows .mini.motor, .goal-rows .mini.display { width: 34px; }
   .goal-rows .mini.buzzer { width: 46px; }
   .solo .outputs { padding-left: 24px; }
-  .goal-rows .solo .mini, .goal:has(.plan) .solo .mini, .goal-rows .solo .mini.motor { width: 46px; }
+  .goal-rows .solo .mini, .goal:has(.plan) .solo .mini, .goal-rows .solo .mini:is(.motor, .display) { width: 46px; }
   .goal-rows .mini-strip { width: 34px; }
   .goal-rows .mini.meter, .goal-rows .solo .mini.meter { width: 44px; }
   .output:has(.meter) { grid-auto-flow: column; align-items: center; }
@@ -636,6 +643,10 @@ a { color: inherit; text-decoration: none; }
 @media (min-width: 600px) and (max-width: 900px) and (min-height: 521px) {
   .play .tray { grid-auto-columns: calc((100% - 56px) / 7.4); justify-content: start; }
 }
+/* Upright tablets have room for all of them below each other. */
+@media (min-width: 600px) and (max-width: 900px) and (min-height: 900px) {
+  .play .tray { grid-template: none / repeat(7, minmax(0, 1fr)); grid-auto-flow: row; justify-content: stretch; }
+}
 /* On wide screens they take two rows. */
 @media (min-width: 901px) and (min-height: 521px) {
   .play .tray { display: grid; grid-template-columns: repeat(9, minmax(0, 122px)); padding: 9px 16px 11px; }
@@ -695,6 +706,7 @@ a { color: inherit; text-decoration: none; }
   .goal:has(.plan) ~ .tray { padding: 6px 10px; }
   .play .tray { gap: 6px 8px; padding: 6px 10px 8px; }
   .play .take { padding: 3px 2px 4px; font-size: 11.5px; }
+  .play .take .long { letter-spacing: -.05em; }
   .play .take .mini { width: 42px; }
   .play .ask { width: 28px; height: 28px; }
   .play .ask::after { inset: 0; }
@@ -763,7 +775,7 @@ a { color: inherit; text-decoration: none; }
   .goal:has(li:nth-child(6)) .plan > svg:first-child { height: 32px; }
   .goal > .actions { position: sticky; bottom: -8px; margin: -6px -8px -8px; padding: 6px 8px 8px; background: var(--panel); }
   .goal-rows .mini.led { width: 42px; }
-  .goal-rows .mini.motor { width: 34px; }
+  .goal-rows .mini.motor, .goal-rows .mini.display { width: 34px; }
   .goal-rows .mini.buzzer { width: 46px; }
   .goal-rows li { min-height: 38px; padding: 1px 6px; border-radius: 10px; }
   .goal-rows .mini { width: 30px; }

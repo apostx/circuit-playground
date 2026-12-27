@@ -173,6 +173,9 @@ export const reasonText = {
   tooSlow: 'The motor gets too little current.',
   wrongMode: 'The multimeter is set to the wrong letter.',
   swapped: 'The two wires of the multimeter are swapped.',
+  fewBars: 'One of the light bars is still dark.',
+  manyBars: 'One of the light bars must stay dark.',
+  minusLeg: 'The current must leave at the − leg.',
   readsLow: 'The multimeter shows too little.',
   readsHigh: 'The multimeter shows too much.',
   around: 'The current flows through the multimeter and around the light.',
@@ -196,6 +199,9 @@ export const tintText = { red: '(red)', yellow: '(yellow)', green: '(green)', bl
 export const soundText = { silent: 'silent', beeps: 'beeps', quiet: 'beeps quietly', loud: 'beeps loudly', pulses: 'beeps on and off' }
 
 export const turnText = { still: 'stands still', right: 'turns right', left: 'turns left' }
+
+/** What a number display shows in a goal. */
+export const showsText = (sign: string) => sign || lightText.dark
 
 /** Where the knob of a potentiometer points in a goal. */
 export const knobText = (knob: number) => (knob < 0.25 ? 'left' : knob > 0.75 ? 'right' : 'middle')
@@ -281,6 +287,12 @@ export const partText = {
     'Turn the LED around. Now it blocks the current and stays dark.',
     'The + leg of the LED must face the + side of the battery. An LED also needs a resistor in its path. Without one, too much current flows and destroys the LED. The color decides how much voltage it needs: about 2 V for red and about 3 V for blue.',
   ),
+  display: explain(
+    'Number display',
+    'A number display has seven light bars. Every bar is an LED with its own leg, and together they form a digit.',
+    'Press + to count. Each digit lights up other bars.',
+    'The letters from a to g tell which leg belongs to which bar. The current of all bars leaves at the − leg. In this display, every LED has a small resistor inside. Clocks, scales and ovens show their numbers this way.',
+  ),
   buzzer: explain(
     'Buzzer',
     'A buzzer turns electric current into sound. Current can enter it only at the + mark.',
@@ -343,6 +355,7 @@ export const pinNames: { [type: string]: string[] | undefined } = {
   transistor: ['C', 'B', 'E'],
   potentiometer: ['left', 'middle', 'right'],
   diode: ['in', 'out'],
+  display: ['e', 'd', '−', 'c', 'b', 'a', 'f', 'g'],
 }
 
 export type InfoTopic = keyof typeof partText
