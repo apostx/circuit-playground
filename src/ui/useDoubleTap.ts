@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 
+/** As long as fresh tool buttons let taps through, see `let-through` in `styles.css`. */
 const WITHIN = 400
 
 /** Recognises the second of two quick taps on the same thing, for mouse, pen and finger alike. */

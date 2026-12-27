@@ -137,6 +137,8 @@ a { color: inherit; text-decoration: none; }
 .tape .light.buzzer, .mini.buzzer + .mini-strip path { fill: #59d3ff; }
 
 .toolbar { position: absolute; left: calc(50% + var(--inset) / 2); bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 18px; background: var(--tool); color: #fff; z-index: 2; }
+/* The tools may appear right under the finger. The second tap of a double tap still belongs to what lies below them. It does not move, so it stays with reduced motion too. */
+.toolbar { animation: let-through .4s !important; }
 .toolbar button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; }
 .toolbar button:hover:not(:disabled), .toolbar button[aria-pressed='true'] { background: rgb(255 255 255 / .18); }
 .toolbar button:disabled { opacity: .35; }
@@ -391,6 +393,7 @@ a { color: inherit; text-decoration: none; }
 .catalog-row button:hover { filter: brightness(1.03); }
 .pair { display: grid; width: 100%; max-width: 104px; }
 
+@keyframes let-through { from, to { pointer-events: none; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes pop { from { transform: scale(.3); } 70% { transform: scale(1.25); } }
 @keyframes rise { from { translate: 0 60px; opacity: 0; } }
