@@ -7,6 +7,7 @@ import { evaluate, naturalRoles } from './levels/evaluate'
 import { partText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
+import { ArriveCard, DevicesCard } from './ui/Devices'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
@@ -45,6 +46,7 @@ function mixedTexts(node: ReactNode): string[] {
 describe('browser translation', () => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: nothing })
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  vi.stubGlobal('location', new URL('https://circuits.test/'))
 
   it('notices text that shares its element', () => {
     expect(mixedTexts(<p>one {'two'}</p>)).not.toEqual([])
@@ -70,6 +72,8 @@ describe('browser translation', () => {
       <Workshop {...looks} done={[]} onPlay={nothing} />,
       <WinCard heading={ui.repaired} learned="It works." next={null} repair={{ chapter: 0, count: 3, onNext: nothing }} onPlay={nothing} onClose={nothing} />,
       <Gallery onOpen={nothing} />,
+      <DevicesCard progress={{ done: ['switch'], repairs: 2 }} install={nothing} onClose={nothing} />,
+      ...[['switch'], []].map((done) => <ArriveCard progress={{ done, repairs: 2 }} onAdd={nothing} onClose={nothing} />),
       <ShareList circuit={levels[0].start} onPicture={nothing} />,
     ])
   })

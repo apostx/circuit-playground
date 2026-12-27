@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Circuit } from './circuit/types'
 import { ui, type InfoTopic } from './texts'
 import { chapterOf, chapters, levels } from './levels/levels'
 import { Paints, type View } from './parts/art'
+import { fromProgress, news, PROGRESS } from './progress'
 import { fromCode, SHARED } from './share'
-import { loadDone, loadView, loadXray, saveDone, saveView, saveXray } from './storage'
+import { loadDone, loadRepairs, loadView, loadXray, saveDone, saveIntroduced, saveRepairs, saveView, saveXray } from './storage'
+import { ArriveCard } from './ui/Devices'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
@@ -64,6 +66,25 @@ export function App() {
       current = false
     }
   }, [code])
+  /** What a link with progress brings, compared with what was here when it was opened. */
+  const { arriving, fresh } = useMemo(() => {
+    const arriving = hash.startsWith(PROGRESS) ? fromProgress(hash.slice(PROGRESS.length)) : undefined
+    return { arriving, fresh: arriving ? news(arriving, { done, repairs: loadRepairs().count }) : null }
+  }, [hash])
+  useEffect(() => {
+    if (arriving === undefined || fresh) return
+    setNotice(arriving ? ui.nothingNew : ui.badLink)
+    location.replace('#')
+  }, [arriving, fresh])
+  const onAdd = () => {
+    saveRepairs({ ...loadRepairs(), count: fresh!.repairs })
+    for (const level of levels.filter((l) => fresh!.done.includes(l.id))) {
+      onDone(level.id)
+      // Its new part has been seen, too.
+      if (level.introduces) saveIntroduced(level.introduces)
+    }
+    location.replace('#')
+  }
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(''), NOTICE)
@@ -84,7 +105,7 @@ export function App() {
       />
     )
   } else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
-  else if (code === null) screen = <Home done={done} from={last.current} onInfo={setInfo} />
+  else if (code === null) screen = <Home key={fresh ? 'before' : 'after'} done={done} from={last.current} onInfo={setInfo} />
 
   useEffect(() => {
     // The free bench has picked the circuit up. Coming back later must not load it again.
@@ -96,6 +117,7 @@ export function App() {
     <>
       <Paints />
       {screen}
+      {fresh && <ArriveCard progress={fresh} onAdd={onAdd} onClose={() => location.replace('#')} />}
       {notice && <p className="notice" role="status">{notice}</p>}
       {info && <InfoCard key={info} topic={info} view={view} onClose={() => setInfo(null)} />}
     </>
