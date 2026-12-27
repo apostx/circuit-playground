@@ -95,7 +95,7 @@ test('progress moves to another device', async ({ page }) => {
   await press(page, '.home-top > .round')
   await expect(page.locator('.qr')).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.goto(`#progress-${toProgress({ done: [...solved, 'pcb-burglar'], repairs: 3 })}`)
+  await page.goto(`#progress-${toProgress({ done: [...solved, 'pcb-burglar'], repairs: 3, stars: [] })}`)
   await expect(page.locator('.devices .sign')).toHaveText('1')
   await press(page, '.devices .primary')
   await expect(page.locator('.node.done')).toHaveCount(solved.length + 1)

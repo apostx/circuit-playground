@@ -48,7 +48,16 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
-  | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'turning' | 'wrongWay' | 'tooSlow' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+
+/** What a circuit must not have more of. Copper counts in steps from one grid point to the next. */
+export type Most = Partial<Record<PartType | 'wires' | 'copper', number>>
+
+export interface Limit {
+  what: keyof Most
+  most: number
+  used: number
+}
 
 export interface RowResult {
   verdict: Verdict
@@ -78,6 +87,8 @@ export interface Report {
   roles: Roles
   /** Circuit boards only: every pad is connected as planned, and no lines touch that must not. */
   layout?: { connected: Verdict; apart: Verdict }
+  /** Stars only: how much there is, and how much there may be. */
+  limit?: Limit
 }
 
 const DARK_BELOW = 0.02
@@ -383,9 +394,25 @@ function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] 
 /**
  * Judges what the circuit does, never what it looks like: every state of the goal is simulated and
  * only the lights, the buzzers, the motors, the multimeters and the safety of the parts count. Positions, wire order and views are irrelevant.
- * A circuit board must also have exactly the connections of its schematic.
+ * A circuit board must also have exactly the connections of its schematic, and stars can ask for less of something.
  */
-export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
+export function evaluate(circuit: Circuit, rows: Row[], plan?: Circuit, most?: Most): Report {
+  const report = compare(circuit, rows, plan)
+  const limit = most && limitOf(circuit, most)
+  if (!limit) return report
+  const kept = limit.used <= limit.most
+  return {
+    ...report, limit, passed: report.passed && kept,
+    failure: report.failure ?? (kept ? null : { row: rows.length + (report.layout ? 2 : 0), reason: 'tooMany' }),
+  }
+}
+
+export function limitOf(c: Circuit, limits: Most): Limit {
+  const [[what, most]] = Object.entries(limits) as [keyof Most, number][]
+  return { what, most, used: what === 'copper' ? c.pcb!.copper.length : what === 'wires' ? c.wires.length : idsOf(c, what).length }
+}
+
+function compare(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
   const report = operate(circuit, rows)
   if (!circuit.pcb || !plan) return report
   const { rats, bridges, absent } = checkPcb(circuit, plan)

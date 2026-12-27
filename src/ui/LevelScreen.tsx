@@ -7,6 +7,7 @@ import { PART_TYPES, type Circuit, type PartType } from '../circuit/types'
 import { reducedMotion } from '../parts/ticker'
 import { reasonText, ui, type InfoTopic } from '../texts'
 import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type Verdict } from '../levels/evaluate'
+import { STAR } from '../levels/stars'
 import { chapterOf, hasStates, levels, stockLeft, tintsOf, type Level } from '../levels/levels'
 import { loadCircuit, saveCircuit, saveIntroduced, wasIntroduced } from '../storage'
 import { chapterColor } from '../theme'
@@ -39,12 +40,16 @@ interface LevelProps extends ScreenProps {
   allDone: boolean
   /** This is the last unsolved level of its chapter. */
   isLast: boolean
-  onDone: (id: string) => void
+  onDone: (id: string, circuit: Circuit) => void
   onPlay: (c: Circuit) => void
   /** In the workshop: the level that was broken, how many repairs there will be with this one, and the way to what comes next. */
   repair?: { origin: Level; count: number; onNext: () => void; next?: string }
   /** Here the circuit works, and somebody breaks it for a friend. */
   breaking?: { origin: Level; onSend: (c: Circuit) => void }
+  /** For the second problem of a level: the level itself. */
+  star?: { origin: Level; next: string | null }
+  /** Whether the star of this level is won. Without a value, there is none. */
+  starred?: boolean
   /** Takes the place of the way to free play. */
   last?: ReactNode
 }
@@ -76,9 +81,9 @@ const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLo
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
-export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, last }: LevelProps & { level: Level }) {
+export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, star, starred, last }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
-  const origin = (repair ?? breaking)?.origin ?? level
+  const origin = (repair ?? breaking ?? star)?.origin ?? level
   const chapter = chapterOf(origin)
   const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
@@ -90,7 +95,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
 
   const [history, dispatch] = useReducer(historyReducer, null, () => startHistory(loadCircuit(level.id) ?? level.start))
   const circuit = history.present
-  const report = useMemo(() => evaluate(circuit, rows, level.plan), [circuit, level])
+  const report = useMemo(() => evaluate(circuit, rows, level.plan, level.most), [circuit, level])
   const badges = useBadges(circuit, level.stock)
 
   const [phase, setPhase] = useState<Phase>('idle')
@@ -162,7 +167,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       setPhase('won')
       setCardOpen(true)
       setWon(isLast)
-      onDone(level.id)
+      onDone(level.id, circuit)
     } else {
       const failure = report.failure ?? { row: 0, reason: 'unknown' as const }
       setActive(failure.row)
@@ -213,7 +218,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const help = () => {
     stop()
     bench.current?.rest()
-    const next = advise(origin, circuit, report.passed)
+    const next = advise(star ? level : origin, circuit, report)
     // Breadboards and circuit boards are only built in the picture.
     if (next.hand && (circuit.board || circuit.pcb)) onView('picture')
     if (next.side !== undefined) setSide(next.side)
@@ -240,7 +245,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const showSafe = layout ? reason === 'overload' : (levels.indexOf(origin) >= 3 && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
-  const cells = rows.length + (layout ? 2 : 0) + Number(showSafe) + 1
+  const cells = rows.length + (layout ? 2 : 0) + Number(!!report.limit) + Number(showSafe) + 1
   const planCells = !level.plan ? 0 : cells <= 4 ? 2 : 1
   const roles = phase === 'idle' ? naturalRoles(circuit) : report.roles
 
@@ -263,7 +268,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       <TopBar title={level.title} task={level.task} view={view} onView={onView} last={last} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
-        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={live ? live.marks : marks} active={active} safe={showSafe ? { verdict: live ? live.safe : safe } : null} layout={layout} />
+        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={live ? live.marks : marks} active={active} safe={showSafe ? { verdict: live ? live.safe : safe } : null} layout={layout} limit={report.limit} />
         <div className={`actions${(cells + planCells) % 2 ? ' wide' : ''}`}>
           {breaking ? (
             <button type="button" className="primary test" onClick={() => breaking.onSend(circuit)} disabled={report.passed}>
@@ -299,7 +304,8 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
             {won && <Confetti />}
             <WinCard
               learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
-              heading={repair ? ui.repaired : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
+              heading={repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
+              star={star ? { won: true, next: star.next } : starred === undefined ? undefined : { won: starred, open: `#${STAR}${level.id}` }}
               repair={repair && { ...repair, chapter }}
             />
           </>

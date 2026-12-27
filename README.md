@@ -14,6 +14,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![The workshop: a circuit board on which something is broken](docs/workshop.png)
 
+![A star for a circuit board with less copper: 6 of at most 10 steps](docs/star.png)
+
 ![A broken circuit, ready to be scanned by a friend](docs/puzzle.png)
 
 ![Examples for free play, shown as small pictures](docs/examples.png)
@@ -47,6 +49,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **116 levels in 29 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, and with light sensors. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
 - **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
+- **40 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
 - **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
@@ -113,6 +116,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |
 | `src/levels/steps.ts` | The search behind the hints: one step from any circuit towards a solution. |
 | `src/levels/workshop.ts` | Breaks a working design for the workshop. The tests repair every level's circuits by following the hints. |
+| `src/levels/stars.ts` | The second problems of levels, with other goals or limits. |
 | `src/levels/puzzle.ts` | Puts a broken circuit and its level into a link, and checks what comes out of one. |
 | `src/levels/examples.ts` | The examples of free play. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |

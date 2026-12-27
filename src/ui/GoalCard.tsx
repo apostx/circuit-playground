@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import type { Tint } from '../circuit/types'
 import { knobText, lightText, partText, shineText, soundText, tintText, turnText, ui } from '../texts'
-import { AS_LIGHT, type Roles, type Row, type Verdict } from '../levels/evaluate'
+import { AS_LIGHT, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
-import { Mini, MiniLines, MiniStrip } from './Mini'
+import { Mini, MiniLines, MiniStrip, MiniWire } from './Mini'
 
 export function Mark({ verdict }: { verdict: Verdict | null }) {
   const label = verdict === 'pass' ? ui.passed : verdict === 'fail' ? ui.failed : ''
@@ -14,6 +14,8 @@ export function Mark({ verdict }: { verdict: Verdict | null }) {
     </span>
   )
 }
+
+const limitText = (what: Limit['what']) => (what === 'wires' || what === 'copper' ? ui[what] : partText[what].name)
 
 interface Props {
   rows: Row[]
@@ -28,10 +30,12 @@ interface Props {
   safe: { verdict: Verdict | null } | null
   /** Circuit boards also compare their copper with the schematic. The marks follow those of the rows. */
   layout?: boolean
+  /** Stars can ask for less of something. */
+  limit?: Limit
 }
 
 /** The goal as pictures: this switch position gives this light. */
-export function GoalRows({ rows, tints, roles, view, numbers, marks, active, safe, layout }: Props) {
+export function GoalRows({ rows, tints, roles, view, numbers, marks, active, safe, layout, limit }: Props) {
   return (
     <ul className="goal-rows">
       {rows.map((row, i) => {
@@ -102,6 +106,13 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
           <Mark verdict={marks[rows.length + i] ?? null} />
         </li>
       ))}
+      {limit && (
+        <li className={`limit${active === rows.length + (layout ? 2 : 0) ? ' active' : ''}`} aria-label={`${limitText(limit.what)}: ${limit.used}, ${ui.most} ${limit.most}`} title={limitText(limit.what)}>
+          <span className="outputs">{limit.what === 'copper' ? <MiniLines apart={false} /> : limit.what === 'wires' ? <MiniWire view={view} /> : <Mini tight type={limit.what} view={view} />}</span>
+          <b className="amount" translate="no"><span className={limit.used > limit.most ? 'over' : undefined}>{limit.used}</span>{` / ${limit.most}`}</b>
+          <Mark verdict={limit.used > limit.most ? 'fail' : 'pass'} />
+        </li>
+      )}
       {safe && (
         <li className="safe" aria-label={ui.noSmoke}>
           <span className="outputs"><Mini tight type="battery" view={view} over={safe.verdict === 'fail'} /></span>
