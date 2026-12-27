@@ -33,6 +33,8 @@ export const Home = icon(<path d="M3.5 11.5L12 4l8.5 7.5M6 10v10h12V10M10 20v-5.
 export const Install = icon(<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 16.5v2A2 2 0 0 0 6.5 20.5h11a2 2 0 0 0 2-2v-2" />)
 export const Devices = icon(<><path d="M10.5 18.5h-5A2 2 0 0 1 3.5 16.5v-10a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V7" /><rect x="13.5" y="10" width="7.5" height="11" rx="1.8" /></>)
 export const Wrench = icon(<path d="M20.4 7.4a5.4 5.4 0 0 1-7.3 5.1l-6.3 6.6a2.1 2.1 0 0 1-3-3l6.6-6.3a5.4 5.4 0 0 1 7.2-7L14.4 6l.7 2.9 2.9.7z" />)
+export const Puzzle = icon(<path d="M4 9.5h3.5a2.6 2.6 0 1 1 5 0H16V13a2.6 2.6 0 1 1 0 5v2.5H4z" />)
+export const Send = icon(<path d="M21 3.5 3.5 10.5l6.5 3 3 6.5zM10 13.5l4-4" />)
 export const Skip = icon(<path d="M6 5.5v13L16 12zM19 5.5v13" />)
 export const Flask = icon(<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9" />)
 export const Unscrew = icon(<path d="M9 15c0-2.5-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 4.5-3 7zM9 18h6M10 21h4" />)

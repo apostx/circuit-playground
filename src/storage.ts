@@ -41,6 +41,13 @@ export const saveIntroduced = (part: string) => remember('introduced', part)
 export const loadCircuit = (name: string): Circuit | null => parseCircuit(read(`circuit:${name}`))
 export const saveCircuit = (name: string, circuit: Circuit) => write(`circuit:${name}`, circuit)
 
+/** Puts a circuit on a bench of its own, unless exactly this one is there already and somebody has worked on it. */
+export function openBench(name: string, key: string, circuit: Circuit) {
+  if (read(`bench:${name}`) === key && loadCircuit(name)) return
+  write(`bench:${name}`, key)
+  saveCircuit(name, circuit)
+}
+
 /** The broken circuit on the workbench, and how many are repaired. */
 export interface Repairs {
   count: number

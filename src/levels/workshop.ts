@@ -147,11 +147,14 @@ const faultsOf = (c: Circuit): { open: Fault[]; hidden: Fault[] } =>
   : c.board ? { open: [lostWire, wrongHole, wrongHole, flipped, turnedAround, wrongValue], hidden: [brokenInside, deadPart] }
   : { open: [lostWire, wrongEnd, flipped, wrongValue], hidden: [brokenInside, deadPart] }
 
+/** A working circuit of a level with a place for every part. */
+export const breakable = (level: Level) => arrange(level, solutions[level.id](level)[0])
+
 export const isHidden = (c: Circuit) => [...c.parts, ...c.wires].some((x) => x.fault)
 
 /** Breaks the solution of a level in one or more ways, each of which is enough to stop it. */
 export function breakIt(level: Level, faults: number, roll: Roll, hidden = false): Circuit | null {
-  const works = arrange(level, solutions[level.id](level)[0])
+  const works = breakable(level)
   const kinds = faultsOf(works)[hidden ? 'hidden' : 'open']
   const fails = (c: Circuit) => !evaluate(c, level.rows, level.plan).passed
   let broken = works
@@ -181,10 +184,16 @@ const random: Roll = (sides) => Math.floor(Math.random() * sides)
 /** Levels that show faults which only a multimeter can find. */
 const aboutHidden = (l: Level) => isHidden(l.start)
 
+/** The levels that somebody can work with: the solved ones, and for beginners the first few. */
+export const known = (done: string[]) => {
+  const few = levels.filter((l) => done.includes(l.id)).length < FEW
+  return levels.filter((l, i) => (few && i < FEW) || done.includes(l.id))
+}
+
 /** The next circuit to repair, from the levels that are solved already. With more practice, more things are broken. */
 export function newJob(done: string[], repaired: number, last?: string, roll: Roll = random): Job {
   const solved = levels.filter((l) => done.includes(l.id))
-  const all = solved.length < FEW ? levels.filter((l, i) => i < FEW || solved.includes(l)) : solved
+  const all = known(done)
   const rich = all.filter((l) => solutions[l.id](l)[0].parts.length >= RICH)
   const pool = (rich.length >= FEW ? rich : all).filter((l) => l.id !== last)
   for (;;) {
@@ -196,13 +205,13 @@ export function newJob(done: string[], repaired: number, last?: string, roll: Ro
 }
 
 /** The level that a repair is: the same goal, but the learner starts with the broken circuit. */
-export function levelOf({ level, start }: Job): { origin: Level; level: Level } {
+export function levelOf({ level, start }: Job, id = 'repair', task = 'Something is broken. Repair it.'): { origin: Level; level: Level } {
   const origin = levels.find((l) => l.id === level)!
   const { title, learned, stock, rows, plan } = origin
   return {
     origin,
     level: {
-      id: 'repair', title, task: 'Something is broken. Repair it.', learned, start, rows, plan,
+      id, title, task, learned, start, rows, plan,
       stock: { ...stock, ...(isHidden(start) && !start.pcb && { meter: Math.max(1, stock.meter ?? 0) }) },
     },
   }

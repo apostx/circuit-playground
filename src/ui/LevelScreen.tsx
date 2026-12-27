@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { selfShorted } from '../circuit/board'
 import { historyReducer, spare, startHistory } from '../circuit/edit'
 import { checkPcb, runsOf, type Side } from '../circuit/pcb'
@@ -17,7 +17,7 @@ import { boardRegion } from './BoardBench'
 import { Confetti } from './Confetti'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
-import { Play, Point, Skip } from './Icons'
+import { Play, Point, Send } from './Icons'
 import { regionOf } from './PcbView'
 import { PlanCard } from './PlanCard'
 import { isAudible, useSound } from './sound'
@@ -41,8 +41,12 @@ interface LevelProps extends ScreenProps {
   isLast: boolean
   onDone: (id: string) => void
   onPlay: (c: Circuit) => void
-  /** In the workshop: the level that was broken, how many repairs there will be with this one, and the way to another one. */
-  repair?: { origin: Level; count: number; onNext: () => void }
+  /** In the workshop: the level that was broken, how many repairs there will be with this one, and the way to what comes next. */
+  repair?: { origin: Level; count: number; onNext: () => void; next?: string }
+  /** Here the circuit works, and somebody breaks it for a friend. */
+  breaking?: { origin: Level; onSend: (c: Circuit) => void }
+  /** Takes the place of the way to free play. */
+  last?: ReactNode
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -72,9 +76,9 @@ const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLo
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
-export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair }: LevelProps & { level: Level }) {
+export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, last }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
-  const origin = repair?.origin ?? level
+  const origin = (repair ?? breaking)?.origin ?? level
   const chapter = chapterOf(origin)
   const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
@@ -175,7 +179,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
 
   const edited = history.past.length > 0
   useEffect(() => {
-    if (hasStates(rows) || !report.passed || !edited || solved.current || phase !== 'idle') return
+    if (breaking || hasStates(rows) || !report.passed || !edited || solved.current || phase !== 'idle') return
     const timer = setTimeout(() => void test(), 450)
     return () => clearTimeout(timer)
   }, [circuit])
@@ -231,6 +235,8 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   // On circuit boards with a schematic two checks of the copper take its place.
   const copper = !!level.start.pcb
   const layout = copper && !!level.plan
+  /** While somebody breaks the circuit, the goals always show how it does. */
+  const live = breaking && { safe: report.safe, marks: [...report.rows.map((r) => r.verdict), ...(report.layout ? [report.layout.connected, report.layout.apart] : [])] }
   const showSafe = layout ? reason === 'overload' : (levels.indexOf(origin) >= 3 && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
@@ -254,15 +260,23 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
 
   return (
     <main className={`screen ${view}${copper ? ' copper' : ''}${region ? ' roomy' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapter), ...(region && roomFor(region, timedLevel, !!meters)) }}>
-      <TopBar title={level.title} task={level.task} view={view} onView={onView} last={repair && <button type="button" className="round" aria-label={ui.otherRepair} title={ui.otherRepair} onClick={repair.onNext}><Skip /></button>} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
+      <TopBar title={level.title} task={level.task} view={view} onView={onView} last={last} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
-        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={marks} active={active} safe={showSafe ? { verdict: safe } : null} layout={layout} />
+        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={live ? live.marks : marks} active={active} safe={showSafe ? { verdict: live ? live.safe : safe } : null} layout={layout} />
         <div className={`actions${(cells + planCells) % 2 ? ' wide' : ''}`}>
-          <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
-            <Play /><span>{ui.test}</span>
-          </button>
-          <button type="button" className="help" aria-label={ui.hint} title={ui.hint} onClick={help} disabled={phase === 'testing'}><Point /></button>
+          {breaking ? (
+            <button type="button" className="primary test" onClick={() => breaking.onSend(circuit)} disabled={report.passed}>
+              {!report.passed && <Send />}<span>{report.passed ? ui.stillWorks : ui.send}</span>
+            </button>
+          ) : (
+            <>
+              <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
+                <Play /><span>{ui.test}</span>
+              </button>
+              <button type="button" className="help" aria-label={ui.hint} title={ui.hint} onClick={help} disabled={phase === 'testing'}><Point /></button>
+            </>
+          )}
         </div>
       </aside>
       <section className="stage">
