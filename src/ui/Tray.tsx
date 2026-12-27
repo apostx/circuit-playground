@@ -91,7 +91,7 @@ export function Tray({ items, view, nudge, onDrop, onAdd, onInfo }: Props) {
               // Pointers are handled above; a click without one comes from the keyboard.
               onClick={(e) => e.detail === 0 && onAdd(type)}
             >
-              <Mini type={type} view={view} ohms={ohms} uf={uf} tint={tint} unmarked={unmarked} light={type === 'lamp' || type === 'led' || type === 'buzzer' || type === 'diode' ? 'bright' : 'dark'} />
+              <Mini type={type} view={view} ohms={ohms} uf={uf} tint={tint} unmarked={unmarked} light={type === 'lamp' || type === 'led' || type === 'buzzer' || type === 'speaker' || type === 'diode' ? 'bright' : 'dark'} />
               <span className={name.length > 10 ? 'long' : undefined}>{name}</span>
               {left !== undefined && left > 1 && <b className="count" translate="no">{`${left}×`}</b>}
             </button>

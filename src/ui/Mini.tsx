@@ -1,11 +1,12 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
 import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
-import type { Light, Turn } from '../levels/evaluate'
+import type { Light, Tone, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { PartArt, tintClass, type View } from '../parts/art'
 import { Hand } from './Icons'
 
+const HZ: Record<Tone, number> = { silent: 0, low: 120, middle: 300, high: 700, siren: 300 }
 const LIGHT: Record<Light, number> = { dark: 0, lit: 1, dim: 0.16, bright: 1, fading: 1, flash: 1, blink: 1 }
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   /** The second of two lamps that blink in turn: it is on while the first one is off. */
   second?: boolean
   rot?: Part['rot']
+  /** How high a speaker sounds. */
+  tone?: Tone
   /** Which way a motor turns. */
   turn?: Turn
   /** Where the knob of a potentiometer points. */
@@ -52,6 +55,7 @@ const CROP: Record<PartType, string> = {
   led: '-54 -58 108 94',
   display: '-39 -47 78 94',
   buzzer: '-50 -33 100 66',
+  speaker: '-56 -34 112 68',
   motor: '-35 -35 70 70',
   capacitor: '-54 -42 108 88',
   relay: '-92 -78 184 156',
@@ -64,7 +68,7 @@ const CROP: Record<PartType, string> = {
 const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 126', display: '-106 -90 212 180', relay: CROP.relay, transistor: CROP.transistor, timer: '-106 -90 212 180', meter: CROP.meter }
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
-export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, turn = 'still', knob = 0.5, shine = 1, heat = 0.9, shows = '8', reading = '0 V', tight = false, second = false }: Props) {
+export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, tone = 'middle', turn = 'still', knob = 0.5, shine = 1, heat = 0.9, shows = '8', reading = '0 V', tight = false, second = false }: Props) {
   const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
@@ -76,7 +80,7 @@ export function Mini({ type, view, light = 'dark', closed = false, out = false, 
         const angle = (i / rays) * 360 + (rays === 4 ? 45 : 22.5)
         return <path key={i} className="ray" d={light === 'dim' ? 'M0-43V-49' : 'M0-42V-56'} transform={`translate(0 -4) rotate(${angle})`} />
       })}
-      <PartArt part={part} sim={{ ...IDLE, light: amount, over, open: type === 'transistor' || type === 'diode' ? amount : 0, segments: SEGMENTS.map((bar) => (type === 'display' && SIGNS[shows].includes(bar) ? 1 : 0)), speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
+      <PartArt part={part} sim={{ ...IDLE, light: amount, tone: type === 'speaker' && amount > 0 ? HZ[tone] : 0, over, open: type === 'transistor' || type === 'diode' ? amount : 0, segments: SEGMENTS.map((bar) => (type === 'display' && SIGNS[shows].includes(bar) ? 1 : 0)), speed: { still: 0, right: 1, left: -1 }[turn], ...(type === 'meter' && { volts: shown, current: shown / 1000, ohms: shown }) }} view={view} />
       {/* A finger on the button, because its cap alone hardly shows that it is pressed. */}
       {type === 'button' && closed && <g transform={view === 'picture' ? 'translate(2 2) scale(.95)' : 'translate(2 -22)'}><Hand /></g>}
       {badge !== undefined && (
@@ -99,6 +103,13 @@ const STRIP: Partial<Record<Light, string>> = {
 export function MiniStrip({ light, tint, second = false }: { light: Light; tint?: Tint; second?: boolean }) {
   const d = second ? 'M11 20V4H20V20H29V4H38V20H47V4H50V20Z' : STRIP[light]
   return d && <svg className={`mini-strip ${tintClass(tint) ?? ''}`} viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
+}
+
+const LANE: Partial<Record<Tone, string>> = { low: 'M5 19H47', middle: 'M5 12H47', high: 'M5 5H47', siren: 'M5 16H15V8H26V16H37V8H47' }
+
+/** How high a tone is, drawn on the same three lanes as on the tape. */
+export function MiniLanes({ tone }: { tone: Tone }) {
+  return LANE[tone] && <svg className="mini-strip lanes" viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path className="lane" d="M4 8.5H48M4 15.5H48" /><path className="pitch" d={LANE[tone]} /></svg>
 }
 
 /** The wire as a tray-sized picture. */

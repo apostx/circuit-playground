@@ -4,17 +4,18 @@ import { setSound, useSoundOn } from './sound'
 import { Blink, Bolt, BrokenRing, Drop, Gauge, Question, Redo, Restart, Ring, Speaker, SpeakerOff, Trash, Undo } from './Icons'
 
 const STATUS_ICON = {
-  empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, measuring: Gauge, live: Bolt, blinking: Blink, beeping: Speaker, rattling: Blink,
+  empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, measuring: Gauge, live: Bolt, blinking: Blink, beeping: Speaker, clicking: Speaker, sounding: Speaker, rattling: Blink,
   short: Bolt, overload: Bolt, polarity: Bolt, unknown: Question,
 }
 
-/** `rate` is the measured number of flashes or beeps per second. */
+/** `rate` is the measured number of flashes, beeps or clicks per second. A tone has its own unit for the same thing. */
 export function StatusChip({ status, rate }: { status: Status; rate?: number | null }) {
   const Icon = STATUS_ICON[status]
   return (
     <p className={`status ${status}`}>
       <Icon /><span role="status">{statusText[status]}</span>
-      {(status === 'blinking' || status === 'beeping') && rate && <b translate="no">{`${rate.toFixed(1)} / s`}</b>}
+      {(status === 'blinking' || status === 'beeping' || status === 'clicking') && rate && <b translate="no">{`${rate.toFixed(1)} / s`}</b>}
+      {status === 'sounding' && rate && <b translate="no">{`${Math.round(rate)} Hz`}</b>}
     </p>
   )
 }

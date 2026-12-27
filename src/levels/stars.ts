@@ -166,6 +166,14 @@ export const stars: Star[] = [
       { switches: [true], leds: ['dark'] },
     ],
   },
+  {
+    level: 'click-to-tone', task: 'Turning the knob right must make the tone higher.',
+    learned: 'The knob changes how much resistance fills the capacitor, and so how high the tone is.', stock: { potentiometer: 1 },
+    rows: [
+      { knobs: [0.2], tones: ['low'] },
+      { knobs: [0.9], tones: ['high'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

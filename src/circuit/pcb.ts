@@ -245,6 +245,7 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   display: chip(6, 3.6),
   timer: chip(4, 3.6),
   buzzer: inLine(4, 0.95),
+  speaker: inLine(4, 1.1),
   motor: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),
   // The leg in the middle, the base, is bent forward to make room for lines between the pads.

@@ -456,7 +456,7 @@ describe('evaluator feedback', () => {
     expect(run(truck, turnOnBoard(design, 't2')).failure).toEqual({ row: 0, reason: 'crossed' })
     // Other capacitors change how fast it beeps, and the learner hears about it.
     const at = (uf: number) => run(truck, { ...design, parts: design.parts.map((p) => (p.type === 'capacitor' ? { ...p, uf } : p)) }).failure?.reason ?? null
-    expect(CAPACITOR_VALUES.map(at)).toEqual([null, null, 'pulseSlow', 'pulseSlow', 'overload'])
+    expect(CAPACITOR_VALUES.map(at)).toEqual(['noPulse', 'noPulse', 'pulseFast', null, null, 'pulseSlow', 'pulseSlow', 'overload'])
   })
 
   it('knows what goes wrong with a light sensor on a circuit board', () => {
