@@ -1,0 +1,18 @@
+{
+  "name": "Circuit Playground",
+  "short_name": "Circuits",
+  "description": "Light a lamp, flip a switch, build real circuits. A visual electronics playground for complete beginners.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2f6bea",
+  "theme_color": "#ffffff",
+  "categories": ["education", "games", "kids"],
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/full-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

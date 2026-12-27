@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { chapters, levels } from '../levels/levels'
+import { useInstall } from '../install'
 import { loadRepairs } from '../storage'
 import { chapterColor } from '../theme'
 import { Flow } from './Flow'
-import { Check, Flask, Wrench } from './Icons'
+import { Check, Flask, Install, Wrench } from './Icons'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
 import { ThemePicker } from './ThemePicker'
@@ -49,6 +50,7 @@ function track(a: Spot, b: Spot, cell: number): { d: string; length: number } {
 export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTopic) => void }) {
   const board = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
+  const install = useInstall()
   const [repaired] = useState(() => loadRepairs().count)
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
@@ -64,6 +66,7 @@ export function Home({ done, onInfo }: { done: string[]; onInfo: (topic: InfoTop
     <div className="home">
       <header className="home-top">
         <h1 translate="no">Circuit Playground</h1>
+        {install && <button type="button" className="round" aria-label={ui.install} title={ui.install} onClick={install}><Install /></button>}
         <ThemePicker />
         <nav>
           <a className="primary second" href={`#${REPAIR}`}><Wrench /><span>{ui.workshop}</span>{repaired > 0 && <b translate="no">{repaired}</b>}</a>
