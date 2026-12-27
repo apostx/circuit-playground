@@ -1,0 +1,122 @@
+import { readFile } from 'node:fs/promises'
+import { examples } from '../src/levels/examples'
+import { levels } from '../src/levels/levels'
+import { toProgress } from '../src/progress'
+import { THEMES } from '../src/theme'
+import { expect, fits, introduced, press, remember, saved, test } from './page'
+
+const solved = levels.slice(0, 41).map((l) => l.id)
+
+test('the map opens where somebody left off, and leads to any chapter', async ({ page }) => {
+  await remember(page, { done: solved })
+  await page.goto('')
+  await expect(page.locator('.node')).toHaveCount(levels.length)
+  await expect(page.locator('.node.next')).toBeInViewport()
+  await fits(page)
+  await press(page, '.jumps button:last-child')
+  await expect(page.locator('.node').last()).toBeInViewport()
+  await press(page, '.jumps button:first-child')
+  await expect(page.locator('.node').first()).toBeInViewport()
+})
+
+for (const theme of THEMES) {
+  test(`${theme}: the theme brings its own font`, async ({ page }) => {
+    await remember(page, { theme, introduced })
+    await page.goto('#level-first-light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const font = await page.evaluate(async () => {
+      await document.fonts.ready
+      const name = getComputedStyle(document.body).fontFamily.split(',')[0].replace(/["']/g, '')
+      return [...document.fonts].some((f) => f.family.replace(/["']/g, '') === name && f.status === 'loaded')
+    })
+    expect(font).toBe(true)
+  })
+}
+
+test('a part explains itself', async ({ page }) => {
+  await page.goto('')
+  await press(page, '.catalog-row button:nth-child(2)')
+  await expect(page.locator('dialog.info')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('dialog.info')).toHaveCount(0)
+})
+
+test('a circuit goes into a link and comes out of it', async ({ page }) => {
+  await page.goto('#play')
+  await press(page, '.extras > .round')
+  await press(page, '.gallery button')
+  await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.length).toBe(examples[0].circuit.parts.length)
+  const before = await saved(page, 'circuit:play')
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => ((window as { copied?: string }).copied = text, Promise.resolve()) } }))
+  await press(page, '.sharing > .round')
+  await press(page, '.share-list button:first-of-type')
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
+  const link = await page.evaluate(() => (window as { copied?: string }).copied!)
+  await page.evaluate(() => localStorage.clear())
+  await page.goto('about:blank')
+  await page.goto(link)
+  await expect(page).toHaveURL(/#play/)
+  await expect.poll(async () => await saved(page, 'circuit:play')).toEqual(before)
+})
+
+test('a circuit becomes a picture', async ({ page }) => {
+  await page.goto('#play')
+  await press(page, '.extras > .round')
+  await press(page, '.gallery button')
+  await press(page, '.sharing > .round')
+  const download = page.waitForEvent('download')
+  await press(page, '.share-list > button:last-child')
+  const file = await readFile(await (await download).path())
+  const colors = await page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const pen = canvas.getContext('2d')!
+    pen.drawImage(image, 0, 0)
+    const { data: pixels } = pen.getImageData(0, 0, image.width, image.height)
+    const seen = new Set<string>()
+    for (let i = 0; i < pixels.length; i += 4 * 97) seen.add(`${pixels[i] >> 5} ${pixels[i + 1] >> 5} ${pixels[i + 2] >> 5} ${pixels[i + 3] >> 7}`)
+    return { size: Math.max(image.width, image.height), colors: seen.size }
+  }, file.toString('base64'))
+  expect(colors.size).toBe(1600)
+  // An empty picture has only the color of the table.
+  expect(colors.colors).toBeGreaterThan(20)
+})
+
+test('progress moves to another device', async ({ page }) => {
+  await remember(page, { done: solved })
+  await page.goto('')
+  await page.evaluate(() => scrollTo(0, 0))
+  await press(page, '.home-top > .round')
+  await expect(page.locator('.qr')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.goto(`#progress-${toProgress({ done: [...solved, 'pcb-burglar'], repairs: 3 })}`)
+  await expect(page.locator('.devices .sign')).toHaveText('1')
+  await press(page, '.devices .primary')
+  await expect(page.locator('.node.done')).toHaveCount(solved.length + 1)
+  expect((await saved(page, 'repairs')).count).toBe(3)
+})
+
+test('the workshop has something to repair', async ({ page }) => {
+  await remember(page, { done: solved, introduced })
+  await page.goto('#repair')
+  await expect(page.locator('.bench')).toBeVisible()
+  await fits(page)
+})
+
+test('the page also opens without a network', async ({ page, browserName }) => {
+  await page.goto('')
+  await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true))
+  // Requests of a worker itself can only be stopped in Chromium. Elsewhere it is enough that the copy is complete.
+  if (browserName === 'chromium') {
+    await page.context().setOffline(true)
+    await page.reload()
+    await expect(page.locator('.node')).toHaveCount(levels.length)
+  }
+  const kept = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname))
+  expect(kept).toContain('/')
+  expect(kept.some((path) => /index-.*\.js$/.test(path))).toBe(true)
+})
