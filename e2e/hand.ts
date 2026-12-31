@@ -33,18 +33,26 @@ const watch = (page: Page) =>
     return tap && { press: on(tap, 0, 0), tool: true }
   })
 
-/** Repairs or builds a circuit by doing nothing but what the hints show, with the mouse or a finger. */
-export async function followHints(page: Page, name: string) {
+/**
+ * Repairs or builds a circuit by doing nothing but what the hints show, with the mouse or a finger.
+ * Somebody `patient` never asks for a hint, but waits until the hand appears by itself.
+ */
+export async function followHints(page: Page, name: string, patient = false) {
   const touch = test.info().project.use.hasTouch
   const at = (p: Point) => (touch ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y))
   const trail: string[] = []
   for (let step = 0; step < 30; step++) {
     const before = JSON.stringify(await saved(page, `circuit:${name}`))
     await page.evaluate(() => scrollTo(0, 0))
-    await press(page, '.help')
-    const advice = page.locator('.advice')
-    await expect(advice).toBeVisible()
-    trail.push(await advice.innerText())
+    if (patient) {
+      await expect(page.locator('.stage .hand, .tile.nudge, .test.ready').first(), trail.join(' / ')).toBeVisible()
+      trail.push(await page.locator('.test.ready').isVisible() ? 'Press Test' : `step ${step + 1}`)
+    } else {
+      await press(page, '.help')
+      const advice = page.locator('.advice')
+      await expect(advice).toBeVisible()
+      trail.push(await advice.innerText())
+    }
     // On small screens the page scrolls to the bench by itself.
     await page.waitForTimeout(touch ? 700 : 150)
     if (/Press Test/.test(trail.at(-1)!)) {

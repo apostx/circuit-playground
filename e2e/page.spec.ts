@@ -311,6 +311,26 @@ test('everything leans with the phone', async ({ page }) => {
   await expect(follow).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('a first visit starts with little, and the hand comes back after a test that fails', async ({ page }) => {
+  await page.goto('')
+  await expect(page.locator('.home-top nav .primary').last()).toHaveText('Start')
+  await fits(page)
+  await press(page, '.home-top nav .primary:last-child')
+  await expect(page.locator('.stage .hand')).toBeVisible()
+  for (const extra of ['.switcher', '.history', 'a[href="#play"]']) await expect(page.locator(extra)).toHaveCount(0)
+  // Most people press the largest button first.
+  await page.locator('.test').dispatchEvent('click')
+  await expect(page.locator('.reason')).toHaveText('There is still a gap here.')
+  await expect(page.locator('.stage .hand')).toHaveCount(0)
+  await expect(page.locator('.stage .hand')).toBeVisible()
+  await followHints(page, 'first-light')
+  await expect(page.locator('.win')).toBeVisible()
+  await expect(page.locator('.history button').first()).toBeEnabled()
+  await page.goto('#')
+  await expect(page.locator('.home-top nav .primary').last()).toHaveText('Continue')
+  await expect(page.locator('.today')).toHaveCount(0)
+})
+
 test('the workshop has something to repair', async ({ page }) => {
   await remember(page, { done: solved, introduced })
   await page.goto('#repair')
