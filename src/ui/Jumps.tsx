@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { chapters } from '../levels/levels'
+import { outline } from '../levels/outline'
 import { reducedMotion } from '../parts/ticker'
 import { ui } from '../texts'
 import { chapterColor } from '../theme'
@@ -14,7 +14,7 @@ interface ButtonProps {
 
 /** A chapter as the sign of its badge. */
 export const ChapterButton = ({ chapter, won, current, onPress }: ButtonProps) => {
-  const { title, badge } = chapters[chapter]
+  const { title, badge } = outline[chapter]
   return (
     <button
       type="button" className={won ? 'jump won' : 'jump'} style={chapterColor(chapter)}
@@ -43,7 +43,7 @@ export function Jumps({ won, map, row }: Props) {
     const look = () => {
       const top = map.current!.getBoundingClientRect().top - bar.current!.offsetHeight
       const chapter = Math.floor(row * 0.4 - top) / row
-      setHere(top > -8 ? null : Math.min(chapters.length - 1, Math.floor(chapter)))
+      setHere(top > -8 ? null : Math.min(outline.length - 1, Math.floor(chapter)))
     }
     look()
     addEventListener('scroll', look, { passive: true })
@@ -68,7 +68,7 @@ export function Jumps({ won, map, row }: Props) {
 
   return (
     <nav ref={bar} className={`jumps${here === null ? '' : ' shown'}`} aria-label={ui.chapters}>
-      {chapters.map((c, i) => <ChapterButton key={c.title} chapter={i} won={won[i]} current={here === i} onPress={() => go(i)} />)}
+      {outline.map((c, i) => <ChapterButton key={c.title} chapter={i} won={won[i]} current={here === i} onPress={() => go(i)} />)}
     </nav>
   )
 }

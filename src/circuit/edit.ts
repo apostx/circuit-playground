@@ -2,10 +2,13 @@ import { nearestFree, shapeOf, type Box } from './geometry'
 import { fitsStiff, HOLE, isHole, isStiff, plugged } from './holes'
 import { etch, isPcb, validPads, validTips } from './pcb'
 import { leanOf, nextLean, setLean } from './tilt'
+import { valueOf } from './value'
 import {
   BOARD_PARTS, CAPACITOR_VALUES, DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, EMPTY, PART_TYPES, POTENTIOMETER_VALUES, RESISTOR_VALUES, sameTerminal, TINTS,
   type Circuit, type Part, type PartType, type Rotation, type Terminal,
 } from './types'
+
+export { valueOf }
 
 export const WIRE_COLORS = 5
 
@@ -115,14 +118,6 @@ export const setMode = (c: Circuit, id: string, mode: Part['mode']): Circuit =>
 
 const step = (values: number[], value: number, by: 1 | -1) =>
   values[Math.max(0, Math.min(values.length - 1, values.indexOf(value) + by))]
-
-/** The adjustable value of a part and the steps it can take, or null for parts without one. */
-export function valueOf(part: Part): { value: number; values: number[] } | null {
-  if (part.type === 'resistor') return part.unmarked ? null : { value: part.ohms ?? DEFAULT_OHMS, values: RESISTOR_VALUES }
-  if (part.type === 'potentiometer') return { value: part.ohms ?? DEFAULT_POTENTIOMETER_OHMS, values: POTENTIOMETER_VALUES }
-  if (part.type === 'capacitor') return { value: part.uf ?? DEFAULT_UF, values: CAPACITOR_VALUES }
-  return null
-}
 
 /** Gives an LED the next color. */
 export const nextTint = (c: Circuit, id: string): Circuit =>

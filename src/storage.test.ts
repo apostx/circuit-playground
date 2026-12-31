@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { Circuit } from './circuit/types'
 import { levels, part, pcb } from './levels/levels'
-import { loadCircuit, loadShelf, MOST_KEPT, openOwn, saveCircuit, saveShelf } from './storage'
+import { loadCircuit, loadShelf, MOST_KEPT, openOwn, saveCircuit, saveShelf } from './circuits'
 
 const store = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })

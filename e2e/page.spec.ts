@@ -340,8 +340,11 @@ test('the page also opens without a network', async ({ page, browserName }) => {
     await page.context().setOffline(true)
     await page.reload()
     await expect(page.locator('.node')).toHaveCount(levels.length)
+    // The screens behind the map come in a piece of their own.
+    await page.goto('#level-first-light')
+    await expect(page.locator('.bench .part').first()).toBeVisible()
   }
   const kept = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname))
   expect(kept).toContain('/')
-  expect(kept.some((path) => /index-.*\.js$/.test(path))).toBe(true)
+  for (const piece of [/index-.*\.js$/, /screens-.*\.js$/]) expect(kept.some((path) => piece.test(path))).toBe(true)
 })

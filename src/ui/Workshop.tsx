@@ -1,14 +1,14 @@
+import { REPAIR } from '../routes'
 import { useMemo, useState } from 'react'
 import type { Circuit } from '../circuit/types'
 import { levelOf, newJob } from '../levels/workshop'
-import { loadRepairs, saveCircuit, saveRepairs, type Repairs } from '../storage'
+import { loadRepairs, saveCircuit, saveRepairs, type Repairs } from '../circuits'
 import { ui } from '../texts'
 import { Skip } from './Icons'
 import { LevelScreen, type ScreenProps } from './LevelScreen'
 import { PuzzleButton } from './Puzzle'
 
 /** The route, and the name under which the circuit is saved. */
-export const REPAIR = 'repair'
 
 /** Puts another broken circuit on the bench. */
 function begin(count: number, done: string[], last?: string): Repairs & { job: NonNullable<Repairs['job']> } {

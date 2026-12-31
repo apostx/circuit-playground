@@ -2,7 +2,6 @@ import { parseCircuit } from './circuit/edit'
 import type { Circuit, Part } from './circuit/types'
 
 /** A link carries the whole circuit behind the #, so nothing has to be stored on a server. */
-export const SHARED = 'circuit-'
 
 const MAX_BYTES = 60_000
 const MAX_PARTS = 30

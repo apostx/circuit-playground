@@ -153,6 +153,9 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/ui/cues.ts` | The short sounds, and which change of a circuit gets which one. |
 | `src/ui/sound.ts` | The tones of buzzers and speakers, and the clicks. Browsers allow sound only after a click or a key press. |
 | `src/ui/volts.tsx` | The colors for voltages, and their switch. |
+| `src/routes.ts`, `src/ui/screens.tsx` | The addresses, and all screens behind the map. Browsers load these screens as a piece of their own, so the map opens first. `first.test.ts` keeps it that way. |
+| `src/storage.ts`, `src/circuits.ts` | What stays on this device: progress and settings, and the circuits. |
+| `src/levels/outline.ts` | The names of all chapters and levels for the map. A test writes it: `npx vitest run src/levels/outline.test.ts -u`. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |

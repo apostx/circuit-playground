@@ -1,4 +1,5 @@
-import { SHORT_AMPS, type PartSim } from './simulate'
+import { type PartSim } from './simulate'
+import { SHORT_AMPS } from './idle'
 import type { Part } from './types'
 
 /** What a multimeter shows, exactly as on its display. Goals are written the same way. */

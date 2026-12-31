@@ -103,6 +103,7 @@ export const ui = {
   plugDone: 'Your circuit, ready to build!',
   allPlugged: 'All parts are connected',
   print: 'Print the plan',
+  noNetwork: 'This needs a network connection.',
   badLink: 'This link does not work.',
   deeper: 'More details',
   pin: 'contact',

@@ -1,5 +1,6 @@
 import { pinsOf } from './geometry'
-import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
+import { BATTERY_VOLTS, FLOW_MIN, IDLE, partSim, SHORT_AMPS } from './idle'
+import { LAMP_OHMS, solve, type PartReading } from './solver'
 import { ballIn } from './tilt'
 import { DISPLAY, key, RELAY, SEGMENTS, TIMER, type Circuit, type Part, type Terminal } from './types'
 
@@ -52,6 +53,8 @@ export interface PartSim {
   ball: number
 }
 
+export { FLOW_MIN, IDLE, partSim, SHORT_AMPS }
+
 export interface WireSim {
   current: number
   hot: boolean
@@ -65,8 +68,6 @@ export interface Sim {
   volts?: () => Record<string, number>
 }
 
-export const FLOW_MIN = 0.0002
-export const SHORT_AMPS = 5
 const LED_FULL_AMPS = 0.02
 const LED_MAX_AMPS = 0.04
 /** On one battery, and on five of them. A buzzer needs no resistor. */
@@ -88,10 +89,6 @@ const CHIP_MAX_AMPS = 0.2
 export const CHIP_MIN_VOLTS = 2
 /** With this base current a transistor passes enough for a lamp. */
 const BASE_FULL_AMPS = 0.0015
-
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, tone: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], levels: [], ohms: Infinity, ball: -1 }
-
-export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
 export const UNSAFE: Status[] = ['short', 'overload', 'polarity']
 

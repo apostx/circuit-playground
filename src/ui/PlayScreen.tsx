@@ -1,12 +1,13 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { noRoom } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
 import { addToPcb, type Side } from '../circuit/pcb'
 import { tidy } from '../circuit/tidy'
 import { BOARD_PARTS, EMPTY, EMPTY_BOARD, EMPTY_PCB, PART_TYPES, type Circuit, type Part, type PartType } from '../circuit/types'
+import { type Place } from '../routes'
 import { partText, ui } from '../texts'
 import { board as onBoard, pcb as onPcb, wires } from '../levels/levels'
-import { loadCircuit, saveCircuit } from '../storage'
+import { loadCircuit, saveCircuit } from '../circuits'
 import type { BenchHandle } from './Bench'
 import { useDeviceLean } from './deviceLean'
 import { HistoryButtons, StatusChip } from './Extras'
@@ -37,7 +38,7 @@ const FIRST: Circuit = {
 }
 
 /** The three free benches by their route: what they start with, and what is left after clearing them. */
-export const PLACES = {
+export const PLACES: Record<Place, { name: string; icon: ReactNode; first: Circuit; empty: Circuit }> = {
   play: { name: ui.bench, icon: <Table />, first: FIRST, empty: EMPTY },
   'play-board': { name: partText.board.name, icon: <Holes />, first: onBoard(FIRST.parts, ['+1 -1', 'c4 c7', 'd7 d10'], '+4 a4', '-10 a10'), empty: EMPTY_BOARD },
   'play-pcb': {
@@ -45,8 +46,6 @@ export const PLACES = {
     first: onPcb([13, 11, 2], FIRST.parts, ['4 0', '2 3 90', '6 7'], '4,0 4,1 2,1 2,3', '2,7 2,9 6,9 6,7', '8,0 10,0 10,7'),
   },
 }
-export type Place = keyof typeof PLACES
-export const isPlace = (route: string): route is Place => route in PLACES
 export const placeFor = (c: Circuit): Place => (c.pcb ? 'play-pcb' : c.board ? 'play-board' : 'play')
 
 /** There is always a second side to use in free play. */

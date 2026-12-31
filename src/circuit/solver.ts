@@ -1,11 +1,12 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
+import { BATTERY_VOLTS } from './idle'
 import { ballIn } from './tilt'
 import {
   DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, DISPLAY, LED_VOLTS, POTENTIOMETER, RELAY, SEGMENTS, TIMER, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
 } from './types'
 
-export const BATTERY_VOLTS = 4.5
+export { BATTERY_VOLTS }
 export const BATTERY_OHMS = 0.1
 export const LAMP_OHMS = 15
 export const COIL_OHMS = 70

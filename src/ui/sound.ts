@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { partSim, type Sim } from '../circuit/simulate'
+import { type Sim } from '../circuit/simulate'
+import { partSim } from '../circuit/idle'
 import type { Circuit } from '../circuit/types'
 import { loadSound, saveSound } from '../storage'
 import { cueFor, NOTES, type Cue } from './cues'

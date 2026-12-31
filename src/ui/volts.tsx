@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore, type CSSProperties } from 'react'
 import type { Sim } from '../circuit/simulate'
-import { BATTERY_VOLTS } from '../circuit/solver'
+import { BATTERY_VOLTS } from '../circuit/idle'
 import { loadVolts, saveIntroduced, saveVolts, wasIntroduced } from '../storage'
 import { ui, type InfoTopic } from '../texts'
 import { Voltage } from './Icons'

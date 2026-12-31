@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { FLOW_MIN } from '../circuit/simulate'
+import { FLOW_MIN } from '../circuit/idle'
 import type { Point } from '../circuit/types'
 import { everyFrame, reducedMotion } from '../parts/ticker'
 
