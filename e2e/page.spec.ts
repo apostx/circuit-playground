@@ -177,6 +177,8 @@ test('wires show their voltage', async ({ page }) => {
   await page.goto('#play')
   const cores = page.locator('.stage .wire-core')
   const colors = () => cores.evaluateAll((all) => all.map((e) => getComputedStyle(e).stroke))
+  // The bench is measured before anything is drawn on it.
+  await expect(cores).toHaveCount(3)
   const before = await colors()
   await press(page, '.volts button')
   // The first time, a card explains it.
