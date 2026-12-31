@@ -646,6 +646,7 @@ export const chapters: Chapter[] = [
         },
         stock: { battery: 1, resistor: 2, meter: 1 },
         rows: [{ meters: ['90 mA'] }],
+        tray: [part('r2', 'resistor', 0, 0, 0, { ohms: 100 })],
       },
     ],
   },
@@ -707,6 +708,8 @@ export const chapters: Chapter[] = [
         },
         stock: { resistor: 2, meter: 1 },
         rows: [{ meters: ['50 Ω'] }],
+        // The third one is for the star.
+        tray: [part('r2', 'resistor', 0, 0, 0, { ohms: 100 }), part('r3', 'resistor', 0, 0, 0, { ohms: 100 })],
       },
     ],
   },
@@ -753,6 +756,7 @@ export const chapters: Chapter[] = [
           { switches: [true], leds: ['lit'], seconds: 1.6 },
           { switches: [false], leds: ['fading'], glow: 2 },
         ],
+        shows: true,
       },
       {
         id: 'one-flash',
@@ -1029,6 +1033,7 @@ export const chapters: Chapter[] = [
           { knobs: [0], leds: ['dim'] },
           { knobs: [1], leds: ['bright'] },
         ],
+        tray: [part('r1', 'resistor', 0, 0, 0, { ohms: 100 })],
       },
       {
         id: 'crossfade',

@@ -128,6 +128,13 @@ describe('browser translation', () => {
     expectAlone(stars.map((star) => <StarScreen {...looks} star={star} next="rails" onDone={nothing} onPlay={nothing} />))
   })
 
+  it('has cards that somebody reads to the end', () => {
+    for (const { name, what, tryIt } of Object.values(partText)) {
+      expect(what.length, name).toBeLessThanOrEqual(118)
+      expect(tryIt.length, name).toBeLessThanOrEqual(100)
+    }
+  })
+
   it('has short whole sentences to translate', () => {
     const sentences = [
       ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), ...Object.values(taskText), ...Object.values(meterText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, printText.safe, ...Object.values(cautionText), ...Object.values(realText).flatMap((r: { buy: string; legs?: string }) => [r.buy, ...(r.legs ? [r.legs] : [])]), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
