@@ -44,6 +44,25 @@ export const saveIntroduced = (part: string) => remember('introduced', part)
 export const loadCircuit = (name: string): Circuit | null => parseCircuit(read(`circuit:${name}`))
 export const saveCircuit = (name: string, circuit: Circuit) => write(`circuit:${name}`, circuit)
 
+/** A circuit that somebody wants to keep. */
+export interface Kept {
+  id: string
+  name: string
+  circuit: Circuit
+}
+
+export const MOST_KEPT = 24
+
+export function loadShelf(): Kept[] {
+  const list = read('shelf')
+  return (Array.isArray(list) ? list : []).flatMap((entry) => {
+    const { id, name, circuit } = (entry ?? {}) as { id?: unknown; name?: unknown; circuit?: unknown }
+    const parsed = parseCircuit(circuit)
+    return parsed && typeof id === 'string' ? [{ id, name: typeof name === 'string' ? name.slice(0, 24) : '', circuit: parsed }] : []
+  }).slice(0, MOST_KEPT)
+}
+export const saveShelf = (kept: Kept[]) => write('shelf', kept)
+
 /** Boards made from somebody's own circuits: the last ones are kept, each under the name of its circuit. */
 const MOST_BOARDS = 12
 

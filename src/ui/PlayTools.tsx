@@ -1,8 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Engine } from '../circuit/engine'
-import { isTimed, simulate, type Sim } from '../circuit/simulate'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Sim } from '../circuit/simulate'
 import type { Circuit } from '../circuit/types'
-import { examples } from '../levels/examples'
 import { obstacleFor, type Obstacle } from '../levels/maker'
 import type { View } from '../parts/art'
 import { SHARED, toCode } from '../share'
@@ -12,50 +10,25 @@ import { Dialog } from './Dialog'
 import { Album, Camera, Share, ToCopper } from './Icons'
 import { save, toPicture } from './picture'
 import { PrintButton } from './PrintSheet'
+import { Gallery, Shelf } from './Shelf'
 import { Snapshot } from './Snapshot'
 import { usePopup } from './usePopup'
 
-/** Long enough for blinking lights to have started. */
-const LATER = 1.2
-
-/** A circuit at work, standing still. */
-function moment(circuit: Circuit): Sim {
-  if (!isTimed(circuit)) return simulate(circuit)
-  const engine = new Engine(circuit)
-  engine.run(LATER)
-  return engine.sim
-}
-
-export function Gallery({ onOpen }: { onOpen: (c: Circuit) => void }) {
-  const shown = useMemo(() => examples.map((e) => ({ ...e, sim: { ...moment(e.circuit), wires: {} } })), [])
-  return (
-    <ul className="gallery">
-      {shown.map(({ title, circuit, sim }) => (
-        <li key={title}>
-          <button type="button" onClick={() => onOpen(circuit)}>
-            <Snapshot circuit={circuit} sim={sim} view="picture" />
-            <span>{title}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** Ready circuits to take apart. */
-function Examples({ onOpen }: { onOpen: (c: Circuit) => void }) {
+/** Everything there is to put on the bench: what somebody has kept, and ready circuits to take apart. */
+function Circuits({ circuit, onOpen }: { circuit: Circuit; onOpen: (c: Circuit) => void }) {
   const [open, setOpen] = useState(false)
+  const take = (c: Circuit) => {
+    setOpen(false)
+    onOpen(c)
+  }
   return (
     <>
-      <button type="button" className="round" aria-label={ui.examples} title={ui.examples} onClick={() => setOpen(true)}><Album /></button>
+      <button type="button" className="round" aria-label={ui.circuits} title={ui.circuits} onClick={() => setOpen(true)}><Album /></button>
       {open && (
-        <Dialog className="examples" title={ui.examples} onClose={() => setOpen(false)}>
-          <Gallery
-            onOpen={(c) => {
-              setOpen(false)
-              onOpen(c)
-            }}
-          />
+        <Dialog className="examples" title={ui.mine} onClose={() => setOpen(false)}>
+          <Shelf circuit={circuit} onOpen={take} />
+          <h2>{ui.examples}</h2>
+          <Gallery onOpen={take} />
         </Dialog>
       )}
     </>
@@ -129,7 +102,7 @@ export function MakeButton({ circuit, sim }: { circuit: Circuit; sim: Sim }) {
 /** What free play offers besides building. */
 export const PlayTools = ({ onOpen, ...shown }: ShowProps & { onOpen: (c: Circuit) => void }) => (
   <div className="extras">
-    <Examples onOpen={onOpen} />
+    <Circuits circuit={shown.circuit} onOpen={onOpen} />
     {shown.circuit.parts.length > 0 && !shown.circuit.pcb && <MakeButton circuit={shown.circuit} sim={shown.sim} />}
     {shown.circuit.parts.length > 0 && <ShareMenu {...shown} />}
   </div>

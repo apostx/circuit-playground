@@ -15,9 +15,10 @@ import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { PlayScreen } from './ui/PlayScreen'
-import { Gallery, ShareList } from './ui/PlayTools'
+import { ShareList } from './ui/PlayTools'
 import { PrintSheet } from './ui/PrintSheet'
 import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
+import { Gallery, Shelf } from './ui/Shelf'
 import { StarScreen } from './ui/Star'
 import { TimeBar } from './ui/TimeBar'
 import { WinCard } from './ui/WinCard'
@@ -80,6 +81,7 @@ describe('browser translation', () => {
       ...[true, false].map((won) => <WinCard learned="It works." next="switch" star={{ won, open: '#star-rails' }} onPlay={nothing} onClose={nothing} />),
       <WinCard heading={ui.repaired} learned="It works." next={null} repair={{ chapter: 0, count: 3, onNext: nothing }} onPlay={nothing} onClose={nothing} />,
       <Gallery onOpen={nothing} />,
+      <Shelf circuit={examples[0].circuit} onOpen={nothing} />,
       <Chooser done={['switch']} onClose={nothing} />,
       <BreakScreen {...looks} id="switch" done={[]} onPlay={nothing} />,
       <SendCard link="https://circuits.test/#puzzle-0.abc" onClose={nothing} />,
