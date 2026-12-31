@@ -7,6 +7,7 @@ import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } f
 import { sameCircuit } from './match'
 import { facingOf, LEANS, type Lean } from '../circuit/tilt'
 import { SEGMENTS, SIGNS, type Circuit, type PartType } from '../circuit/types'
+import { bendAt, topOf, type Bend, type Zigzag } from './curve'
 
 /**
  * `lit` accepts any visible light; `dim` and `bright` are the two halves worth telling apart by eye.
@@ -51,6 +52,8 @@ export interface Row {
   shows?: string[]
   /** What the multimeters must show, digit for digit. */
   meters?: Reading[]
+  /** What the curves of the multimeters must look like. */
+  curves?: (Bend | Zigzag)[]
   /** Seconds a fading light must stay visible. */
   glow?: number
   /** Seconds for which a buzzer must stay silent in this state. */
@@ -65,7 +68,7 @@ export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'blocked' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
   | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'loose' | 'joined' | 'facing' | 'wrongMode' | 'swapped'
-  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'mustRest' | 'onlyClicks' | 'steady' | 'toneStops' | 'tooLow' | 'tooHigh' | 'oneTone' | 'sirenSlow' | 'sirenFast' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
+  | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'mustRest' | 'onlyClicks' | 'steady' | 'toneStops' | 'tooLow' | 'tooHigh' | 'oneTone' | 'sirenSlow' | 'sirenFast' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'curveLow' | 'curveHigh' | 'noZigzag' | 'zigzagFast' | 'zigzagSlow' | 'around' | 'live' | 'hidden' | 'unknown'
 
 /** What a circuit must not have more of. Copper counts in steps from one grid point to the next. */
 export type Most = Partial<Record<PartType | 'wires' | 'copper', number>>
@@ -142,6 +145,7 @@ const lightsOf = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])]
 /** Seconds a goal row is watched when the circuit changes with time. */
 export function holdOf(row: Row): number {
   if (row.seconds ?? row.delay) return (row.seconds ?? row.delay)!
+  if (row.curves) return 5
   const lights = lightsOf(row)
   if (lights.includes('blink') || row.buzzers?.includes('pulses') || row.tones?.includes('siren')) return 4
   if (lights.includes('fading')) return (row.glow ?? DEFAULT_GLOW) + 0.8
@@ -199,6 +203,8 @@ export interface Trace {
   /** Short circuit, overload or a wrongly charged capacitor at any moment. */
   danger: Status | null
   lights: string[]
+  /** The multimeters, in the order of the samples. */
+  meters: string[]
   samples: Sample[]
   /** The lights after some more waiting. A slow fade may take longer than anyone wants to watch. */
   later?: number[]
@@ -220,7 +226,7 @@ const still = (sim: Sim, circuit: Circuit): Trace => {
   const lights = [...idsOf(circuit, 'lamp'), ...idsOf(circuit, 'led'), ...idsOf(circuit, 'buzzer')]
   const light = lights.map((id) => partSim(sim, id).light)
   return {
-    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, rattling: false, humming: false, crossed: isCrossed(sim, circuit), blocked: isBlocked(sim, circuit),
+    end: sim, danger: UNSAFE.includes(sim.status) ? sim.status : null, lights, meters: [], rattling: false, humming: false, crossed: isCrossed(sim, circuit), blocked: isBlocked(sim, circuit),
     samples: [0, 100].map((t) => ({ t, light, tone: light.map(() => 0) })),
   }
 }
@@ -245,7 +251,7 @@ export function watch(states: { circuit: Circuit; seconds: number }[], fades = f
       rattling ||= engine.rattling
     }
     const samples = engine.samples.filter((s) => s.t > from).map((s) => ({ ...s, t: s.t - from }))
-    const trace: Trace = { end: engine.sim, danger, rattling, humming: circuit.parts.some((p) => p.type === 'timer' && partSim(engine.sim, p.id).tone > 0), crossed: isCrossed(engine.sim, circuit), blocked: isBlocked(engine.sim, circuit), lights: engine.lights, samples }
+    const trace: Trace = { end: engine.sim, danger, rattling, humming: circuit.parts.some((p) => p.type === 'timer' && partSim(engine.sim, p.id).tone > 0), crossed: isCrossed(engine.sim, circuit), blocked: isBlocked(engine.sim, circuit), lights: engine.lights, meters: engine.meters, samples }
     if (fades && n === states.length - 1) {
       const now = () => engine.samples.at(-1)?.light ?? []
       const faded = () => now().every((light, i) => light < VISIBLE || light < FADED * samples[0].light[i])
@@ -421,6 +427,36 @@ function judgeMeter(trace: Trace, circuit: Circuit, id: string, expected: Readin
   return value < amountOf(expected) ? 'readsLow' : 'readsHigh'
 }
 
+/** How far a curve may be off, as a share of its highest value. */
+const BESIDE = 0.08
+/** The needle of a real one needs a moment, too. */
+const FIRST_LOOK = 0.15
+/** How much faster or slower a zigzag may be. */
+const OFF_BEAT = 0.2
+
+function judgeCurve(trace: Trace, circuit: Circuit, id: string, goal: Bend | Zigzag): Reason | null {
+  if (trace.danger) return dangerReason(trace.danger)
+  const index = trace.meters.indexOf(id)
+  const amps = 'unit' in goal && goal.unit === 'mA'
+  const valueOf = (read: { volts: number; current: number }) => (amps ? 1000 * read.current : read.volts)
+  const seen = trace.samples.filter((s) => s.t >= FIRST_LOOK).map((s) => ({ t: s.t, value: valueOf(s.read?.[index] ?? partSim(trace.end, id)) }))
+  const beside = BESIDE * topOf(goal)
+  if (looseParts(circuit).includes(id) || seen.every((s) => Math.abs(s.value) < 0.01 * topOf(goal))) return 'gap'
+  if (!('period' in goal)) {
+    const off = seen.find((s) => Math.abs(s.value - bendAt(goal, s.t)) > beside)
+    if (!off) return null
+    return seen.some((s) => s.value < -beside) ? 'swapped' : off.value < bendAt(goal, off.t) ? 'curveLow' : 'curveHigh'
+  }
+  // The first way up starts from an empty capacitor, so it is longer than the others.
+  const middle = (goal.low + goal.high) / 2
+  const ups = seen.filter((s, i) => i > 0 && s.value >= middle && seen[i - 1].value < middle).map((s) => s.t).slice(1)
+  if (ups.length < 2) return 'noZigzag'
+  const period = (ups[ups.length - 1] - ups[0]) / (ups.length - 1)
+  if (Math.abs(period - goal.period) > OFF_BEAT * goal.period) return period < goal.period ? 'zigzagFast' : 'zigzagSlow'
+  const late = seen.filter((s) => s.t > ups[0]).map((s) => s.value)
+  return Math.max(...late) > goal.high + 2 * beside ? 'curveHigh' : Math.min(...late) < goal.low - 2 * beside ? 'curveLow' : null
+}
+
 /** On A, a multimeter is like a wire: placed across a light, it takes the current away. */
 const isAround = (trace: Trace, circuit: Circuit) =>
   circuit.parts.some((p) => p.type === 'meter' && p.mode === 'A' && Math.abs(partSim(trace.end, p.id).current) > FLOW_MIN)
@@ -433,8 +469,10 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
   if (trace.end.status === 'unknown') return { verdict: 'unknown', reason: 'unknown' }
   const meters = (row.meters ?? []).map((expected, i) => ({ id: roles.meters[i], expected }))
   // A multimeter with the wrong setting also explains why a lamp in its path stays dark.
+  const curves = (row.curves ?? []).map((goal, i) => ({ id: roles.meters[i], goal }))
   const wrong = ({ id, expected }: (typeof meters)[number]) => circuit.parts.some((p) => p.id === id && p.mode !== modeFor(expected))
-  if (!trace.danger && meters.some(wrong)) return { verdict: 'fail', reason: 'wrongMode' }
+  const wrongCurve = ({ id, goal }: (typeof curves)[number]) => circuit.parts.some((p) => p.id === id && p.mode !== ('unit' in goal && goal.unit === 'mA' ? 'A' : 'V'))
+  if (!trace.danger && (meters.some(wrong) || curves.some(wrongCurve))) return { verdict: 'fail', reason: 'wrongMode' }
   const targets: [string | undefined, Light | null][] = [
     ...(row.lamps ?? []).map((l, i): [string | undefined, Light | null] => [roles.lamps[i], l]),
     ...(row.leds ?? []).map((l, i): [string | undefined, Light | null] => [roles.leds[i], l]),
@@ -464,6 +502,10 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
   }
   for (const { id, expected } of meters) {
     const reason = id ? judgeMeter(trace, circuit, id, expected) : 'missing'
+    if (reason) return { verdict: 'fail', reason }
+  }
+  for (const { id, goal } of curves) {
+    const reason = id ? judgeCurve(trace, circuit, id, goal) : 'missing'
     if (reason) return { verdict: 'fail', reason }
   }
   if (row.alternate && overlap(trace, targets.map(([id]) => id!))) return { verdict: 'fail', reason: 'together' }

@@ -66,19 +66,21 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A light that runs on saved sunshine: it is night, the solar cell is dark, and the diode keeps the charge in the capacitor](docs/solar.png)
 
+![A capacitor that fills too fast: the green curve runs above the dashed line that it should follow](docs/curve.png)
+
 ![A certificate for Ada: twelve badges, 48 problems solved, three stars and twelve repaired circuits](docs/certificate.png)
 
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
 
-- **148 levels in 37 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, a timer chip, a speaker, a tilt switch, four inventions that need a bit of everything, and solar power. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **152 levels in 38 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, a timer chip, a speaker, a tilt switch, four inventions that need a bit of everything, solar power, and curves. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
 - **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
 - **Thinking, not wiring.** A level without a schematic starts with whatever is not part of the problem, so no solution is longer than eight steps. A test keeps it that way.
 - **Another way.** Many problems have more than one solution. After solving such a level, somebody can put a different circuit next to their own and take either of them apart.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
 - **A certificate to print.** From the first badge on, a sheet of paper shows all badges, how many problems, stars and repairs there are, the day, and a name. The name stays on the device.
-- **48 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
+- **49 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
 - **A circuit of the day.** Every day brings one broken circuit from the levels that are already solved, easy on Mondays and harder towards Sunday. A lamp for each day of the week shows which ones are repaired, and how many days in a row that has worked.
@@ -88,7 +90,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Sounds that answer.** A short tone tells that a wire holds, a part is in its place or something is gone, and a solved level gets a little tune. One switch next to the themes turns them off.
 - **Tidying up.** One button finds better places for all parts of a circuit on the free table, with short wires that hardly cross. The circuit stays the same, and undo brings the old places back.
 - **A shelf for own circuits.** Up to 24 circuits from any of the three benches are kept with a picture and a name. They stay in the browser, and one that was taken away by mistake can be brought back.
-- **Curves.** In a circuit that changes with time, a multimeter also draws what it measured over the last seconds, like an oscilloscope. A finger on the curve reads any moment.
+- **Curves.** In a circuit that changes with time, a multimeter also draws what it measured over the last seconds, like an oscilloscope. A finger on the curve reads any moment. In four levels, the curve itself is the goal: a dashed line shows where it should run, and the pen follows it or not.
 - **Examples to take apart.** Fourteen finished circuits for free play, among them police lights, a chip that draws a zigzag, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
 - **From the table to something real.** One button turns whatever is on the free table into a task: to build the same on a breadboard or on a circuit board. The page lays it out by itself first, so there is always a way, and hints lead to it from wherever somebody is. The finished plan can be printed. For a breadboard, it lists every leg and wire with the names of its holes, to tick off while building. For a circuit board, it shows both sides in their true size, with holes 2.54 mm apart, as on a real prototyping board. A second page is for real parts: what to buy, how to tell their legs apart, and what a picture does not show, such as the diode that protects a transistor from a relay.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
@@ -172,6 +174,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/steps.ts` | The search behind the hints: one step from any circuit towards a solution. |
 | `src/levels/workshop.ts` | Breaks a working design for the workshop. The tests repair every level's circuits by following the hints. |
 | `src/days.ts`, `src/levels/daily.ts` | The calendar for the circuit of the day, and how it is chosen. |
+| `src/levels/curve.ts` | The curves that a level can ask for. |
 | `src/levels/stars.ts` | The second problems of levels, with other goals or limits. |
 | `src/levels/puzzle.ts` | Puts a broken circuit and its level into a link, and checks what comes out of one. |
 | `src/levels/examples.ts` | The examples of free play. |

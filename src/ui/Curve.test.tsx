@@ -45,7 +45,7 @@ describe('the curve of a multimeter', () => {
   it('has a scale that fits', () => {
     expect(endFor('V', [0, 4.5])).toBe(5)
     expect(endFor('V', [-9, 0])).toBe(10)
-    expect(endFor('A', [0.0204])).toBe(0.05)
+    expect(endFor('A', [0.0204])).toBe(0.025)
     expect(endFor('A', [99])).toBe(5)
   })
 

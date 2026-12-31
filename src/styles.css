@@ -88,6 +88,8 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .output:has(.led) .mini-strip path { fill: #ff7a6e; }
 .output .mini-strip[class*='tint-'] path { fill: var(--led); }
 .solo .mini-strip { width: 92px; }
+.mini-curve { width: 72px; }
+.mini-curve .aim, .curve .aim { fill: none; stroke: #ffd23f; stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linejoin: round; }
 .seconds { padding: 1px 7px; border-radius: 9px; background: var(--tool); color: #fff; font-size: 15px; white-space: nowrap; }
 .readout { padding: 1px 8px; border-radius: 9px; background: var(--screen); color: var(--screen-ink); font-size: 17px; white-space: nowrap; }
 .solo .readout { font-size: 22px; }
@@ -210,6 +212,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .curve .lane { stroke-dasharray: 2 4; }
 .curve :is(.pen, .cursor) { fill: none; stroke: #5dffa9; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .curve .cursor { stroke: #fff; stroke-width: 1; }
+.curve .aim { vector-effect: non-scaling-stroke; }
 .curve i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; }
 .curve output { position: absolute; left: 6px; top: 3px; padding: 0 5px; border-radius: 6px; background: rgb(11 23 41 / .75); color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; pointer-events: none; }
 .curve output.below { top: auto; bottom: 3px; }
@@ -668,6 +671,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
   .solo .outputs { padding-left: 24px; }
   .goal-rows .solo .mini, .goal:has(.plan) .solo .mini, .goal-rows .solo .mini:is(.motor, .display) { width: 46px; }
   .goal-rows .mini-strip { width: 34px; }
+  .goal-rows .mini-curve { width: 52px; }
   .goal-rows .mini.meter, .goal-rows .solo .mini.meter { width: 44px; }
   .output:has(.meter) { grid-auto-flow: column; align-items: center; }
   .readout, .solo .readout { padding: 1px 6px; font-size: 16px; }
@@ -886,6 +890,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
   .goal-rows .solo .mini, .goal:has(.plan) .solo .mini { width: 62px; }
   .goal:has(.plan) .goal-rows li { min-height: 38px; }
   .goal-rows .mini-strip { width: 34px; }
+  .goal-rows .mini-curve { width: 52px; }
   .goal-rows .mini.meter, .goal-rows .solo .mini.meter { width: 44px; }
   .output:has(.meter) { grid-auto-flow: column; align-items: center; }
   .goal .outputs, .goal .inputs { gap: 1px; }

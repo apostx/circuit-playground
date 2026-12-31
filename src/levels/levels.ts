@@ -2711,6 +2711,79 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: 'Curves',
+    badge: '~',
+    levels: [
+      {
+        id: 'slow-fill',
+        title: 'Slower filling',
+        task: 'Your curve must follow the dashed line.',
+        learned: 'Twice the resistance lets only half the current in. So the capacitor needs twice as long to fill.',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, 0, 90), part('s1', 'switch', -180, -140, 0, { closed: false }), part('r1', 'resistor', -20, -140, 0, { ohms: 220 }),
+            part('c1', 'capacitor', 80, 0, 90, { uf: 4700 }), part('m1', 'meter', 260, 0, 90, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
+        },
+        stock: { battery: 1, switch: 1, resistor: 2, capacitor: 1, meter: 1 },
+        rows: [{ switches: [true], curves: [{ unit: 'V', from: 0, to: 4.5, pace: 2.07 }] }],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'up-and-down',
+        title: 'Up and down',
+        task: 'The curve must fall again when the switch opens.',
+        learned: 'The capacitor empties through the new resistor. While the switch is closed, the battery is faster.',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, 0, 90), part('s1', 'switch', -180, -140, 0, { closed: true }), part('r1', 'resistor', -20, -140, 0, { ohms: 47 }),
+            part('c1', 'capacitor', 80, 0, 90, { uf: 4700 }), part('m1', 'meter', 280, 0, 90, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
+        },
+        stock: { battery: 1, switch: 1, resistor: 2, capacitor: 1, meter: 1 },
+        rows: [
+          { switches: [true], curves: [{ unit: 'V', from: 0, to: 3.7, pace: 0.18 }], seconds: 1.5 },
+          { switches: [false], curves: [{ unit: 'V', from: 3.7, to: 0, pace: 1.03 }], seconds: 4 },
+        ],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'falling-current',
+        title: 'Falling current',
+        task: 'Draw the curve of the current, not of the voltage.',
+        learned: 'An empty capacitor takes the most current. The fuller it is, the less flows in.',
+        start: {
+          parts: [
+            part('b1', 'battery', -280, 0, 90), part('s1', 'switch', -180, -140, 0, { closed: false }), part('r1', 'resistor', -20, -140, 0, { ohms: 220 }),
+            part('c1', 'capacitor', 80, 0, 90, { uf: 4700 }), part('m1', 'meter', 260, 0, 90, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 r1.0', 'r1.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
+        },
+        stock: { battery: 1, switch: 1, resistor: 1, capacitor: 1, meter: 1 },
+        rows: [{ switches: [true], curves: [{ unit: 'mA', from: 20.4, to: 0, pace: 1.04 }] }],
+        hint: { kind: 'part', id: 'm1' },
+      },
+      {
+        id: 'slow-zigzag',
+        title: 'Slower zigzag',
+        task: 'Every zigzag must take twice as long.',
+        learned: 'The chip always turns around at the same two voltages. More capacitance only stretches the way between them.',
+        start: {
+          parts: [
+            part('b1', 'battery', -320, -20, 90), part('u1', 'timer', -140, -20), part('r1', 'resistor', 20, -20, 90, { ohms: 100 }),
+            part('c1', 'capacitor', 140, -20, 90, { uf: 4700 }), part('m1', 'meter', 300, -20, 90, { mode: 'V' }),
+          ],
+          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 r1.0', 'u1.2 r1.1', 'u1.5 c1.0', 'c1.0 m1.0', 'c1.1 m1.1', 'c1.1 b1.1'),
+        },
+        stock: { battery: 1, timer: 1, resistor: 1, capacitor: 2, meter: 1 },
+        rows: [{ curves: [{ low: 1.5, high: 3, period: 1.5 }], seconds: 6 }],
+        hint: { kind: 'tray' },
+      },
+    ],
+  },
 ]
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)

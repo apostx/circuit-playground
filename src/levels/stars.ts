@@ -198,6 +198,10 @@ export const stars: Star[] = [
     learned: 'By day, both ends of the light have almost the same voltage. At night, one end drops to zero.',
     rows: [{ sun: 1, leds: ['dark'] }, { sun: 0, leds: ['fading'], glow: 3 }],
   },
+  {
+    level: 'slow-fill', task: 'Now it must fill four times as fast.', learned: 'Side by side, both resistors let current in. In a row, they stand in each other\'s way.',
+    rows: [{ switches: [true], curves: [{ unit: 'V', from: 0, to: 4.5, pace: 0.52 }] }],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

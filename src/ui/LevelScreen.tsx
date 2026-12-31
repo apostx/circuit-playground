@@ -80,7 +80,7 @@ function useBadges(circuit: Circuit, counts: { switch?: number; button?: number;
 }
 
 /** Reasons that point at the multimeter. */
-const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'around', 'live']
+const AT_METER: Reason[] = ['wrongMode', 'swapped', 'readsLow', 'readsHigh', 'curveLow', 'curveHigh', 'noZigzag', 'zigzagFast', 'zigzagSlow', 'around', 'live']
 
 /** Reasons that point at the motor. */
 const AT_MOTOR: Reason[] = ['turning', 'wrongWay', 'tooSlow']
@@ -253,6 +253,10 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     if (!report.passed) showBench()
   }
 
+  // The dashed line belongs to the state that the switches are in, during the test and before it.
+  const stands = rows.findIndex((row) => row.curves && applyRow(shown, row, report.roles).parts.every((p, i) => !!p.closed === !!shown.parts[i].closed))
+  const curved = stands < 0 ? undefined : { row: stands, curves: rows[stands].curves!, seconds: holdOf(rows[stands]) }
+
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
     : reason && AT_METER.includes(reason) ? shown.parts.filter((p) => p.type === 'meter').map((p) => p.id)
@@ -324,7 +328,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
         </Hinted>
         {colors && <VoltSwitch sim={sim} onInfo={onInfo} />}
         <StatusChip status={sim.status} rate={rate} />
-        {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}
+        {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} goal={curved} />}
         {reason && <p className="reason" role="status">{reasonText[reason]}</p>}
         {advice && !reason && !cardOpen && <AdviceText key={JSON.stringify(advice)} {...advice} />}
         <HistoryButtons
