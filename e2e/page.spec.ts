@@ -46,7 +46,7 @@ test('a part explains itself', async ({ page }) => {
 test('a circuit goes into a link and comes out of it', async ({ page }) => {
   await page.goto('#play')
   await press(page, '.extras > .round')
-  await press(page, '.gallery button')
+  await press(page, '.gallery:not(.shelf) button')
   await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.length).toBe(examples[0].circuit.parts.length)
   const before = await saved(page, 'circuit:play')
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => ((window as { copied?: string }).copied = text, Promise.resolve()) } }))
@@ -65,7 +65,7 @@ test('an own circuit becomes a circuit board, and that a plan on paper', async (
   await remember(page, { introduced })
   await page.goto('#play')
   await press(page, '.extras > .round')
-  await press(page, '.gallery button')
+  await press(page, '.gallery:not(.shelf) button')
   await press(page, '.extras > .round:nth-child(2)')
   await expect(page).toHaveURL(/#board-/)
   // The circuit has to come out of the link first.
@@ -93,7 +93,7 @@ test('an own circuit becomes a circuit board, and that a plan on paper', async (
 test('a circuit becomes a picture', async ({ page }) => {
   await page.goto('#play')
   await press(page, '.extras > .round')
-  await press(page, '.gallery button')
+  await press(page, '.gallery:not(.shelf) button')
   await press(page, '.sharing > .round')
   const download = page.waitForEvent('download')
   await press(page, '.share-list > button:last-child')
@@ -129,6 +129,27 @@ test('progress moves to another device', async ({ page }) => {
   await press(page, '.devices .primary')
   await expect(page.locator('.node.done')).toHaveCount(solved.length + 1)
   expect((await saved(page, 'repairs')).count).toBe(3)
+})
+
+test('a circuit is kept, comes back, and can be taken away', async ({ page }) => {
+  await page.goto('#play')
+  await press(page, '.extras > .round')
+  await press(page, '.keep')
+  await expect(page.locator('.keep')).toBeDisabled()
+  await page.locator('.shelf input').fill('Mine')
+  await press(page, '.gallery:not(.shelf) button')
+  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).not.toBe(3)
+  await page.reload()
+  await press(page, '.extras > .round')
+  await expect(page.locator('.shelf input')).toHaveValue('Mine')
+  await press(page, '.shelf li:nth-child(2) > button')
+  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).toBe(3)
+  await press(page, '.extras > .round')
+  await press(page, '.take-away')
+  await expect(page.locator('.gone')).toBeVisible()
+  expect(await saved(page, 'shelf')).toEqual([])
+  await press(page, '.gone button')
+  expect(await saved(page, 'shelf')).toHaveLength(1)
 })
 
 test('wires show their voltage', async ({ page }) => {
