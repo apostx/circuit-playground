@@ -27,6 +27,8 @@ for (const theme of THEMES) {
     await remember(page, { theme, introduced })
     await page.goto('#level-first-light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    // Without text, no font is needed.
+    await expect(page.locator('.heading h1')).toBeVisible()
     const font = await page.evaluate(async () => {
       await document.fonts.ready
       const name = getComputedStyle(document.body).fontFamily.split(',')[0].replace(/["']/g, '')
@@ -90,7 +92,7 @@ test('an own circuit becomes a circuit board, and that a plan on paper', async (
   await page.goto('#play')
   await press(page, '.extras [aria-label="Build this on a board"]')
   await press(page, '.share-list button:nth-child(2)')
-  await expect(page.locator('.stage .solder')).toHaveCount((await saved(page, `circuit:${name}`)).parts.length * 2)
+  await expect(page.locator('.stage .solder')).toHaveCount((await saved(page, `circuit:${name}`))?.parts.length * 2)
 })
 
 test('an own circuit moves to a breadboard, and prints where every leg goes', async ({ page }) => {
@@ -162,12 +164,12 @@ test('a circuit is kept, comes back, and can be taken away', async ({ page }) =>
   await expect(page.locator('.keep')).toBeDisabled()
   await page.locator('.shelf input').fill('Mine')
   await press(page, '.gallery:not(.shelf) button')
-  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).not.toBe(3)
+  await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.length).not.toBe(3)
   await page.reload()
   await press(page, '.extras > .round')
   await expect(page.locator('.shelf input')).toHaveValue('Mine')
   await press(page, '.shelf li:nth-child(2) > button')
-  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).toBe(3)
+  await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.length).toBe(3)
   await press(page, '.extras > .round')
   await press(page, '.take-away')
   await expect(page.locator('.gone')).toBeVisible()
@@ -199,7 +201,7 @@ test('short sounds answer, and can be turned off', async ({ page }) => {
   await expect(page.locator('.stage .wire-core')).toHaveCount(3)
   const before = await notes()
   await press(page, '.tile .take')
-  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).toBe(5)
+  await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.length).toBe(5)
   expect(await notes()).toBe(before)
 })
 
@@ -215,7 +217,7 @@ test('a solved level shows another way', async ({ page }) => {
   await expect(page.locator('.two li')).toHaveCount(2)
   await press(page, '.two li:nth-child(2) button')
   await expect(page).toHaveURL(/#play$/)
-  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.filter((p: { type: string }) => p.type === 'switch').length).toBe(2)
+  await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.filter((p: { type: string }) => p.type === 'switch').length).toBe(2)
 })
 
 test('wires show their voltage', async ({ page }) => {
@@ -253,7 +255,7 @@ test('everything leans with the phone', async ({ page }) => {
   await expect(follow).toHaveAttribute('aria-pressed', 'true')
   // Sensors speak many times per second.
   const lean = (gamma: number) => page.evaluate((gamma) => { for (let i = 0; i < 12; i++) dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 30, gamma })) }, gamma)
-  const now = async () => (await saved(page, 'circuit:lean-right')).parts.find((p: { type: string }) => p.type === 'tilt').lean
+  const now = async () => (await saved(page, 'circuit:lean-right'))?.parts.find((p: { type: string }) => p.type === 'tilt').lean
   // However somebody holds it at first, that is straight.
   await lean(10)
   await expect.poll(now).toBe(0)
