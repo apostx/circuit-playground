@@ -22,6 +22,8 @@ const NOTCH = (x: number, r: number) => `M${x} ${-r}A${r} ${r} 0 0 1 ${x} ${r}Z`
 /** On a board, the names are printed on the case. Where its legs are close together, they stand upright. */
 export function ChipBody({ sim, wide, upright }: { sim: PartSim; wide: boolean; upright: string }) {
   const half = wide ? { x: 70, y: 28 } : { x: 40, y: 34 }
+  // Across the page, two names share the short side of the case.
+  const narrow = wide && /90|270/.test(upright)
   const busy = busyLegs(sim)
   return (
     <>
@@ -30,12 +32,12 @@ export function ChipBody({ sim, wide, upright }: { sim: PartSim; wide: boolean; 
       <path d={NOTCH(-half.x, 6)} fill="rgb(255 255 255 / .22)" />
       {CHIP_LEGS.map((name, pin) => {
         // The outer names move away from the edge of the case.
-        const [x, y] = [LEG_X[pin] * (!wide ? 0.5 : name.length > 1 && Math.abs(LEG_X[pin]) > 30 ? 0.85 : 1), (pin < 4 ? 1 : -1) * (wide ? 15 : 17)]
-        const size = wide ? [36, 16] : [31, 14]
+        const [x, y] = [LEG_X[pin] * (!wide ? 0.5 : name.length > 1 && Math.abs(LEG_X[pin]) > 30 ? 0.85 : 1), (pin < 4 ? 1 : -1) * (narrow ? 13.5 : wide ? 15 : 17)]
+        const size = narrow ? [27, 14] : wide ? [36, 16] : [31, 14]
         return (
           <g key={pin} transform={`translate(${x} ${y}) ${upright}${wide ? '' : ' rotate(-90)'}`} className={busy.has(pin) ? 'leg-name busy' : 'leg-name'}>
             {name.length > 1 && <rect x={-size[0] / 2} y={-size[1] / 2} width={size[0]} height={size[1]} rx="5" />}
-            <text className={wide ? undefined : 'close'} y="3.6">{name}</text>
+            <text className={wide ? undefined : 'close'} y={narrow ? 3 : 3.6} style={narrow ? { fontSize: 8.8 } : undefined}>{name}</text>
           </g>
         )
       })}

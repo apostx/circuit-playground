@@ -2575,6 +2575,80 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: 'Inventions',
+    badge: '!',
+    levels: [
+      {
+        id: 'code-lock',
+        title: 'Code lock',
+        task: 'Buttons 1 and 3 open it together, but not with button 2.',
+        learned: 'Buttons in a row must all be pressed. The relay breaks the path when button 2 is pressed, too.',
+        start: {
+          parts: [part('b1', 'battery', -280, 0, 90), part('e1', 'motor', 280, 0, 90)],
+          wires: wires('e1.1 b1.1'),
+        },
+        stock: { battery: 1, motor: 1, button: 3, relay: 1 },
+        rows: [
+          { buttons: [true, false, true], motors: ['right'] },
+          { buttons: [true, false, false], motors: ['still'] },
+          { buttons: [false, false, true], motors: ['still'] },
+          { buttons: [true, true, true], motors: ['still'] },
+        ],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'night-guard',
+        title: 'Night guard',
+        task: 'It must beep when it leans right, but only in the dark.',
+        learned: 'The transistor only opens in the dark, and the ball only closes when it leans. The alarm needs both.',
+        start: {
+          parts: [part('b1', 'battery', -280, 0, 90), part('z1', 'buzzer', 200, -120)],
+          wires: wires('b1.0 z1.0'),
+        },
+        stock: { battery: 1, buzzer: 1, transistor: 1, sensor: 1, resistor: 1, tilt: 1 },
+        rows: [
+          { sensors: [1], lean: 'level', buzzers: ['silent'] },
+          { sensors: [1], lean: 'right', buzzers: ['silent'] },
+          { sensors: [0], lean: 'level', buzzers: ['silent'] },
+          { sensors: [0], lean: 'right', buzzers: ['loud'] },
+        ],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'curtain',
+        title: 'Curtain motor',
+        task: 'It must open in the light and close in the dark.',
+        learned: 'Between the two batteries there is a middle. From there, the relay can send the current either way.',
+        start: {
+          parts: [part('b1', 'battery', -280, -80, 90), part('b2', 'battery', -280, 80, 90), part('e1', 'motor', 280, 0, 90)],
+          wires: wires('b1.1 b2.0'),
+        },
+        stock: { battery: 2, motor: 1, relay: 1, sensor: 1 },
+        rows: [{ sensors: [1], motors: ['right'] }, { sensors: [0], motors: ['left'] }],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'kettle',
+        title: 'Kettle',
+        task: 'One press heats the water. Hot water turns it off.',
+        learned: 'The relay holds itself only while the transistor is open. Heat takes the voltage away from its base.',
+        start: {
+          parts: [part('b1', 'battery', -300, 0, 90), part('k1', 'relay', 40, -100), part('l1', 'lamp', 300, 0, 90)],
+          wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, relay: 1, lamp: 1, button: 1, transistor: 1, thermistor: 1, resistor: 1 },
+        rows: [
+          { buttons: [false], heats: [0], lamps: ['dark'] },
+          { buttons: [true], heats: [0], lamps: ['lit'] },
+          { buttons: [false], heats: [0], lamps: ['lit'] },
+          { buttons: [false], heats: [1], lamps: ['dark'] },
+          { buttons: [false], heats: [0], lamps: ['dark'] },
+        ],
+        hint: { kind: 'tray' },
+      },
+    ],
+  },
 ]
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)
