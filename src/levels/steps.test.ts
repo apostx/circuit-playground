@@ -6,7 +6,10 @@ import { HOLES } from '../circuit/holes'
 import { cut, draw, extend, moveOnPcb, takeOff, touch, turnOnPcb, type Side } from '../circuit/pcb'
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { follow, solve } from './follow'
+import { examples } from './examples'
 import { levels, stockLeft, type Level } from './levels'
+import { ownLevel } from './maker'
+import { solutions } from './solutions'
 import { dice } from './workshop'
 
 /** How often every level is messed up. */
@@ -51,5 +54,23 @@ describe('hints', () => {
         solve(level, c, 60)
       }
     })
+  }
+
+  // Whatever somebody has built, and whatever they do to its board, the hints lead to an end.
+  const own = [...examples.map((e) => ({ name: e.title, circuit: e.circuit })), ...['siren', 'three-notes', 'stairway-light', 'two-digits', 'nine-volts'].map((id) => ({ name: id, circuit: solutions[id](levels.find((l) => l.id === id)!)[0] }))]
+  for (const { name, circuit } of own) {
+    for (const kind of ['plug', 'pcb'] as const) {
+      const level = ownLevel(circuit, kind)
+      if (!level) continue
+      it(`${name} on a ${kind === 'plug' ? 'breadboard' : 'circuit board'}: lead from the start, and from any mess, to the end`, () => {
+        solve(level, level.start, 60)
+        const roll = dice(name.length + 7)
+        for (let round = 0; round < ROUNDS; round++) {
+          let c = level.start
+          for (let i = 0; i < 2 + round * 2; i++) c = fumble(level, c, roll)
+          solve(level, c, 90)
+        }
+      })
+    }
   }
 })

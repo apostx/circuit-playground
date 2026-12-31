@@ -28,8 +28,8 @@ interface Props {
   active: number | null
   /** The "nothing smokes" line, or null to leave it out. */
   safe: { verdict: Verdict | null } | null
-  /** Circuit boards also compare their copper with the schematic. The marks follow those of the rows. */
-  layout?: boolean
+  /** Circuit boards also compare their copper with the schematic, and so does a breadboard without other goals. The marks follow those of the rows. */
+  layout?: 'pcb' | 'board' | false
   /** Stars can ask for less of something. */
   limit?: Limit
 }
@@ -109,9 +109,9 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
           </li>
         )
       })}
-      {layout && [ui.allConnected, ui.noneTouch].map((text, i) => (
+      {layout && [layout === 'pcb' ? ui.allConnected : ui.allPlugged, ui.noneTouch].map((text, i) => (
         <li key={text} className={`safe${active === rows.length + i ? ' active' : ''}`} aria-label={text} title={text}>
-          <span className="outputs"><MiniLines apart={i === 1} /></span>
+          <span className="outputs"><MiniLines apart={i === 1} board={layout === 'board'} /></span>
           <span className="safe-text">{text}</span>
           <Mark verdict={marks[rows.length + i] ?? null} />
         </li>

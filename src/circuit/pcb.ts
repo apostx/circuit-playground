@@ -336,6 +336,9 @@ export const validPads = (b: Pcb, part: Part): boolean => {
   return padsAt(b, part.type, colOf(b, pads[0]), rowOf(b, pads[0]), turnOf(b, pads))?.join() === pads.join()
 }
 
+/** Whether a part can stand on these pads next to all others. */
+export const canStand = (c: Circuit, type: PartType, pads: number[]) => !c.parts.some((p) => p.pads && overlaps(c.pcb!, type, pads, p))
+
 /** The free place nearest to a point for the middle of a part. */
 function nearestPads(c: Circuit, type: PartType, turn: Rotation, at: Point, self?: string, air = 0): number[] | null {
   const b = c.pcb!
@@ -406,9 +409,9 @@ export function turnOnPcb(c: Circuit, id: string): Circuit {
 
 /**
  * Adds a part near a point, or in the middle of the board. With a plan it is one of the parts that are still missing.
- * There is room for one battery above the board and one multimeter beside it.
+ * There is room for one battery above the board and one multimeter beside it. A hint can name the pads.
  */
-export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit, kept?: Part[]): Circuit {
+export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit, kept?: Part[], wanted?: number[]): Circuit {
   if ((type === 'battery' || type === 'meter') && c.parts.some((p) => p.type === type)) return c
   const source = plan ?? (kept && { parts: kept, wires: [] })
   const planned = spare(c, type, source?.parts)
@@ -417,7 +420,7 @@ export function addToPcb(c: Circuit, type: PartType, at?: Point, plan?: Circuit,
     return { ...c, parts: [...c.parts, { ...part, ...home(c, part, source), tips: [-1, -1] }] }
   }
   const place = at ?? { x: 0, y: 0 }
-  const pads = (at ? null : nearestPads(c, type, 0, place, undefined, AIR)) ?? nearestPads(c, type, 0, place) ?? (type === 'battery' ? null : nearestPads(c, type, 90, place))
+  const pads = (wanted && canStand(c, type, wanted) ? wanted : null) ?? (at ? null : nearestPads(c, type, 0, place, undefined, AIR)) ?? nearestPads(c, type, 0, place) ?? (type === 'battery' ? null : nearestPads(c, type, 90, place))
   if (!pads) return c
   const part = planned ?? newPart(c, type)
   return etch([...c.parts, { ...part, ...home(c, part, source), pads }], c.pcb!)

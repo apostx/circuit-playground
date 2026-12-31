@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { COLS, holeName, holePosition, isStiff, ROWS } from '../circuit/holes'
 import { PITCH, positionOf, runsOf, type Side } from '../circuit/pcb'
 import type { Sim } from '../circuit/simulate'
-import { PART_TYPES, type Circuit, type Part } from '../circuit/types'
+import { isPolar, PART_TYPES, type Circuit, type Part } from '../circuit/types'
 import { formatValue } from '../parts/art'
-import { partText, printText, tintText } from '../texts'
+import { partText, pinNames, printText, tintText } from '../texts'
+import { BoardLayers } from './BoardView'
+import { CABLES } from './CircuitView'
 import { Printer } from './Icons'
 import { copperPath, frameOf, PcbLayers, placementOn, regionOf, Silk } from './PcbView'
 
@@ -41,20 +44,76 @@ function TrueSize({ circuit, below, dark, pale }: { circuit: Circuit; below?: bo
   )
 }
 
+/** What light and heat do to a sensor is not a number to look for in a shop. */
+const valueText = (part: Part) => (part.type === 'battery' ? '4.5 V' : part.type === 'sensor' || part.type === 'thermistor' ? '' : formatValue(part))
+
 /** Equal parts together, in the order of the tray. */
 function listOf(parts: Part[]) {
   const items = new Map<string, { part: Part; value: string; count: number }>()
   for (const part of parts) {
-    // What light and heat do to a sensor is not a number to look for in a shop.
-    const value = part.type === 'battery' ? '4.5 V' : part.type === 'sensor' || part.type === 'thermistor' ? '' : formatValue(part)
+    const value = valueText(part)
     const name = `${part.type} ${value} ${part.tint ?? ''}`
     items.set(name, { part, value, count: (items.get(name)?.count ?? 0) + 1 })
   }
   return [...items].sort(([, p], [, q]) => PART_TYPES.indexOf(p.part.type) - PART_TYPES.indexOf(q.part.type))
 }
 
+/** The names of the legs that matter: most parts work either way round. */
+function legNames({ type }: Part): string[] {
+  if (type === 'battery' || (isPolar(type) && !pinNames[type])) return ['+', '−']
+  return pinNames[type] ?? []
+}
+
+/** Every part and wire of a breadboard with the names of its holes, to tick off while building. */
+function PlugSheet({ circuit }: { circuit: Circuit }) {
+  const board: Circuit = { ...circuit, parts: circuit.parts.filter((p) => p.type !== 'meter') }
+  const inOrder = board.parts.toSorted((p, q) => PART_TYPES.indexOf(p.type) - PART_TYPES.indexOf(q.type))
+  // Two legs of a chip tell which way round it goes.
+  const legs = (part: Part) => (isStiff(part.type) ? [0, 7] : part.holes!.map((_, pin) => pin))
+  const [columns, rows] = [Array.from({ length: COLS }, (_, i) => i), Array.from({ length: ROWS }, (_, i) => i)]
+  return (
+    <article className="sheet">
+      <h1>{printText.plugTitle}</h1>
+      <div className="sheet-top plug">
+        <svg className="picture paper" viewBox="-222 -176 396 348" aria-hidden="true">
+          <BoardLayers circuit={board} sim={STILL} xray />
+          {columns.map((col) => <text key={col} className="row-name" x={holePosition(col).x} y="166">{col + 1}</text>)}
+          {rows.map((row) => <text key={row} className="row-name" x="162" y={holePosition(row * COLS).y + 4}>{holeName(row * COLS)[0]}</text>)}
+        </svg>
+      </div>
+      <h2>{printText.plan}</h2>
+      <ul className="steps">
+        {inOrder.map((part) => {
+          const [names, value] = [legNames(part), valueText(part)]
+          return (
+            <li key={part.id}>
+              <i className="box" />
+              <span>{partText[part.type].name}</span>
+              {part.type === 'led' && <span>{tintText[part.tint ?? 'red']}</span>}
+              {value && <span className="notranslate">{value}</span>}
+              <span className="where notranslate">{legs(part).map((pin) => `${names[pin] ? `${names[pin]} ` : ''}${holeName(part.holes![pin])}`).join(', ')}</span>
+            </li>
+          )
+        })}
+        {board.wires.map((w) => (
+          <li key={w.id}>
+            <i className="box" />
+            <svg viewBox="0 0 30 10" aria-hidden="true"><path d="M4 5H26" stroke="#444" strokeWidth="8" strokeLinecap="round" /><path d="M4 5H26" stroke={CABLES[w.color]} strokeWidth="6.4" strokeLinecap="round" /></svg>
+            <span>{printText.wire}</span>
+            <span className="where notranslate">{`${holeName(w.a.pin)}, ${holeName(w.b.pin)}`}</span>
+          </li>
+        ))}
+      </ul>
+      <p>{printText.any}</p>
+      <p>{printText.legs}</p>
+    </article>
+  )
+}
+
+export const PrintSheet = ({ circuit }: { circuit: Circuit }) => (circuit.pcb ? <PcbSheet circuit={circuit} /> : <PlugSheet circuit={circuit} />)
+
 /** The plan of a circuit board on paper: what goes where, what to buy, and both sides in their true size. */
-export function PrintSheet({ circuit }: { circuit: Circuit }) {
+function PcbSheet({ circuit }: { circuit: Circuit }) {
   const b = circuit.pcb!
   const board: Circuit = { ...circuit, parts: circuit.parts.filter((p) => p.type !== 'meter') }
   const region = regionOf(b)

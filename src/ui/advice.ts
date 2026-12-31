@@ -13,6 +13,8 @@ export interface Advice {
   hand?: Hint
   tool?: string
   take?: PartType
+  /** Where it belongs on somebody's own board. */
+  holes?: number[]
   /** The side of the circuit board where it happens. */
   side?: Side
 }
@@ -30,7 +32,7 @@ function show(c: Circuit, step: Step): Advice {
   const onPart = (id: string, text: string, tool: string): Advice => ({ text, tool, hand: { kind: 'part', id } })
   switch (step.kind) {
     case 'take':
-      return { text: stepText.take, take: step.type }
+      return { text: stepText.take, take: step.type, holes: step.holes }
     case 'remove':
       return onPart(step.part, stepText.remove, ui.remove)
     case 'flip':
@@ -66,6 +68,6 @@ export function advise(level: Level, c: Circuit, { passed, failure, limit }: Pic
   // How to do it with less is the puzzle of a star, so there is only a thought to go on with.
   if (failure?.reason === 'tooMany' && limit?.what === 'wires') return { text: stepText.share }
   if (failure?.reason === 'tooMany' && limit?.what === 'copper') return { text: stepText.closer }
-  const step = nextStep(level, c, c.board && clearHoles(c))
+  const step = nextStep(level, c, clearHoles)
   return step ? show(c, step) : { text: stepText.restart, tool: ui.restart }
 }

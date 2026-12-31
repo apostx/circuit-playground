@@ -28,7 +28,8 @@ export const FIRM = 26
 export interface BenchHandle {
   /** Adds a part where the pointer is. Returns false when that is outside the bench. */
   drop: (type: PartType, clientX: number, clientY: number) => boolean
-  add: (type: PartType) => void
+  /** With `holes`, a hint has named the place on a board. */
+  add: (type: PartType, holes?: number[]) => void
   /** Puts down whatever is selected or half done. */
   rest: () => void
 }

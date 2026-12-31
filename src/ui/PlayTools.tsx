@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Sim } from '../circuit/simulate'
 import type { Circuit } from '../circuit/types'
-import { obstacleFor, type Obstacle } from '../levels/maker'
+import { obstacleFor, type Kind, type Obstacle } from '../levels/maker'
 import type { View } from '../parts/art'
 import { SHARED, toCode } from '../share'
-import { obstacleText, ui } from '../texts'
+import { obstacleText, partText, ui } from '../texts'
 import { CopyLink } from './CopyLink'
 import { Dialog } from './Dialog'
 import { Album, Camera, Share, ToCopper } from './Icons'
+import { MiniTopic } from './Mini'
 import { save, toPicture } from './picture'
 import { PrintButton } from './PrintSheet'
 import { Gallery, Shelf } from './Shelf'
@@ -56,7 +57,7 @@ export function ShareList({ circuit, onPicture }: { circuit: Circuit; onPicture:
     <div className="popup share-list" role="group" aria-label={ui.share}>
       <CopyLink link={link} />
       <button type="button" onClick={onPicture}><Camera /><span>{ui.savePicture}</span></button>
-      {circuit.pcb && <PrintButton circuit={circuit}><span>{ui.print}</span></PrintButton>}
+      {(circuit.pcb || circuit.board) && <PrintButton circuit={circuit}><span>{ui.print}</span></PrintButton>}
     </div>
   )
 }
@@ -79,23 +80,32 @@ function ShareMenu(shown: ShowProps) {
   )
 }
 
-/** The route to a board for the circuit behind it. */
-export const OWN = 'board-'
+/** The routes to a board for the circuit behind them. */
+export const OWN = { pcb: 'board-', plug: 'plug-' } as const
 
-/** Turns the circuit on the free bench into a task: to build the same on a circuit board. */
+/** Turns the circuit on the free bench into a task: to build the same on a board. From a breadboard, only one way leads on. */
 export function MakeButton({ circuit, sim }: { circuit: Circuit; sim: Sim }) {
+  const { open, setOpen, box, button } = usePopup()
   const [problem, setProblem] = useState<{ what: Obstacle; circuit: Circuit } | null>(null)
-  const press = () => {
-    const what = obstacleFor(circuit, sim)
+  const make = (kind: Kind) => {
+    const what = obstacleFor(circuit, sim, kind)
+    setOpen(false)
     setProblem(what && { what, circuit })
-    if (!what) void toCode(circuit).then((code) => (location.hash = OWN + code))
+    if (!what) void toCode(circuit).then((code) => (location.hash = OWN[kind] + code))
   }
+  const name = circuit.board ? ui.makeBoard : ui.makeReal
   return (
-    <>
-      <button type="button" className="round" aria-label={ui.makeBoard} title={ui.makeBoard} onClick={press}><ToCopper /></button>
+    <div className="sharing" ref={box}>
+      <button ref={button} type="button" className="round" aria-label={name} title={name} aria-expanded={circuit.board ? undefined : open} onClick={() => (circuit.board ? make('pcb') : setOpen(!open))}><ToCopper /></button>
+      {open && (
+        <div className="popup share-list" role="group" aria-label={name}>
+          <button type="button" onClick={() => make('plug')}><MiniTopic topic="board" view="picture" /><span>{partText.board.name}</span></button>
+          <button type="button" onClick={() => make('pcb')}><MiniTopic topic="pcb" view="picture" /><span>{partText.pcb.name}</span></button>
+        </div>
+      )}
       {/* It goes away with the next change. */}
-      {problem?.circuit === circuit && <p className="obstacle" role="status">{obstacleText[problem.what]}</p>}
-    </>
+      {problem?.circuit === circuit && !open && <p className="obstacle" role="status">{obstacleText[problem.what]}</p>}
+    </div>
   )
 }
 

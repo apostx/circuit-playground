@@ -113,6 +113,7 @@ export function App() {
 
   const index = levels.findIndex((l) => hash === `level-${l.id}`)
   const star = hash.startsWith(STAR) ? starOf(hash.slice(STAR.length)) : undefined
+  const kind = (['plug', 'pcb'] as const).find((k) => hash.startsWith(OWN[k]))
   let screen = null
   if (isPlace(hash)) {
     screen = <PlayScreen key={hash} {...shared} place={hash} incoming={incoming.current} onPlay={onPlay} />
@@ -128,7 +129,7 @@ export function App() {
   else if (hash === REPAIR) screen = <Workshop {...shared} done={done} onPlay={onPlay} />
   else if (hash.startsWith(BREAK) && levels.some((l) => l.id === hash.slice(BREAK.length))) screen = <BreakScreen key={hash} {...shared} id={hash.slice(BREAK.length)} done={done} onPlay={onPlay} />
   else if (hash.startsWith(PUZZLE)) screen = <PuzzleScreen key={hash} {...shared} code={hash.slice(PUZZLE.length)} done={done} onLost={onLost} onPlay={onPlay} />
-  else if (hash.startsWith(OWN)) screen = <OwnScreen key={hash} {...shared} code={hash.slice(OWN.length)} onLost={onLost} onPlay={onPlay} />
+  else if (kind) screen = <OwnScreen key={hash} {...shared} kind={kind} code={hash.slice(OWN[kind].length)} onLost={onLost} onPlay={onPlay} />
   else if (code === null) screen = <Home key={fresh ? 'before' : 'after'} done={done} stars={stars} from={last.current} onInfo={setInfo} />
 
   useEffect(() => {

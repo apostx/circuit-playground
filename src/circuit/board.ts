@@ -46,6 +46,10 @@ const offsetsFor = (type: PartType): Offset[] => {
   return shapeOf(type).pins.length === 3 ? [[0, span / 2], [0, span]] : [[0, span]]
 }
 
+/** All places where a chip or a number display fits, either way round. */
+export const stiffSeats = (type: PartType): number[][] =>
+  [1, -1].flatMap((side) => [...seats({ parts: [], wires: [], board: true }, type, stiffOffsets(type).map(([rows, cols]): Offset => [side * rows, side * cols]))])
+
 export const leadHole = (c: Circuit, lead: Lead): number | undefined => {
   if ('part' in lead) return c.parts.find((p) => p.id === lead.part)?.holes?.[lead.pin]
   return c.wires.find((w) => w.id === lead.wire)?.[lead.end].pin
@@ -130,13 +134,15 @@ export function home(c: Circuit, part: Part, plan?: Circuit): { x: number; y: nu
   return nearestFree({ ...part, ...wanted }, c.parts)
 }
 
-/** Adds a part near a point, or without one at a place where it does not touch anything yet. With a plan, it is the next part of the plan. */
-export function addToBoard(c: Circuit, type: PartType, at?: Point, plan?: Circuit): Circuit {
+/** Adds a part near a point, or without one at a place where it does not touch anything yet. With a plan, it is the next part of the plan. A hint can name the holes for it. */
+export function addToBoard(c: Circuit, type: PartType, at?: Point, plan?: Circuit, wanted?: number[]): Circuit {
   if (noRoom(c, type)) return c
   const part = plan?.parts.find((p) => p.type === type && !c.parts.some((q) => q.id === p.id)) ?? newPart(c, type)
   const used = plugged(c)
   let holes: number[] | null
-  if (type === 'battery') {
+  const under = covered(c)
+  if (wanted && !wanted.some((h) => used.has(h) || under.has(h)) && !holesUnder(type, wanted).some((h) => used.has(h))) holes = wanted
+  else if (type === 'battery') {
     const free = (row: number) => Array.from({ length: COLS }, (_, col) => holeAt(row, col)).find((h) => !used.has(h))
     const pair = [free(0), free(1)]
     holes = pair.every((h) => h !== undefined) ? (pair as number[]) : null
