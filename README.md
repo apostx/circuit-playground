@@ -66,6 +66,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A light that runs on saved sunshine: it is night, the solar cell is dark, and the diode keeps the charge in the capacitor](docs/solar.png)
 
+![A circuit board with two sources: by day a solar cell drives the fan, and at night the battery takes over](docs/backup.png)
+
 ![A capacitor that fills too fast: the green curve runs above the dashed line that it should follow](docs/curve.png)
 
 ![A certificate for Ada: twelve badges, 48 problems solved, three stars and twelve repaired circuits](docs/certificate.png)
@@ -74,13 +76,13 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ## What works today
 
-- **152 levels in 38 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, a timer chip, a speaker, a tilt switch, four inventions that need a bit of everything, solar power, and curves. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
+- **156 levels in 39 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, a timer chip, a speaker, a tilt switch, four inventions that need a bit of everything, solar power, also on both kinds of boards, and curves. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
 - **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
 - **Thinking, not wiring.** A level without a schematic starts with whatever is not part of the problem, so no solution is longer than eight steps. A test keeps it that way.
 - **Another way.** Many problems have more than one solution. After solving such a level, somebody can put a different circuit next to their own and take either of them apart.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
 - **A certificate to print.** From the first badge on, a sheet of paper shows all badges, how many problems, stars and repairs there are, the day, and a name. The name stays on the device.
-- **49 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
+- **50 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
 - **A circuit of the day.** Every day brings one broken circuit from the levels that are already solved, easy on Mondays and harder towards Sunday. A lamp for each day of the week shows which ones are repaired, and how many days in a row that has worked.

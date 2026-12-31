@@ -233,6 +233,12 @@ export const outline: { title: string; badge: string; levels: LevelName[] }[] = 
     { id: 'saved-sun', title: 'Saved sunshine', star: true },
     { id: 'garden-light', title: 'Garden light' },
   ] },
+  { title: 'Solar boards', badge: 'solar', levels: [
+    { id: 'board-two-cells', title: 'Working together' },
+    { id: 'board-saved-sun', title: 'Evening light', star: true },
+    { id: 'pcb-garden', title: 'Garden light board' },
+    { id: 'pcb-backup', title: 'Sun and battery' },
+  ] },
   { title: 'Curves', badge: '~', levels: [
     { id: 'slow-fill', title: 'Slower filling', star: true },
     { id: 'up-and-down', title: 'Up and down' },

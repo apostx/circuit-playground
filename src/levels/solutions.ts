@@ -595,6 +595,27 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
     more(l.start, [extra('y1', 'solar', { shine: 1 })], 't1.1 y1.1', 'y1.0 t1.2'),
     make(l, [extra('y1', 'solar', { shine: 1 })], 'b1.0 r1.0', 'r1.1 y1.0', 'y1.1 t1.1', 'b1.0 r2.0', 'r2.1 d1.0', 'd1.1 t1.0', 't1.2 b1.1'),
   ],
+  'board-two-cells': (l) => [
+    board(l.start.parts, ['b2 b5', 'b9 b12', 'e5 e9'], 'd2 d9', 'c5 c12'),
+    // Whoever turns the other one around gets the same light.
+    board(l.start.parts, ['b5 b2', 'b12 b9', 'e5 e9'], 'd2 d9', 'c5 c12'),
+  ],
+  'board-saved-sun': (l) => [
+    board(l.plan!.parts, ['b1 b4', 'd1 d6', 'c6 c9', 'a6 a11', 'd11 d13'], 'e4 e9', 'd9 e13'),
+    board(l.plan!.parts, ['a2 a5', 'e2 e8', 'b8 b5', 'c8 c3', 'd3 d5']),
+  ],
+  'pcb-garden': (l) => [
+    lines(l.start, '6,6 6,7'),
+    // Around the broken piece instead of over it.
+    lines(l.start, '3,6 6,6'),
+  ],
+  'pcb-backup': (l) => [
+    pcb(
+      [13, 11, 2], l.plan!.parts, ['3 0', '4 6 180', '7 7 270', '4 9 180', '0 3'],
+      '3,0 3,6 4,6', '7,0 7,3', '7,3 4,3', '0,6 0,3', '0,6 0,9', '7,7 4,7 4,9',
+    ),
+  ],
+  'star-board-saved-sun': (l) => [board(l.start.parts, ['a2 a5', 'e2 e8', 'b8 b5', 'c8 c3', 'd3 d5'])],
   'slow-fill': (l) => [
     make(l, [extra('r2', 'resistor', { ohms: 220 })], 'b1.0 s1.0', 's1.1 r1.0', 'r1.1 r2.0', 'r2.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
     make(l, [extra('r2', 'resistor', { ohms: 220 })], 'b1.0 s1.0', 's1.1 r1.0', 'r1.1 c1.0', 'c1.1 r2.0', 'r2.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
