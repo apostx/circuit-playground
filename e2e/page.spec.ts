@@ -206,16 +206,24 @@ test('everything leans with the phone', async ({ page }) => {
   const follow = page.getByRole('button', { name: 'Lean this device instead' })
   await follow.tap()
   await expect(follow).toHaveAttribute('aria-pressed', 'true')
-  const lean = (gamma: number) => page.evaluate((gamma) => dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 0, gamma })), gamma)
+  // Sensors speak many times per second.
+  const lean = (gamma: number) => page.evaluate((gamma) => { for (let i = 0; i < 12; i++) dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 30, gamma })) }, gamma)
   const now = async () => (await saved(page, 'circuit:lean-right')).parts.find((p: { type: string }) => p.type === 'tilt').lean
-  await expect.poll(async () => (await lean(-40), now())).toBeLessThan(-0.6)
+  // However somebody holds it at first, that is straight.
+  await lean(10)
+  await expect.poll(now).toBe(0)
+  await expect.poll(async () => (await lean(-35), now())).toBeLessThan(-0.6)
   // In this level, the lamp lights up on the wrong side.
   await expect(page.locator('.status')).toHaveClass(/closed/)
-  await expect.poll(async () => (await lean(40), now())).toBeGreaterThan(0.6)
+  await expect.poll(async () => (await lean(50), now())).toBeGreaterThan(0.6)
   await expect(page.locator('.status')).toHaveClass(/open/)
   await follow.tap()
-  await lean(-40)
+  await lean(-35)
   expect(await now()).toBeGreaterThan(0.6)
+  // Without a sensor, the page says so and stops waiting.
+  await follow.tap()
+  await expect(page.locator('.notice')).toHaveText('This device does not tell how it leans.')
+  await expect(follow).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('the workshop has something to repair', async ({ page }) => {

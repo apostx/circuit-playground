@@ -38,6 +38,7 @@ export const ui = {
   heat: 'Heat or cool the sensor',
   lean: 'Lean everything to one side',
   follow: 'Lean this device instead',
+  noLean: 'This device does not tell how it leans.',
   recolor: 'Change the color',
   measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
@@ -384,7 +385,7 @@ export const partText = {
     'Tilt switch',
     'A metal ball rolls inside a small tube. When the end with the two contacts is low enough, the ball rests on them and closes the circuit.',
     'Move the slider. Everything leans, the ball rolls down, and the lamp lights up.',
-    'How the tube lies decides when it closes. Turned around, it closes on the other side. Standing upright with its contacts at the bottom, it is closed until it falls over. Real ones turn off a heater that falls over, or notice when somebody moves a bicycle.',
+    'How the tube lies decides when it closes. Turned around, it closes on the other side. Standing upright with its contacts at the bottom, it is closed until it falls over. Real ones turn off a heater that falls over, or notice when somebody moves a bicycle. On a phone, press the button with the phone, and lean the phone itself.',
   ),
   relay: explain(
     'Relay',
