@@ -217,6 +217,29 @@ const BARRIER: Circuit = {
     'b1.0 r1.0', 'r1.1 t1.1', 'r1.1 o1.0', 'o1.1 b1.1', 'r1.0 l1.0', 'l1.1 t1.0', 'l1.0 k1.0', 'k1.1 t1.0', 't1.0 k1.2', 'k1.4 t1.2', 't1.2 o1.1',
   ),
 }
+/** The diode keeps the charge of the day in the capacitor. */
+const SAVED: Circuit = {
+  parts: [
+    part('y1', 'solar', -300, 0, 90, { shine: 1 }), part('g1', 'diode', -160, -140), part('c1', 'capacitor', 0, 0, 90, { uf: 10_000 }),
+    part('r1', 'resistor', 140, -140, 0, { ohms: 470 }), part('d1', 'led', 280, 0, 90),
+  ],
+  wires: wires('y1.0 g1.0', 'g1.1 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 c1.1', 'c1.1 y1.1'),
+}
+/** By day, the solar cell pulls the base below zero. */
+const GARDEN: Circuit = {
+  parts: [
+    part('b1', 'battery', -300, 0, 90), part('r1', 'resistor', -140, -100, 90, { ohms: 1000 }), part('y1', 'solar', -140, 100, 270, { shine: 1 }),
+    part('t1', 'transistor', 60, 40), part('r2', 'resistor', 80, -240, 90, { ohms: 100 }), part('d1', 'led', 80, -100, 90),
+  ],
+  wires: wires('b1.0 r1.0', 'r1.1 t1.1', 't1.1 y1.1', 'y1.0 b1.1', 'b1.0 r2.0', 'r2.1 d1.0', 'd1.1 t1.0', 't1.2 b1.1'),
+}
+/** Two sources for one fan, and a diode for each of them. */
+const BACKUP: Circuit = {
+  parts: [
+    part('b1', 'battery', -240, 0, 90), part('g1', 'diode', -120, -240), part('y1', 'solar', 0, 0, 90, { shine: 1 }), part('g2', 'diode', 120, -140), part('e1', 'motor', 260, 0, 90),
+  ],
+  wires: wires('b1.0 g1.0', 'g1.1 e1.0', 'y1.0 g2.0', 'g2.1 e1.0', 'e1.1 y1.1', 'y1.1 b1.1'),
+}
 /** Heat opens the transistor. From then on the relay takes the buzzer to − by itself. */
 const FIRE: Circuit = {
   parts: [
@@ -2708,6 +2731,56 @@ export const chapters: Chapter[] = [
         stock: { battery: 1, resistor: 2, transistor: 1, led: 1, solar: 1 },
         rows: [{ sun: 1, leds: ['dark'] }, { sun: 0, leds: ['lit'] }],
         hint: { kind: 'tray' },
+      },
+    ],
+  },
+  {
+    title: 'Solar boards',
+    badge: 'solar',
+    levels: [
+      {
+        id: 'board-two-cells',
+        title: 'Working together',
+        task: 'The lamp stays dark in the sun. Repair the circuit.',
+        learned: 'One cell was the wrong way round and swallowed the current of the other. Now both push the same way.',
+        start: board(
+          [part('y1', 'solar', -160, 0, 90, { shine: 1 }), part('y2', 'solar', 40, 0, 270, { shine: 1 }), part('l1', 'lamp', 220, 0, 90)],
+          ['b2 b5', 'b12 b9', 'e5 e9'], 'd2 d9', 'c5 c12',
+        ),
+        stock: { solar: 2, lamp: 1 },
+        rows: [{ sun: 1, lamps: ['bright'] }, { sun: 0, lamps: ['dark'] }],
+      },
+      {
+        id: 'board-saved-sun',
+        title: 'Evening light',
+        task: 'Build the light that saves sunshine for the night.',
+        learned: 'You built a light that needs no battery. At − in the schematic, three parts meet, so they share strips on the board.',
+        start: board([SAVED.parts[0]], ['b1 b4']),
+        plan: SAVED,
+        stock: { solar: 1, diode: 1, capacitor: 1, resistor: 1, led: 1 },
+        rows: [{ sun: 1, leds: ['lit'] }, { sun: 0, leds: ['fading'], glow: 3 }],
+      },
+      {
+        id: 'pcb-garden',
+        title: 'Garden light board',
+        task: 'It shines by day, too. Repair the board.',
+        learned: 'The line of the solar cell was broken. So nothing closed the transistor by day.',
+        start: withCrack('6,6 6,7', pcb(
+          [13, 11], [...GARDEN.parts, part('m1', 'meter', 300, 80, 90, { mode: 'V' })], ['3 0', '3 2 90', '6 2 90', '9 8 270', '0 2 90', '3 9', '- -'],
+          '3,0 3,2 0,2', '7,0 6,0 6,2', '6,2 6,4 9,4', '3,6 3,7 10,7 10,6', '6,6 6,7', '9,8 6,8 6,9', '0,6 0,9 3,9',
+        )),
+        stock: { battery: 1, resistor: 2, solar: 1, transistor: 1, led: 1, meter: 1 },
+        rows: [{ sun: 1, leds: ['dark'] }, { sun: 0, leds: ['lit'] }],
+      },
+      {
+        id: 'pcb-backup',
+        title: 'Sun and battery',
+        task: 'Design a board: sun by day, battery at night.',
+        learned: 'Each diode lets current out, but not back in. By day the sun does almost all the work, and the battery rests.',
+        start: pcb([13, 11, 2], [BACKUP.parts[0]], ['3 0']),
+        plan: BACKUP,
+        stock: { battery: 1, solar: 1, diode: 2, motor: 1 },
+        rows: [{ sun: 1, motors: ['right'] }, { sun: 0, motors: ['right'] }],
       },
     ],
   },
