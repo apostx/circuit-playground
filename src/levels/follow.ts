@@ -58,4 +58,5 @@ export function solve(level: Level, start: Circuit, limit: number) {
     c = after
   }
   expect(isSolved(level, c), `${level.id}:\n${trail.join('\n')}\n${JSON.stringify(c)}`).toBe(true)
+  return trail.length
 }

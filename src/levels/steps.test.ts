@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { jump, plug, turnOnBoard } from '../circuit/board'
 import { connect, flipPart, removePart, removeWire } from '../circuit/edit'
 import { shapeOf } from '../circuit/geometry'
@@ -73,4 +73,14 @@ describe('hints', () => {
       })
     }
   }
+
+  // Whoever has to invent a circuit should not also have to build all of it. A schematic makes longer work easy to follow.
+  it('are few in every level without a schematic, and very few at the beginning', () => {
+    const long = levels.flatMap((level, i) => {
+      const steps = solve(level, level.start, 60)
+      const most = level.plan ? 14 : i < 12 ? 6 : 8
+      return steps > most ? [`${level.id}: ${steps} steps`] : []
+    })
+    expect(long).toEqual([])
+  })
 })
