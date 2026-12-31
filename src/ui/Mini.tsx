@@ -5,7 +5,7 @@ import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit
 import type { Light, Tone, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { RAMP, rampAt } from './volts'
-import { Leaning, PartArt, tintClass, type View } from '../parts/art'
+import { Leaning, PartArt, Sky, tintClass, type View } from '../parts/art'
 import { Hand } from './Icons'
 
 const HZ: Record<Tone, number> = { silent: 0, low: 120, middle: 300, high: 700, siren: 300 }
@@ -46,6 +46,7 @@ interface Props {
 
 const CROP: Record<PartType, string> = {
   battery: '-62 -46 124 78',
+  solar: '-54 -44 108 80',
   lamp: '-46 -60 92 102',
   switch: '-54 -42 108 62',
   tilt: '-56 -40 112 68',
@@ -72,7 +73,7 @@ const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 12
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
 export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, tone = 'middle', turn = 'still', knob = 0.5, shine = 1, heat = 0.9, shows = '8', reading = '0 V', tight = false, second = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, lean: type === 'tilt' ? 0 : undefined, mode: modeFor(reading) }
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' || type === 'solar' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, lean: type === 'tilt' ? 0 : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = type === 'buzzer' && light === 'dim' ? 0.4 : LIGHT[light]
@@ -206,6 +207,11 @@ export function MiniPcb({ view }: { view: View }) {
     </svg>
   )
 }
+
+/** The sun or the moon above everything. */
+export const MiniSun = ({ shine }: { shine: number }) => (
+  <svg className="mini tight notranslate lean" viewBox="-16 -16 32 32" aria-hidden="true"><Sky shine={shine} /></svg>
+)
 
 /** Everything leans to one side, or stands straight. */
 export const MiniLean = ({ lean }: { lean: Lean }) => (

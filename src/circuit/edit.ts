@@ -12,7 +12,7 @@ export { valueOf }
 
 export const WIRE_COLORS = 5
 
-const PREFIX: Record<PartType, string> = { battery: 'b', lamp: 'l', switch: 's', button: 'p', tilt: 'f', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', display: 'n', buzzer: 'z', speaker: 'a', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', timer: 'u', meter: 'm' }
+const PREFIX: Record<PartType, string> = { battery: 'b', solar: 'y', lamp: 'l', switch: 's', button: 'p', tilt: 'f', resistor: 'r', potentiometer: 'v', sensor: 'o', thermistor: 'h', diode: 'g', led: 'd', display: 'n', buzzer: 'z', speaker: 'a', motor: 'e', capacitor: 'c', relay: 'k', transistor: 't', timer: 'u', meter: 'm' }
 
 function freshId(prefix: string, taken: { id: string }[]): string {
   const ids = new Set(taken.map((t) => t.id))
@@ -30,6 +30,7 @@ export function newPart(c: Circuit, type: PartType, x = 0, y = 0): Part {
   if (type === 'resistor') part.ohms = DEFAULT_OHMS
   if (type === 'potentiometer') Object.assign(part, { ohms: DEFAULT_POTENTIOMETER_OHMS, knob: 0.5 })
   if (type === 'sensor') part.shine = 1
+  if (type === 'solar') part.shine = sunOf(c) ?? 1
   if (type === 'thermistor') part.heat = 0.2
   if (type === 'tilt') part.lean = leanOf(c) ?? 0
   if (type === 'capacitor') part.uf = DEFAULT_UF
@@ -100,6 +101,13 @@ export const turnKnob = (c: Circuit, id: string, to: number): Circuit => slide(c
 /** Changes how much light falls on a light sensor. */
 export const setShine = (c: Circuit, id: string, to: number): Circuit => slide(c, id, 'shine', to)
 
+/** The sun shines on all solar cells. */
+export const setSun = (c: Circuit, shine: number): Circuit =>
+  sunOf(c) !== undefined && c.parts.some((p) => p.type === 'solar' && p.shine !== shine) ? { ...c, parts: c.parts.map((p) => (p.type === 'solar' ? { ...p, shine } : p)) } : c
+
+/** How much sun there is, if there are solar cells. */
+export const sunOf = (c: Circuit): number | undefined => c.parts.find((p) => p.type === 'solar')?.shine
+
 /** Heats or cools a heat sensor. */
 export const setHeat = (c: Circuit, id: string, to: number): Circuit => slide(c, id, 'heat', to)
 
@@ -109,6 +117,7 @@ export function tap(c: Circuit, id: string): Circuit | null {
   if (part?.type === 'switch') return toggleSwitch(c, id)
   if (part?.type === 'tilt') return setLean(c, nextLean(part.lean!))
   if (part?.type === 'thermistor') return setHeat(c, id, part.heat! < 0.5 ? 1 : 0)
+  if (part?.type === 'solar') return setSun(c, part.shine! < 0.5 ? 1 : 0)
   return part?.type === 'sensor' ? setShine(c, id, part.shine! < 0.5 ? 1 : 0) : null
 }
 
@@ -160,7 +169,7 @@ export function parseCircuit(value: unknown): Circuit | null {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || ![0, 90, 180, 270].includes(p.rot)) return null
     if (p.type === 'resistor' && !RESISTOR_VALUES.includes(p.ohms as number)) return null
     if (p.type === 'potentiometer' && !(POTENTIOMETER_VALUES.includes(p.ohms as number) && isShare(p.knob))) return null
-    if (p.type === 'sensor' && !isShare(p.shine)) return null
+    if ((p.type === 'sensor' || p.type === 'solar') && !isShare(p.shine)) return null
     if (p.type === 'thermistor' && !isShare(p.heat)) return null
     if (p.type === 'tilt' && !isLean(p.lean)) return null
     if (p.type === 'capacitor' && !CAPACITOR_VALUES.includes(p.uf as number)) return null

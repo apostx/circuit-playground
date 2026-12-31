@@ -248,6 +248,7 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   buzzer: inLine(4, 0.95),
   speaker: inLine(4, 1.1),
   motor: inLine(4, 1.15),
+  solar: inLine(4, 1.15),
   capacitor: inLine(4, 0.7),
   // The leg in the middle, the base, is bent forward to make room for lines between the pads.
   transistor: { pads: [[0, 0], [2, 1], [4, 0]], room: [2.45, 1.3] },

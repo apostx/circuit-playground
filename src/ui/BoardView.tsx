@@ -3,7 +3,7 @@ import { middle, stripCurrents } from '../circuit/board'
 import { COLS, endNode, HOLE, HOLES, holePosition, isStiff, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type PartType, type Point, type Wire } from '../circuit/types'
-import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, Leaning, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SpeakerBody, SwitchBody, ThermistorBody, TiltBody, TransistorBody } from '../parts/art'
+import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, Leaning, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SolarBody, SpeakerBody, SwitchBody, ThermistorBody, TiltBody, TransistorBody } from '../parts/art'
 import { ChipBody } from '../parts/chip'
 import { DisplayBody } from '../parts/display'
 import { CABLES, Halos, knobFlow } from './CircuitView'
@@ -166,10 +166,10 @@ export function placementOf(part: Part, circuit: Circuit, side: MeterSide = 'rig
       leads: [straight(a, { x: foot.x - side, y: foot.y }), straight({ x: foot.x + side, y: foot.y }, b)],
     }
   }
-  if (part.type === 'motor') {
+  if (part.type === 'motor' || part.type === 'solar') {
     // It also stands upright, held by its legs.
     const body = { x: mid.x, y: mid.y - 22 }
-    return { body, half: { x: 21, y: 21 }, light: body, angle: 0, leads: [straight(a, { x: body.x + (a.x <= b.x ? -9 : 9), y: body.y + 16 }), straight({ x: body.x + (a.x <= b.x ? 9 : -9), y: body.y + 16 }, b)] }
+    return { body, half: part.type === 'solar' ? { x: 23, y: 17 } : { x: 21, y: 21 }, light: body, angle: 0, leads: [straight(a, { x: body.x + (a.x <= b.x ? -9 : 9), y: body.y + 16 }), straight({ x: body.x + (a.x <= b.x ? 9 : -9), y: body.y + 16 }, b)] }
   }
   const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length]
   const [button, sensor] = [part.type === 'button' || part.type === 'buzzer' || part.type === 'speaker', part.type === 'sensor' || part.type === 'thermistor']
@@ -390,6 +390,9 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'buzzer':
       body = <BuzzerBody sim={own} upright={upright} />
       break
+    case 'solar':
+      body = <SolarBody part={part} upright={upright} />
+      break
     case 'motor':
       body = <MotorBody sim={own} upright={upright} />
       break
@@ -399,7 +402,7 @@ export function Body({ part, own, at: p, angle, meters = 'right', flip }: { part
     case 'potentiometer':
       body = <KnobBody part={part} sim={own} flow={knobFlow(part, own, true)} base />
   }
-  const scale = part.type === 'battery' || part.type === 'display' || part.type === 'timer' ? 1 : part.type === 'led' || part.type === 'sensor' || part.type === 'thermistor' ? 0.8 : part.type === 'meter' ? METER_SIZE : SIZE
+  const scale = part.type === 'battery' || part.type === 'display' || part.type === 'timer' ? 1 : part.type === 'led' || part.type === 'sensor' || part.type === 'thermistor' ? 0.8 : part.type === 'solar' && !part.pads ? 0.47 : part.type === 'meter' ? METER_SIZE : SIZE
   return (
     <g className="art picture" transform={`translate(${p.x} ${p.y}) rotate(${angle}) scale(${scale})`}>
       {body}

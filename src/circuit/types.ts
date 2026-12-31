@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'tilt' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'speaker' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
+export type PartType = 'battery' | 'solar' | 'lamp' | 'switch' | 'button' | 'tilt' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'speaker' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -21,7 +21,7 @@ export interface Part {
   unmarked?: boolean
   /** Potentiometers only: where the knob points, from 0 at the first end to 1 at the other one. */
   knob?: number
-  /** Light sensors only: how much light falls on it, from 0 in the dark to 1 in sunshine. */
+  /** Light sensors and solar cells: how much light falls on it, from 0 in the dark to 1 in sunshine. */
   shine?: number
   /** Heat sensors only: how hot it is, from 0 at 0 °C to 1 at 100 °C. */
   heat?: number
@@ -82,7 +82,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'tilt', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'speaker', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'solar', 'lamp', 'switch', 'button', 'tilt', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'speaker', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000, 2200, 4700, 10000]
@@ -137,7 +137,7 @@ export const EMPTY_BOARD: Circuit = { ...EMPTY, board: true }
 export const EMPTY_PCB: Circuit = { ...EMPTY, pcb: { cols: 13, rows: 11, sides: 2, copper: [] } }
 
 /** Parts with a + side, which is always pin 0. Into a diode, the current can only enter there. A motor turns right when it enters there. */
-export const isPolar = (type: PartType) => ['battery', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'meter'].includes(type)
+export const isPolar = (type: PartType) => ['battery', 'solar', 'diode', 'led', 'buzzer', 'motor', 'capacitor', 'meter'].includes(type)
 
 export const key = (t: Terminal) => `${t.part}.${t.pin}`
 export const sameTerminal = (a: Terminal, b: Terminal) => a.part === b.part && a.pin === b.pin

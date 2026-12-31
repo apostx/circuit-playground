@@ -1,10 +1,10 @@
 import type { Status } from '../circuit/simulate'
 import { statusText, ui } from '../texts'
 import { setSound, useSoundOn } from './sound'
-import { Blink, Bolt, BrokenRing, Drop, Gauge, Question, Redo, Restart, Ring, Speaker, SpeakerOff, Trash, Undo } from './Icons'
+import { Blink, Bolt, BrokenRing, Drop, Gauge, Moon, Question, Redo, Restart, Ring, Speaker, SpeakerOff, Trash, Undo } from './Icons'
 
 const STATUS_ICON = {
-  empty: BrokenRing, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, measuring: Gauge, live: Bolt, blinking: Blink, beeping: Speaker, clicking: Speaker, sounding: Speaker, rattling: Blink,
+  empty: BrokenRing, night: Moon, open: BrokenRing, blocked: BrokenRing, closed: Ring, stored: Drop, measuring: Gauge, live: Bolt, blinking: Blink, beeping: Speaker, clicking: Speaker, sounding: Speaker, rattling: Blink,
   short: Bolt, overload: Bolt, polarity: Bolt, unknown: Question,
 }
 

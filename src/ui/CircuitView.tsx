@@ -161,7 +161,7 @@ export function knobFlow(part: Part, own: PartSim, picture: boolean) {
 
 function PartNode({ part, sim, view, selected, marked, badge }: { part: Part; sim: Sim; view: View; selected: boolean; marked: boolean; badge?: number }) {
   const own = partSim(sim, part.id)
-  const flowing = part.type !== 'battery' && !(part.type === 'lamp' && part.out)
+  const flowing = part.type !== 'battery' && part.type !== 'solar' && !(part.type === 'lamp' && part.out)
   const picture = view === 'picture'
   const relay = part.type === 'relay'
   const { body } = shapeOf(part.type)

@@ -4,7 +4,7 @@ import { heatText, knobText, leanText, lightText, partText, shineText, showsText
 import { AS_LIGHT, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
-import { Mini, MiniLanes, MiniLean, MiniLines, MiniStrip, MiniWire } from './Mini'
+import { Mini, MiniLanes, MiniLean, MiniLines, MiniStrip, MiniSun, MiniWire } from './Mini'
 
 export function Mark({ verdict }: { verdict: Verdict | null }) {
   const label = verdict === 'pass' ? ui.passed : verdict === 'fail' ? ui.failed : ''
@@ -58,6 +58,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
             .sort((a, b) => a.n - b.n)
             .map(({ shine, n }) => <Mini tight key={`o${n}`} type="sensor" view={view} shine={shine} badge={row.sensors!.length > 1 ? n : undefined} />),
           ...(row.heats ?? []).map((heat, h) => <Mini tight key={`h${h}`} type="thermistor" view={view} heat={heat} />),
+          ...(row.sun !== undefined ? [<MiniSun key="sun" shine={row.sun} />] : []),
           ...(row.lean ? [<MiniLean key="lean" lean={row.lean} />] : []),
           ...(row.out ?? []).map((l) => <Mini tight key={`l${l}`} type="lamp" view={view} out badge={numbers[roles.lamps[l]] ?? l + 1} />),
         ]
@@ -76,6 +77,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
           ...(row.knobs ?? []).map((knob, s) => `${partText.potentiometer.name} ${s + 1}: ${knobText(knob)}`),
           ...(row.sensors ?? []).map((shine, s) => `${partText.sensor.name} ${s + 1}: ${shineText(shine)}`),
           ...(row.heats ?? []).map((heat) => `${partText.thermistor.name}: ${heatText(heat)}`),
+          ...(row.sun !== undefined ? [`${partText.solar.name}: ${shineText(row.sun)}`] : []),
           ...(row.lean ? [leanText[row.lean]] : []),
           ...buzzers.map((sound) => `${partText.buzzer.name}: ${soundText[sound]}`),
           ...tones.map((tone) => `${partText.speaker.name}: ${toneText[tone]}`),

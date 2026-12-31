@@ -21,7 +21,7 @@ const SECONDS = 4
 
 const RESULTS: PartType[] = ['lamp', 'led', 'buzzer', 'speaker', 'motor', 'display']
 
-const INPUTS = ['switches', 'buttons', 'sensors', 'heats', 'lean'] as const
+const INPUTS = ['switches', 'buttons', 'sensors', 'heats', 'lean', 'sun'] as const
 type State = Pick<Row, (typeof INPUTS)[number]>
 
 /** Every way to set the switches, buttons, light, heat and lean of a circuit, with the calmest one first. */
@@ -31,10 +31,14 @@ function statesOf(c: Circuit): State[] {
   const hands = (list: string[], key: 'switches' | 'buttons'): State[] => (list.length === 0 ? [{}] : ways(list.length).map((w) => ({ [key]: w })))
   // All sensors are in the same place, so they notice the same.
   const same = (list: string[], key: 'sensors' | 'heats', values: number[]): State[] => (list.length === 0 ? [{}] : values.map((v) => ({ [key]: list.map(() => v) })))
+  const cells = c.parts.some((p) => p.type === 'solar')
+  // The sun is the light that the sensors notice, too.
+  const lights = same(roles.sensors, 'sensors', [1, 0])
+  const days: State[] = !cells ? lights : [1, 0].map((sun, i) => ({ ...(roles.sensors.length > 0 && lights[i]), sun }))
   const leans: State[] = c.parts.some((p) => p.type === 'tilt') ? (['level', 'left', 'right'] as Lean[]).map((lean) => ({ lean })) : [{}]
   const mix = (a: State[], b: State[]) => a.flatMap((x) => b.map((y) => ({ ...x, ...y })))
   const effort = (s: State) => [...(s.switches ?? []), ...(s.buttons ?? [])].filter(Boolean).length + Number(!!s.lean && s.lean !== 'level')
-  return [hands(roles.switches, 'switches'), hands(roles.buttons, 'buttons'), same(roles.sensors, 'sensors', [1, 0]), same(roles.thermistors, 'heats', [0, 1]), leans].reduce(mix)
+  return [hands(roles.switches, 'switches'), hands(roles.buttons, 'buttons'), days, same(roles.thermistors, 'heats', [0, 1]), leans].reduce(mix)
     .map((state, i) => ({ state, i })).sort((a, b) => effort(a.state) - effort(b.state) || a.i - b.i).map(({ state }) => state)
 }
 
@@ -63,14 +67,14 @@ const isCalm = (row: Row) => [...(row.lamps ?? []), ...(row.leds ?? [])].every((
 
 /** As nobody has touched it yet: switches open, in daylight, cold and level. */
 const untouched = (c: Circuit): Circuit => ({
-  ...c, parts: c.parts.map((p) => ({ ...p, ...(p.type === 'switch' ? { closed: false } : p.type === 'sensor' ? { shine: 1 } : p.type === 'thermistor' ? { heat: 0 } : p.type === 'tilt' ? { lean: 0 } : {}) })),
+  ...c, parts: c.parts.map((p) => ({ ...p, ...(p.type === 'switch' ? { closed: false } : p.type === 'sensor' || p.type === 'solar' ? { shine: 1 } : p.type === 'thermistor' ? { heat: 0 } : p.type === 'tilt' ? { lean: 0 } : {}) })),
 })
 
 export function taskOf(circuit: Circuit): { level: Level } | { obstacle: TaskObstacle } {
   const plan = tidy(untouched(planFor(circuit)))
   const count = (...types: PartType[]) => plan.parts.filter((p) => types.includes(p.type)).length
-  if (plan.parts.length <= count('battery')) return { obstacle: 'loose' }
-  if (count('battery') === 0) return { obstacle: 'noBattery' }
+  if (plan.parts.length <= count('battery', 'solar')) return { obstacle: 'loose' }
+  if (count('battery', 'solar') === 0) return { obstacle: 'noBattery' }
   if (count(...RESULTS) === 0) return { obstacle: 'dull' }
   if (count('switch', 'button') > MOST_HANDS || count('lamp') > MOST_LAMPS) return { obstacle: 'tricky' }
   const states = telling(plan)
@@ -85,7 +89,7 @@ export function taskOf(circuit: Circuit): { level: Level } | { obstacle: TaskObs
   return {
     level: {
       id: `task-${nameOf(plan)}`, title: 'A task from a friend', task: 'Build a circuit that does this.', learned: 'Now make a task for your friend in free play.',
-      start: { parts: plan.parts.filter((p) => p.type === 'battery' || RESULTS.includes(p.type)), wires: [] }, stock, rows, designs: [plan], hint: { kind: 'tray' },
+      start: { parts: plan.parts.filter((p) => p.type === 'battery' || p.type === 'solar' || RESULTS.includes(p.type)), wires: [] }, stock, rows, designs: [plan], hint: { kind: 'tray' },
     },
   }
 }

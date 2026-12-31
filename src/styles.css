@@ -740,7 +740,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 }
 /* On wide screens they take two rows. */
 @media (min-width: 901px) and (min-height: 521px) {
-  .play .tray { display: grid; grid-template-columns: repeat(10, minmax(0, 122px)); padding: 9px 16px 11px; }
+  .play .tray { display: grid; grid-template-columns: repeat(11, minmax(0, 122px)); padding: 9px 16px 11px; }
   .play .tile { width: auto; }
   .play .take { padding: 3px 4px 5px; border-radius: 16px; font-size: 14px; white-space: nowrap; }
   .play .take .mini { width: 58px; }

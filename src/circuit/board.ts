@@ -29,6 +29,7 @@ const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   buzzer: { span: 3, reach: 6 },
   speaker: { span: 3, reach: 6 },
   motor: { span: 3, reach: 7 },
+  solar: { span: 3, reach: 7 },
   capacitor: { span: 3, reach: 6 },
   transistor: { span: 2, reach: 4 },
   meter: { span: 3, reach: Infinity },

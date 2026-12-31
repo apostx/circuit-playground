@@ -136,6 +136,11 @@ const diode = (nvt: number, is: number): Diode => ({ nvt, is, critical: nvt * Ma
 const LED = Object.fromEntries(TINTS.map((tint) => [tint, diode(LED_NVT, 0.01 * Math.exp(-LED_VOLTS[tint] / LED_NVT))])) as Record<Tint, Diode>
 const SILICON = diode(BJT_VT, BJT_IS)
 const RECTIFIER = diode(0.045, 0.01 * Math.exp(-0.7 / 0.045))
+// A small solar panel: in full sun it pushes up to 160 mA, however little it has to push against, and gives up at about 5 V.
+// In the dark its cells are plain diodes that let some current back.
+const SOLAR_AMPS = 0.16
+const SOLAR_BACK_OHMS = 300
+const PANEL = diode(0.3, SOLAR_AMPS * Math.exp(-5.3 / 0.3))
 
 interface Junction {
   key: string
@@ -282,7 +287,10 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     const a = pin(p, 0)
     const b = pin(p, 1)
     if (p.type === 'battery') add(a, b, 1 / batteryOf(p).ohms, batteryOf(p).volts / batteryOf(p).ohms)
-    else if (glows(p)) add(a, b, 1 / LAMP_OHMS)
+    else if (p.type === 'solar') {
+      add(a, b, 1 / SOLAR_BACK_OHMS, SOLAR_AMPS * (p.shine ?? 1))
+      junctionOf(p.id, a, b, PANEL, 1, 0)
+    } else if (glows(p)) add(a, b, 1 / LAMP_OHMS)
     else if (sending?.has(p.id)) add(a, b, 1 / PROBE_OHMS, PROBE_VOLTS / PROBE_OHMS)
     else if (p.type === 'meter') add(a, b, 1 / meterOhms(p))
     else if (p.type === 'resistor') add(a, b, 1 / (p.ohms ?? DEFAULT_OHMS))
@@ -443,6 +451,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   for (const j of junctions) junction[j.key] = j.v
   for (const p of circuit.parts) if (p.type === 'timer') parts[p.id] = readTimer((i) => volts[pin(p, i)], memory?.pulled[p.id])
   for (const p of circuit.parts) if (p.type === 'display') parts[p.id] = readDisplay(p, (i) => volts[pin(p, i)], junction)
+  for (const p of circuit.parts) if (p.type === 'solar') parts[p.id].current = parts[p.id].volts / SOLAR_BACK_OHMS + diodeAt(PANEL, junction[p.id]).i - SOLAR_AMPS * (p.shine ?? 1)
   for (const d of oneWay) parts[d.part.id].current = (volts[d.a] - volts[d.mid]) / seriesOhms(d.part)
   for (const { part: p, inner, collector, emitter, be, bc } of transistors) {
     const [forward, backward] = [diodeAt(SILICON, be.v).i, diodeAt(SILICON, bc.v).i]
@@ -464,7 +473,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     const powered = new Set(zero.keys())
     for (const p of circuit.parts) {
       const island = find(pin(p, 0))
-      if (charging(p) && !powered.has(island) && Math.abs(volts[pin(p, 0)] - volts[pin(p, 1)]) > 0.05) from(island, Math.min(volts[pin(p, 0)], volts[pin(p, 1)]))
+      if ((charging(p) || p.type === 'solar') && !powered.has(island) && Math.abs(volts[pin(p, 0)] - volts[pin(p, 1)]) > 0.05) from(island, Math.min(volts[pin(p, 0)], volts[pin(p, 1)]))
     }
     const known: Record<string, number> = {}
     const read = (id: string, i: number) => {

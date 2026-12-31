@@ -193,6 +193,11 @@ export const stars: Star[] = [
       { buttons: [true, true, true], motors: ['still'], buzzers: ['loud'] },
     ],
   },
+  {
+    level: 'saved-sun', task: 'Now it may only shine after sunset.', stock: { resistor: 2 },
+    learned: 'By day, both ends of the light have almost the same voltage. At night, one end drops to zero.',
+    rows: [{ sun: 1, leds: ['dark'] }, { sun: 0, leds: ['fading'], glow: 3 }],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

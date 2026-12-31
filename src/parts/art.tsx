@@ -142,6 +142,32 @@ export function Bulb({ light, over }: { light: number; over: boolean }) {
   )
 }
 
+function SolarPicture({ part, upright }: Inner) {
+  return (
+    <>
+      <path d="M-60 0H60" stroke={v('copper')} strokeWidth="8" />
+      <SolarBody part={part} upright={upright} />
+    </>
+  )
+}
+
+/** Six blue cells in a frame. At night they are dark. */
+export function SolarBody({ part, upright }: { part: Part; upright: string }) {
+  const cells = [-36, -11, 14].flatMap((x) => [-26, 2].map((y) => ({ x, y })))
+  return (
+    <>
+      <rect x="-48" y="-34" width="96" height="68" rx="9" fill={METAL} />
+      <rect x="-48" y="-34" width="96" height="68" rx="9" fill={SHADE} />
+      {cells.map(({ x, y }) => <rect key={`${x} ${y}`} x={x - 3} y={y - 1} width="24" height="26" rx="3" fill="#2354b8" />)}
+      <path d={cells.map(({ x, y }) => `M${x + 5} ${y + 1}V${y + 23}M${x + 13} ${y + 1}V${y + 23}`).join('')} stroke="#7fa8ee" strokeWidth="1.6" />
+      <path className="shadow" d="M-34-26L-12-26 -34 6ZM18-26H34L4 26H-12Z" fill="#fff" opacity={0.28 * part.shine!} />
+      <rect className="shadow" x="-48" y="-34" width="96" height="68" rx="9" fill={NIGHT} opacity={0.62 * (1 - part.shine!)} />
+      <g transform={`translate(-38 0) ${upright}`}><circle r="9" fill={PAPER} /><path d="M-5 0H5M0-5V5" stroke={INK} strokeWidth="3.2" strokeLinecap="round" /></g>
+      <g className="around" transform={`translate(38 -26) ${upright}`}><Sky shine={part.shine!} /></g>
+    </>
+  )
+}
+
 function LampPicture({ part, sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
@@ -816,6 +842,22 @@ function BatterySymbol({ sim, upright, part }: Inner) {
   )
 }
 
+function SolarSymbol({ part, upright }: Inner) {
+  return (
+    <>
+      <g {...line}>
+        <path d="M-60 0H-29M29 0H60" />
+        <circle r="29" fill={PAPER} />
+        <path d="M-29 0H-5M5 0H29M-5-15V15" />
+        <path d="M5-7V7" strokeWidth="7" strokeLinecap="butt" />
+        <path d="M-44-20V-8M-50-14H-38" strokeWidth="2.5" />
+        <path className="shadow" d="M10-50L3-31M-4-37L3-31L6.5-40M27-44L18-26M12-33L18-26L22-35" strokeWidth="2.5" opacity={0.3 + 0.7 * part.shine!} />
+      </g>
+      <g transform={`translate(-24 -40) ${upright}`}><Sky shine={part.shine!} /></g>
+    </>
+  )
+}
+
 function LampSymbol({ part, sim, upright, flow }: Inner) {
   const light = glow(sim.light)
   return (
@@ -1154,11 +1196,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, tilt: TiltPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, speaker: SpeakerPicture, motor: MotorPicture,
+  battery: BatteryPicture, solar: SolarPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, tilt: TiltPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, speaker: SpeakerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, timer: TimerPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, tilt: TiltSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, speaker: SpeakerSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, solar: SolarSymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, tilt: TiltSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, speaker: SpeakerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, timer: TimerSymbol, meter: MeterSymbol,
 }
 

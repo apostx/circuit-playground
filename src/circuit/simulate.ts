@@ -12,11 +12,12 @@ import { DISPLAY, key, RELAY, SEGMENTS, TIMER, type Circuit, type Part, type Ter
  * `beeping`: like `blinking`, but it is a buzzer that starts and stops.
  * `clicking`: a speaker gets a new push every now and then.
  * `sounding`: the pushes come so fast that they make a tone.
+ * `night`: only solar cells could push a current, and there is no light.
  * `measuring`: no battery pushes a current, but a multimeter shows something.
  * `live`: a battery disturbs a multimeter that is set to resistance.
  */
 export type Status =
-  | 'empty' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'beeping' | 'clicking' | 'sounding' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
+  | 'empty' | 'night' | 'open' | 'blocked' | 'closed' | 'stored' | 'measuring' | 'live' | 'blinking' | 'beeping' | 'clicking' | 'sounding' | 'rattling' | 'short' | 'overload' | 'polarity' | 'unknown'
 
 export interface PartSim {
   current: number
@@ -165,11 +166,14 @@ export function statusOf(circuit: Circuit, parts: Sim['parts']): Status {
   if (circuit.parts.some((p) => parts[p.id].over)) return 'overload'
   const probes = circuit.parts.filter((p) => p.type === 'meter' && p.mode === 'Ω').map((p) => parts[p.id])
   if (probes.some((p) => Number.isNaN(p.ohms) && Math.abs(p.current) < FLOW_MIN)) return 'live'
-  if (batteries.some((b) => Math.abs(parts[b.id].current) > FLOW_MIN)) return 'closed'
+  // In the dark, a solar cell only takes current from others.
+  const cells = circuit.parts.filter((p) => p.type === 'solar')
+  if (batteries.some((b) => Math.abs(parts[b.id].current) > FLOW_MIN) || cells.some((c) => parts[c.id].current < -FLOW_MIN)) return 'closed'
   if (probes.some((p) => Number.isFinite(p.ohms))) return 'measuring'
   if (circuit.parts.some((p) => p.type === 'capacitor' && Math.abs(parts[p.id].current) > FLOW_MIN)) return 'stored'
   if (circuit.parts.some((p) => p.type === 'meter' && p.mode === 'V' && Math.abs(parts[p.id].volts) >= 0.05)) return 'measuring'
-  if (batteries.length === 0) return probes.length > 0 ? 'open' : 'empty'
+  if (batteries.length === 0 && cells.length > 0 && cells.every((c) => (c.shine ?? 1) < 0.05)) return 'night'
+  if (batteries.length + cells.length === 0) return probes.length > 0 ? 'open' : 'empty'
   // A full capacitor and a light sensor in the dark stop the current just like an LED that faces the wrong way.
   const holds = (p: Part) => (p.type === 'capacitor' && parts[p.id].volts > 0.5) || (p.type === 'sensor' && Math.abs(parts[p.id].volts) > 0.5)
   const stops = (p: Part) => parts[p.id].reversed || holds(p)

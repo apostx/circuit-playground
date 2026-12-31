@@ -36,6 +36,8 @@ export interface Row {
   sensors?: number[]
   /** How hot it is at the heat sensors, from 0 at 0 °C to 1 at 100 °C. */
   heats?: number[]
+  /** How much sun shines on all solar cells. */
+  sun?: number
   /** Which way everything leans. */
   lean?: Lean
   /** Indexes of lamps whose bulb is unscrewed. */
@@ -177,6 +179,7 @@ export function applyRow(built: Circuit, row: Row, roles: Roles): Circuit {
       if (p.type === 'button') return { ...p, closed: row.buttons?.[roles.buttons.indexOf(p.id)] || undefined }
       if (p.type === 'potentiometer') return { ...p, knob: row.knobs?.[roles.knobs.indexOf(p.id)] ?? p.knob }
       if (p.type === 'sensor') return { ...p, shine: row.sensors?.[roles.sensors.indexOf(p.id)] ?? p.shine }
+      if (p.type === 'solar') return { ...p, shine: row.sun ?? p.shine }
       if (p.type === 'tilt') return { ...p, lean: row.lean ? LEANS[row.lean] : p.lean }
       if (p.type === 'thermistor') return { ...p, heat: row.heats?.[roles.thermistors.indexOf(p.id)] ?? p.heat }
       if (p.type === 'lamp') return { ...p, out: (row.out ?? []).includes(roles.lamps.indexOf(p.id)) }
@@ -544,7 +547,7 @@ export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
 
 function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
-  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0))) || rows.some((r) => natural.thermistors.length < (r.heats?.length ?? 0) || (r.lean && idsOf(circuit, 'tilt').length === 0))
+  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0))) || rows.some((r) => natural.thermistors.length < (r.heats?.length ?? 0) || (r.lean && idsOf(circuit, 'tilt').length === 0) || (r.sun !== undefined && idsOf(circuit, 'solar').length === 0))
   if (lacks) {
     return {
       passed: false,

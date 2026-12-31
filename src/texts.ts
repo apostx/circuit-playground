@@ -133,6 +133,7 @@ export const ui = {
 
 export const statusText = {
   empty: 'No battery',
+  night: 'No sunlight',
   open: 'Open circuit',
   blocked: 'No electric current',
   closed: 'Closed circuit',
@@ -286,6 +287,7 @@ export const printText = {
 /** What to buy for each part, and how to tell its legs apart. */
 export const realText = {
   battery: { buy: 'Three AA batteries in a holder.' },
+  solar: { buy: 'A small solar panel for 5 V and about 160 mA.', legs: 'The red wire is +.' },
   lamp: { buy: 'A small bulb for 4.5 V and 0.3 A, with a socket.' },
   switch: { buy: 'A small slide switch.' },
   button: { buy: 'A push button for breadboards.', legs: 'If it has four legs, use two that are diagonally opposite.' },
@@ -356,6 +358,12 @@ export const partText = {
     'A battery pushes electricity through a circuit, from its + end back to its − end. This flow is called current. The moving dots show it.',
     'Choose two batteries. Together they push more current through the lamp, so it gets brighter.',
     'The strength of the push is called voltage and is measured in volts (V). One battery here has 4.5 V. Two batteries in a row have 9 V.',
+  ),
+  solar: explain(
+    'Solar cell',
+    'A solar cell turns light into electric current. More light makes more current. In the dark it makes none.',
+    'Move the slider to the moon. The fan gets slower and stops.',
+    'This one gives up to 160 mA, about half of what a lamp takes. Two cells side by side give twice the current. In the dark, a solar cell even lets some current back, so a diode keeps a full capacitor from emptying through it.',
   ),
   lamp: explain(
     'Lamp',
