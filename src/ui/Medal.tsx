@@ -1,4 +1,4 @@
-import { chapters } from '../levels/levels'
+import { outline } from '../levels/outline'
 import { partText, type InfoTopic } from '../texts'
 import { chapterColor } from '../theme'
 import { MiniTopic } from './Mini'
@@ -18,7 +18,7 @@ export const Sign = ({ badge }: { badge: string }) => (
 
 /** The badge of a chapter, or one with another sign in its color. Until it is won, only its outline shows. */
 export function Medal({ chapter, won = true, sign }: { chapter: number; won?: boolean; sign?: string }) {
-  const badge = sign ?? chapters[chapter].badge
+  const badge = sign ?? outline[chapter].badge
   return (
     <span className={`medal${won ? '' : ' open'}`} style={chapterColor(chapter)} aria-hidden="true" translate="no">
       <svg viewBox="-50 -50 100 122">

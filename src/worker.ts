@@ -36,7 +36,8 @@ async function install() {
   const page = await fetch(HOME, { cache: 'no-store' })
   const html = await page.clone().text()
   // For some minutes after a new version is published, the server may still hand out the old page. It would look for files that are gone.
-  if (!page.ok || !FILES.filter((f) => /\.js$/.test(f)).every((f) => html.includes(f))) throw new Error('The page and its files are from different versions.')
+  const needed = html.match(/assets\/[\w-]+\.js/g) ?? []
+  if (!page.ok || !needed.every((f) => FILES.includes(f))) throw new Error('The page and its files are from different versions.')
   const copy = await caches.open(COPY)
   await copy.addAll(FILES)
   await copy.put(HOME, page)

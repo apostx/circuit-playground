@@ -1,5 +1,4 @@
-import { turnKnob } from '../circuit/edit'
-import type { Circuit, Point } from '../circuit/types'
+import type { Point } from '../circuit/types'
 import type { View } from './art'
 
 /** On the picture of a potentiometer: the middle line of the resistor, a half ring from the left end over the top to the right end. */
@@ -35,7 +34,3 @@ export function knobTowards({ x, y }: Point, view: View, now: number): number {
   const end = x < 0 ? 0 : 1
   return Math.abs(end - now) > 0.5 ? now : end
 }
-
-/** Turns the knob of a potentiometer towards a pointer. */
-export const turnTowards = (c: Circuit, id: string, at: Point, view: View): Circuit =>
-  turnKnob(c, id, knobTowards(at, view, c.parts.find((p) => p.id === id)?.knob ?? 0.5))

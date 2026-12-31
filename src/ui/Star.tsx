@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Circuit } from '../circuit/types'
 import { starLevel, type Star } from '../levels/stars'
-import { loadCircuit } from '../storage'
+import { loadCircuit } from '../circuits'
 import { LevelScreen, type ScreenProps } from './LevelScreen'
 
 interface Props extends ScreenProps {

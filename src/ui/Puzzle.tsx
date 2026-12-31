@@ -4,7 +4,8 @@ import { chapterOf, chapters, levels, type Level } from '../levels/levels'
 import { fromPuzzle, toBreak, toPuzzle } from '../levels/puzzle'
 import { breakable, known, levelOf, type Job } from '../levels/workshop'
 import { simulate } from '../circuit/simulate'
-import { loadCircuit, loadRepairs, openBench, saveRepairs } from '../storage'
+import { BREAK, PUZZLE } from '../routes'
+import { loadCircuit, loadRepairs, openBench, saveRepairs } from '../circuits'
 import { ui } from '../texts'
 import { CopyLink } from './CopyLink'
 import { Dialog } from './Dialog'
@@ -15,8 +16,6 @@ import { QrCode } from './QrCode'
 import { Snapshot } from './Snapshot'
 
 /** The routes for breaking a circuit and for repairing one from a friend. The names of the benches are the same without the dash. */
-export const BREAK = 'break-'
-export const PUZZLE = 'puzzle-'
 
 /** Longer links make a pattern that is too fine for many cameras. */
 const MOST_IN_CODE = 420

@@ -3,7 +3,8 @@ import type { Sim } from '../circuit/simulate'
 import type { Circuit } from '../circuit/types'
 import { obstacleFor, type Kind, type Obstacle } from '../levels/maker'
 import type { View } from '../parts/art'
-import { SHARED, toCode } from '../share'
+import { OWN, SHARED } from '../routes'
+import { toCode } from '../share'
 import { obstacleText, partText, ui } from '../texts'
 import { CopyLink } from './CopyLink'
 import { Dialog } from './Dialog'
@@ -79,9 +80,6 @@ function ShareMenu(shown: ShowProps) {
     </div>
   )
 }
-
-/** The routes to a board for the circuit behind them. */
-export const OWN = { pcb: 'board-', plug: 'plug-' } as const
 
 /** Turns the circuit on the free bench into a task: to build the same on a board. From a breadboard, only one way leads on. */
 export function MakeButton({ circuit, sim }: { circuit: Circuit; sim: Sim }) {

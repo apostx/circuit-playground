@@ -7,7 +7,7 @@ import { DISPLAY, SIGNS, type Circuit, type Part, type PartType, type Rotation }
 import { partText, ui, type InfoTopic } from '../texts'
 import { board, pcb, wires } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
-import { turnTowards } from '../parts/knob'
+import { turnTowards } from '../parts/turn'
 import { BoardLayers } from './BoardView'
 import { CircuitLayers, pathData, useRoutes } from './CircuitView'
 import { useDeviceLean } from './deviceLean'

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Circuit } from '../circuit/types'
 import { ui } from '../texts'
-import { STAR } from '../levels/stars'
+import { STAR } from '../routes'
 import { Close, Flask, Next, Star } from './Icons'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'

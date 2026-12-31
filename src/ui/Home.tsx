@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
-import { chapters, levels } from '../levels/levels'
-import { STAR, starOf } from '../levels/stars'
-import { loadRepairs } from '../storage'
+import { names, outline } from '../levels/outline'
+import { LEVEL, REPAIR, STAR } from '../routes'
+import { loadRepaired } from '../storage'
 import { chapterColor } from '../theme'
 import { Devices } from './Devices'
 import { Flow } from './Flow'
@@ -12,7 +12,6 @@ import { Jumps } from './Jumps'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
 import { ThemePicker } from './ThemePicker'
-import { REPAIR } from './Workshop'
 
 const COLS = 4
 /** Room for the rounded ends of the rows. */
@@ -28,12 +27,12 @@ interface Spot {
 function layout(width: number) {
   const cell = (width - 2 * EDGE) / COLS
   const row = Math.max(152, Math.min(182, cell * 1.05))
-  const spots: Spot[] = levels.map((_, i) => {
+  const spots: Spot[] = names.map((_, i) => {
     const r = Math.floor(i / COLS)
     const c = i % COLS
     return { x: EDGE + (r % 2 ? COLS - 1 - c : c) * cell + cell / 2, y: r * row + row * 0.53 }
   })
-  return { cell, row, spots, height: row * chapters.length }
+  return { cell, row, spots, height: row * outline.length }
 }
 
 /** Copper track between two neighbouring lamps, with the 45° corners of a real board. */
@@ -60,7 +59,7 @@ interface Props {
 export function Home({ done, stars, from, onInfo }: Props) {
   const board = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
-  const [repaired] = useState(() => loadRepairs().count)
+  const [repaired] = useState(loadRepaired)
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
     observer.observe(board.current!)
@@ -68,11 +67,11 @@ export function Home({ done, stars, from, onInfo }: Props) {
   }, [])
 
   const { cell, row, spots, height } = layout(width || 1000)
-  const isDone = (i: number) => done.includes(levels[i].id)
-  const nextUp = levels.findIndex((_, i) => !isDone(i))
-  const won = chapters.map((c) => c.levels.every((l) => done.includes(l.id)))
+  const isDone = (i: number) => done.includes(names[i].id)
+  const nextUp = names.findIndex((_, i) => !isDone(i))
+  const won = outline.map((c) => c.levels.every((l) => done.includes(l.id)))
 
-  const back = levels.findIndex((l) => l.id === from)
+  const back = names.findIndex((l) => l.id === from)
   const [goal] = useState(back < 0 ? nextUp : back)
   const drawn = width > 0
   // Opens where somebody left off, in the middle of the window.
@@ -98,7 +97,7 @@ export function Home({ done, stars, from, onInfo }: Props) {
           {width > 0 && (
             <>
               <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-                {chapters.map((_, r) => (
+                {outline.map((_, r) => (
                   <rect key={r} className="map-row" style={chapterColor(r)} x="4" y={r * row + 8} width={Math.max(0, width - 8)} height={row - 12} rx="24" />
                 ))}
                 {spots.slice(1).map((b, i) => {
@@ -112,15 +111,15 @@ export function Home({ done, stars, from, onInfo }: Props) {
                   )
                 })}
               </svg>
-              {chapters.map((c, r) => (
+              {outline.map((c, r) => (
                 <div key={r} className="chapter" style={{ ...chapterColor(r), top: r * row + 10, [r % 2 ? 'right' : 'left']: EDGE + cell * (0.5 - SWING) + 6 }}>
                   <Medal chapter={r} won={won[r]} />
                   <h2>{c.title}</h2>
                 </div>
               ))}
-              {levels.map((l, i) => (
+              {names.map((l, i) => (
                 <a
-                  key={l.id} href={`#level-${l.id}`} className={`node${isDone(i) ? ' done' : ''}${i === nextUp ? ' next' : ''}`}
+                  key={l.id} href={`#${LEVEL}${l.id}`} className={`node${isDone(i) ? ' done' : ''}${i === nextUp ? ' next' : ''}`}
                   style={{ left: spots[i].x, top: spots[i].y, width: cell * 0.8, ...chapterColor(Math.floor(i / COLS)) }}
                   aria-label={`${i + 1}. ${ui.level}: ${l.title}${isDone(i) ? `, ${ui.done}` : ''}`}
                 >
@@ -131,7 +130,7 @@ export function Home({ done, stars, from, onInfo }: Props) {
                   <span className="node-title">{l.title}</span>
                 </a>
               ))}
-              {levels.map((l, i) => isDone(i) && starOf(l.id) && (
+              {names.map((l, i) => isDone(i) && l.star && (
                 <a
                   key={l.id} href={`#${STAR}${l.id}`} className={`map-star${stars.includes(l.id) ? ' won' : ''}`} style={{ left: spots[i].x, top: spots[i].y }}
                   aria-label={`${l.title}: ${stars.includes(l.id) ? ui.starWon : ui.star}`} title={stars.includes(l.id) ? undefined : ui.star}

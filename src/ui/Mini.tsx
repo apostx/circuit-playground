@@ -1,5 +1,5 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
-import { IDLE } from '../circuit/simulate'
+import { IDLE } from '../circuit/idle'
 import { LEANS, type Lean } from '../circuit/tilt'
 import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
 import type { Light, Tone, Turn } from '../levels/evaluate'

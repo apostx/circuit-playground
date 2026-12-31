@@ -2,6 +2,7 @@ import type { Circuit, PartType } from '../circuit/types'
 import { evaluate, type Most, type Row } from './evaluate'
 import { levels, type Level } from './levels'
 import { toBreak } from './puzzle'
+import { STAR } from '../routes'
 
 /** A second, harder problem for a level that is solved: another goal, or the same one with less. */
 export interface Star {
@@ -15,7 +16,6 @@ export interface Star {
 }
 
 /** The ids of the levels that a star makes, and their routes. */
-export const STAR = 'star-'
 
 const fewer = (level: string, wires: number): Star => ({
   level, task: wires === 0 ? 'Now do it without a single wire.' : `Now do it with only ${wires} wires.`, most: { wires },
