@@ -57,6 +57,8 @@ interface LevelProps extends ScreenProps {
   starred?: boolean
   /** A board for somebody's own circuit. */
   own?: boolean
+  /** A friend has made this problem. */
+  friend?: boolean
   /** Takes the place of the way to free play. */
   last?: ReactNode
 }
@@ -97,10 +99,10 @@ const VOLTAGE = chapters.findIndex((c) => c.badge === 'V')
 
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
-export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, star, starred, own, last }: LevelProps & { level: Level }) {
+export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, star, starred, own, friend, last }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
   const origin = (repair ?? breaking ?? star)?.origin ?? level
-  const chapter = own ? BOARDS[level.start.pcb ? 'pcb' : 'plug'] : chapterOf(origin)
+  const chapter = own ? BOARDS[level.start.pcb ? 'pcb' : 'plug'] : friend ? 0 : chapterOf(origin)
   const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
     if (!introduces || wasIntroduced(introduces)) return
@@ -129,7 +131,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const solved = useRef(false)
   const bench = useRef<BenchHandle>(null)
   // Where somebody should measure, colors would give the answer away.
-  const colors = chapter >= VOLTAGE && !level.stock.meter
+  const colors = (friend || chapter >= VOLTAGE) && !level.stock.meter
   const volts = useVoltsOn() && colors
 
   const shown = staged ?? circuit
@@ -269,7 +271,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const layout = !!level.plan && (copper || rows.length === 0)
   /** While somebody breaks the circuit, the goals always show how it does. */
   const live = breaking && { safe: report.safe, marks: [...report.rows.map((r) => r.verdict), ...(report.layout ? [report.layout.connected, report.layout.apart] : [])] }
-  const showSafe = layout ? reason === 'overload' : (levels.indexOf(origin) >= 3 && !!level.stock.battery) || safe === 'fail'
+  const showSafe = layout ? reason === 'overload' : ((friend || levels.indexOf(origin) >= 3) && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
   const cells = rows.length + (layout ? 2 : 0) + Number(!!report.limit) + Number(showSafe) + 1
@@ -333,9 +335,9 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
           <>
             {won && <Confetti />}
             <WinCard
-              other={!repair && !star && !own && <OtherWay level={level} circuit={circuit} onPlay={onPlay} />}
+              other={!repair && !star && !own && !friend && <OtherWay level={level} circuit={circuit} onPlay={onPlay} />}
               learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
-              heading={own ? (copper ? ui.ownDone : ui.plugDone) : repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
+              heading={own ? (copper ? ui.ownDone : ui.plugDone) : friend ? ui.taskDone : repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
               star={star ? { won: true, next: star.next } : starred === undefined ? undefined : { won: starred, open: `#${STAR}${level.id}` }}
               repair={repair && { ...repair, chapter }} board={own ? circuit : undefined}
             />

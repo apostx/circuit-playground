@@ -78,6 +78,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
 - **A circuit of the day.** Every day brings one broken circuit from the levels that are already solved, easy on Mondays and harder towards Sunday. A lamp for each day of the week shows which ones are repaired, and how many days in a row that has worked.
 - **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
+- **Own problems for a friend.** One press in free play turns any circuit into a level: the page tries the switches, buttons, light, heat and lean, and what then happens becomes the goals. The friend gets a link and the parts, but not the way.
 - **A free bench** with batteries, lamps, switches, push buttons, tilt switches, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips, speakers and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Sounds that answer.** A short tone tells that a wire holds, a part is in its place or something is gone, and a solved level gets a little tune. One switch next to the themes turns them off.
 - **Tidying up.** One button finds better places for all parts of a circuit on the free table, with short wires that hardly cross. The circuit stays the same, and undo brings the old places back.
@@ -167,6 +168,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/puzzle.ts` | Puts a broken circuit and its level into a link, and checks what comes out of one. |
 | `src/levels/examples.ts` | The examples of free play. |
 | `src/levels/maker.ts` | Turns somebody's own circuit into a level with a breadboard or a circuit board. |
+| `src/levels/task.ts` | Finds the goals for somebody's own circuit, so that a friend can solve it. |
 | `src/levels/boarding.ts` | Lays out a breadboard for any circuit, also around parts that are there already. |
 | `src/levels/ways.ts` | Finds a solution that works differently from somebody's own. |
 | `src/levels/match.ts` | Tells whether two circuits are the same, although equal parts may change places. |

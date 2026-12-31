@@ -5,14 +5,18 @@ import { obstacleFor, type Kind, type Obstacle } from '../levels/maker'
 import type { View } from '../parts/art'
 import { OWN, SHARED } from '../routes'
 import { toCode } from '../share'
-import { obstacleText, partText, ui } from '../texts'
+import type { Level } from '../levels/levels'
+import { taskOf } from '../levels/task'
+import { obstacleText, partText, taskText, ui } from '../texts'
 import { CopyLink } from './CopyLink'
 import { Dialog } from './Dialog'
-import { Album, Camera, Share, ToCopper } from './Icons'
+import { Album, Camera, Puzzle, Share, ToCopper } from './Icons'
 import { MiniTopic } from './Mini'
+import { announce } from './notice'
 import { save, toPicture } from './picture'
 import { PrintButton } from './PrintSheet'
 import { Gallery, Shelf } from './Shelf'
+import { TaskCard } from './Task'
 import { Snapshot } from './Snapshot'
 import { usePopup } from './usePopup'
 
@@ -44,7 +48,7 @@ interface ShowProps {
   xray: boolean
 }
 
-export function ShareList({ circuit, onPicture }: { circuit: Circuit; onPicture: () => void }) {
+export function ShareList({ circuit, onPicture, onTask }: { circuit: Circuit; onPicture: () => void; onTask: () => void }) {
   const [link, setLink] = useState('')
   // Ready before the press, because browsers let a page copy only right after one.
   useEffect(() => {
@@ -58,6 +62,7 @@ export function ShareList({ circuit, onPicture }: { circuit: Circuit; onPicture:
     <div className="popup share-list" role="group" aria-label={ui.share}>
       <CopyLink link={link} />
       <button type="button" onClick={onPicture}><Camera /><span>{ui.savePicture}</span></button>
+      <button type="button" onClick={onTask}><Puzzle /><span>{ui.makeTask}</span></button>
       {(circuit.pcb || circuit.board) && <PrintButton circuit={circuit}><span>{ui.print}</span></PrintButton>}
     </div>
   )
@@ -67,6 +72,13 @@ function ShareMenu(shown: ShowProps) {
   const { open, setOpen, box, button } = usePopup()
   /** What the picture shows, from the press until the file is ready. */
   const [shot, setShot] = useState<ShowProps | null>(null)
+  const [task, setTask] = useState<Level | null>(null)
+  const make = () => {
+    const found = taskOf(shown.circuit)
+    setOpen(false)
+    if ('level' in found) setTask(found.level)
+    else announce(taskText[found.obstacle])
+  }
   const studio = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!shot) return
@@ -75,7 +87,8 @@ function ShareMenu(shown: ShowProps) {
   return (
     <div className="sharing" ref={box}>
       <button ref={button} type="button" className="round" aria-label={ui.share} title={ui.share} aria-expanded={open} onClick={() => setOpen(!open)}><Share /></button>
-      {open && <ShareList circuit={shown.circuit} onPicture={() => setShot(shown)} />}
+      {open && <ShareList circuit={shown.circuit} onPicture={() => setShot(shown)} onTask={make} />}
+      {task && <TaskCard circuit={shown.circuit} level={task} onClose={() => setTask(null)} />}
       {shot && <div className="studio" ref={studio}><Snapshot {...shot} caption="Circuit Playground" /></div>}
     </div>
   )

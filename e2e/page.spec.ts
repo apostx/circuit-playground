@@ -4,6 +4,7 @@ import { levels } from '../src/levels/levels'
 import { toPuzzle } from '../src/levels/puzzle'
 import { solutions } from '../src/levels/solutions'
 import { toProgress } from '../src/progress'
+import { toCode } from '../src/share'
 import { THEMES } from '../src/theme'
 import { followHints } from './hand'
 import { expect, fits, introduced, press, remember, saved, test } from './page'
@@ -122,7 +123,7 @@ test('a circuit becomes a picture', async ({ page }) => {
   await press(page, '.gallery:not(.shelf) button')
   await press(page, '.sharing:last-child > .round')
   const download = page.waitForEvent('download')
-  await press(page, '.share-list > button:last-child')
+  await press(page, '.share-list button:has-text("Save a picture")')
   const file = await readFile(await (await download).path())
   const colors = await page.evaluate(async (data) => {
     const image = new Image()
@@ -173,9 +174,9 @@ test('a circuit is kept, comes back, and can be taken away', async ({ page }) =>
   await press(page, '.extras > .round')
   await press(page, '.take-away')
   await expect(page.locator('.gone')).toBeVisible()
-  expect(await saved(page, 'shelf')).toEqual([])
+  await expect.poll(() => saved(page, 'shelf')).toEqual([])
   await press(page, '.gone button')
-  expect(await saved(page, 'shelf')).toHaveLength(1)
+  await expect.poll(() => saved(page, 'shelf')).toHaveLength(1)
 })
 
 test('short sounds answer, and can be turned off', async ({ page }) => {
@@ -196,7 +197,7 @@ test('short sounds answer, and can be turned off', async ({ page }) => {
   await page.goto('#')
   await press(page, '.themes > button')
   await press(page, '.sounds')
-  expect(await saved(page, 'sound')).toBe(false)
+  await expect.poll(() => saved(page, 'sound')).toBe(false)
   await page.goto('#play')
   await expect(page.locator('.stage .wire-core')).toHaveCount(3)
   const before = await notes()
@@ -310,6 +311,23 @@ test('the workshop has something to repair', async ({ page }) => {
   await page.goto('#repair')
   await expect(page.locator('.bench')).toBeVisible()
   await fits(page)
+})
+
+test('an own circuit becomes a problem for a friend', async ({ page }) => {
+  const [mine] = solutions.both(levels.find((l) => l.id === 'both')!)
+  await remember(page, { introduced, 'circuit:play': mine })
+  await page.goto('#play')
+  await expect(page.locator('.stage .wire-core')).toHaveCount(mine.wires.length)
+  await press(page, '.sharing:last-child > .round')
+  await press(page, '.share-list button:has-text("Make a task")')
+  await expect(page.locator('.devices .goal-rows li')).toHaveCount(4)
+  // The friend only gets the link.
+  await page.goto(`#task-${await toCode(mine)}`)
+  await expect(page.locator('.goal .goal-rows li').first()).toBeVisible()
+  await expect(page.locator('.stage .wire-core')).toHaveCount(0)
+  const [name] = await saved(page, 'boards')
+  await followHints(page, name)
+  await expect(page.locator('.win')).toContainText('You solved it!')
 })
 
 test('the circuit of the day lights a lamp of the week', async ({ page }) => {

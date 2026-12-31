@@ -467,6 +467,22 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
   return { verdict: 'pass' }
 }
 
+/** What the lights, sounds, motors and displays of a circuit do in a state, in the words of a goal. Null when there are no words for it, or when something overheats. */
+export function describe(trace: Trace, roles: Roles): Row | null {
+  if (trace.danger || trace.end.status === 'unknown') return null
+  const each = <T,>(ids: string[], words: readonly T[], judgeAs: (id: string, word: T) => Reason | null) => ids.map((id) => words.find((word) => judgeAs(id, word) === null))
+  const found = {
+    lamps: each(roles.lamps, ['dark', 'blink', 'dim', 'lit'] as const, (id, word) => judge(trace, id, word)),
+    leds: each(roles.leds, ['dark', 'blink', 'lit'] as const, (id, word) => judge(trace, id, word)),
+    buzzers: each(roles.buzzers, ['silent', 'pulses', 'beeps'] as const, (id, word) => judgeBuzzer(trace, id, word)),
+    tones: each(roles.speakers, ['silent', 'low', 'middle', 'high', 'siren'] as const, (id, word) => judgeTone(trace, id, word)),
+    motors: each(roles.motors, ['still', 'right', 'left'] as const, (id, word) => judgeMotor(trace, id, word)),
+    shows: each(roles.displays, Object.keys(SIGNS), (id, word) => judgeDisplay(trace, id, word)),
+  }
+  if (Object.values(found).some((list) => (list as unknown[]).includes(undefined))) return null
+  return Object.fromEntries(Object.entries(found).filter(([, list]) => list.length > 0)) as Row
+}
+
 const dangerReason = (status: Status): Reason => (status === 'short' || status === 'polarity' ? status : 'overload')
 
 function firstFailure(results: RowResult[], traces: Trace[]): Report['failure'] {

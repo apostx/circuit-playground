@@ -159,6 +159,13 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .caption { fill: var(--ink); font-size: 15px; font-weight: 700; text-anchor: end; opacity: .7; }
 .snapshot:not(.schematic) > svg > .caption { fill: var(--on-canvas); }
 .snapshot > svg { display: block; width: 100%; }
+.devices .goal-rows { width: calc(100% - 28px); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.devices .goal-rows li { width: auto; min-height: 48px; justify-content: center; gap: 2px; padding: 4px; }
+.devices .goal-rows li:only-child { grid-column: 1 / -1; }
+.devices .goal-rows :is(.inputs, .outputs) { display: flex; flex-direction: row; align-items: center; gap: 0; margin: 0; width: auto; }
+.devices .goal-rows .mini { width: 38px; }
+.devices .goal-rows li:has(.inputs > :nth-child(3)) .mini { width: 28px; }
+.devices .goal-rows .mark { display: none; }
 .info.examples { width: min(980px, calc(100% - 24px)); }
 .gallery { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 4px 18px 20px; }
 .gallery :is(button, a) { width: 100%; display: grid; gap: 6px; padding: 6px 6px 7px; border: 0; border-radius: 20px; background: var(--field); font-weight: 600; box-shadow: var(--key); }
