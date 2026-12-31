@@ -1,6 +1,6 @@
 import { type PartSim } from './simulate'
 import { SHORT_AMPS } from './idle'
-import type { Part } from './types'
+import type { Circuit, Part } from './types'
 
 /** What a multimeter shows, exactly as on its display. Goals are written the same way. */
 export type Reading = `${number} ${'V' | 'mA' | 'Ω' | 'kΩ'}`
@@ -10,6 +10,9 @@ export const modeFor = (reading: Reading): Part['mode'] => (reading.endsWith('V'
 
 /** The number behind a reading, in volts, milliamperes or ohms. */
 export const amountOf = (reading: string): number => parseFloat(reading) * (reading.endsWith('kΩ') ? 1000 : 1)
+
+/** The multimeters whose readings are worth a curve. A resistance does not change while the circuit runs, and more than two do not fit. */
+export const recorded = (c: Circuit): Part[] => c.parts.filter((p) => p.type === 'meter' && p.mode !== 'Ω').slice(0, 2)
 
 const round = (value: number, step: number) => Math.round(Math.round(value / step) * step * 100) / 100 || 0
 

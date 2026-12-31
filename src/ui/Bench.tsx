@@ -4,6 +4,7 @@ import {
   addPart, canConnect, connect, movePart, removePart, removeWire, rotatePart, tap,
 } from '../circuit/edit'
 import { distanceToPath, GRID, halfExtents, pinPosition, pinsOf, snap, terminalPosition, toPart, type Box } from '../circuit/geometry'
+import { recorded } from '../circuit/meter'
 import { addToPcb, takeOff } from '../circuit/pcb'
 import { looseTerminals, type Sim } from '../circuit/simulate'
 import { isPolar, sameTerminal, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
@@ -66,7 +67,7 @@ type Gesture =
 export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, board, plan, kept, ref }: BenchProps) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
-  const size = useSize(box)
+  const size = useSize(box, timed ? recorded(circuit).length : 0)
   const [gesture, now, setGesture] = useGesture<Gesture>()
   const [pending, setPending] = useState<Terminal | null>(null)
   const [selected, setSelected] = useState<string | null>(null)

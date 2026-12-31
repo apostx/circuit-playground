@@ -68,6 +68,21 @@ describe('examples do what their names promise', () => {
     expect(speed(1)).toBeGreaterThan(0.5)
     expect(speed(0)).toBeLessThan(0.1)
   })
+  it('the curves rise, level off and zigzag', () => {
+    const volts = (c: Circuit) => {
+      const engine = new Engine(c)
+      engine.run(5.9)
+      return (t: number) => engine.samples.find((s) => s.t >= t)!.read![0].volts
+    }
+    const c = find('Charging curve')
+    const up = volts({ ...c, parts: c.parts.map((p) => (p.type === 'button' ? { ...p, closed: true } : p)) })
+    expect(up(1) - up(0)).toBeGreaterThan(1)
+    expect(up(5) - up(4)).toBeLessThan(0.2)
+    expect(up(5)).toBeGreaterThan(3.5)
+    const zigzag = volts(find('Zigzag curve'))
+    const slopes = Array.from({ length: 58 }, (_, i) => Math.sign(zigzag((i + 1) / 10) - zigzag(i / 10)))
+    expect(slopes.filter((s, i) => i > 0 && s !== slopes[i - 1]).length).toBeGreaterThan(4)
+  })
   it('Mood light has three colors at different strengths', () => {
     const { peak } = watch(find('Mood light'), 1)
     for (const id of ['d1', 'd2', 'd3']) expect(peak(id), id).toBeGreaterThan(0.15)

@@ -318,6 +318,28 @@ test('the workshop has something to repair', async ({ page }) => {
   await fits(page)
 })
 
+test('a multimeter draws a curve that a finger can read', async ({ page }) => {
+  await page.goto('#play')
+  await press(page, '.extras > .round')
+  await press(page, '.gallery button:has-text("Zigzag curve")')
+  const points = async () => (await page.locator('.curve .pen').getAttribute('d'))!.slice(1).split('L').map((point) => point.split(' ').map(Number)).map(([x, y]) => ({ x, y }))
+  // Up and down again takes more than a second.
+  await expect.poll(async () => (await points()).length).toBeGreaterThan(200)
+  await press(page, '.time button')
+  const curve = await points()
+  const glass = page.locator('.curve .screen-glass')
+  const { width, height } = (await glass.boundingBox())!
+  const [, , whole] = (await glass.locator('svg').getAttribute('viewBox'))!.split(' ').map(Number)
+  const read = async ({ x }: { x: number }) => {
+    await glass.hover({ position: { x: Math.min(width - 2, (width * x) / whole), y: height / 2 } })
+    return parseFloat((await page.locator('.curve output').textContent())!)
+  }
+  // The highest and the lowest point of the second half, when everything has settled.
+  const late = curve.slice(curve.length / 2)
+  const [top, bottom] = [late.reduce((a, b) => (b.y < a.y ? b : a)), late.reduce((a, b) => (b.y > a.y ? b : a))]
+  expect(await read(top)).toBeGreaterThan((await read(bottom)) + 0.8)
+})
+
 test('an own circuit becomes a problem for a friend', async ({ page }) => {
   const [mine] = solutions.both(levels.find((l) => l.id === 'both')!)
   await remember(page, { introduced, 'circuit:play': mine })

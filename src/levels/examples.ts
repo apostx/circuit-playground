@@ -94,5 +94,27 @@ export const examples: Example[] = [
       ),
     },
   },
+  {
+    // Hold the button, let go, and watch the curve.
+    title: 'Charging curve',
+    circuit: {
+      parts: [
+        part('b1', 'battery', -300, 0, 90), part('p1', 'button', -200, -140), part('r1', 'resistor', -40, -140, 0, { ohms: 220 }), part('c1', 'capacitor', 60, 0, 90, { uf: 4700 }),
+        part('m1', 'meter', 200, 0, 90, { mode: 'V' }), part('r2', 'resistor', 320, -60, 90, { ohms: 470 }), part('d1', 'led', 320, 80, 90, { tint: 'green' }),
+      ],
+      wires: wires('b1.0 p1.0', 'p1.1 r1.0', 'r1.1 c1.0', 'c1.0 m1.0', 'm1.0 r2.0', 'r2.1 d1.0', 'd1.1 m1.1', 'm1.1 c1.1', 'c1.1 b1.1'),
+    },
+  },
+  {
+    // The chip listens to the capacitor: it switches at the top and at the bottom of every zigzag.
+    title: 'Zigzag curve',
+    circuit: {
+      parts: [
+        part('b1', 'battery', -300, -20, 90), part('u1', 'timer', -120, -20), part('r2', 'resistor', 20, -20, 90, { ohms: 470 }), part('c1', 'capacitor', 140, -20, 90, { uf: 2200 }),
+        part('m1', 'meter', 280, -20, 90, { mode: 'V' }), part('r1', 'resistor', 20, 140, 0, { ohms: 220 }), part('d1', 'led', 180, 140, 0),
+      ],
+      wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 r2.0', 'u1.2 r2.1', 'u1.5 c1.0', 'c1.0 m1.0', 'c1.1 d1.1', 'm1.1 c1.1', 'u1.2 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+    },
+  },
   ...['board-truck', 'board-dusk', 'board-knob', 'pcb-turns', 'pcb-barrier', 'pcb-burglar'].map(solved),
 ]

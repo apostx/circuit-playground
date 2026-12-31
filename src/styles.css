@@ -204,6 +204,17 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .lanes .lane, .tape .lane { fill: none; stroke: #2b4260; stroke-width: 1; }
 .lanes .pitch, .tape .pitch { fill: none; stroke: #59d3ff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .tape .pitch { stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+/* The screen of an oscilloscope. */
+.curve .screen-glass { flex: 1; position: relative; height: 52px; border-radius: 8px; overflow: hidden; touch-action: none; cursor: crosshair; }
+.curve svg { width: 100%; height: 100%; max-height: none; display: block; border-radius: 0; }
+.curve .lane { stroke-dasharray: 2 4; }
+.curve :is(.pen, .cursor) { fill: none; stroke: #5dffa9; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.curve .cursor { stroke: #fff; stroke-width: 1; }
+.curve i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; }
+.curve output { position: absolute; left: 6px; top: 3px; padding: 0 5px; border-radius: 6px; background: rgb(11 23 41 / .75); color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; pointer-events: none; }
+.curve output.below { top: auto; bottom: 3px; }
+.stage:has(.curves-1) { --time-bar: 88px; }
+.stage:has(.curves-2) { --time-bar: 142px; }
 
 .toolbar { position: absolute; left: calc(50% + var(--inset) / 2); bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 18px; background: var(--tool); color: #fff; z-index: 2; }
 /* Tools that appear right under the finger. The second tap of a double tap still belongs to what lies below them. Nothing moves, so it stays with reduced motion too. */
@@ -828,6 +839,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 @media (max-width: 350px) {
   /* The bench needs the row that this button would take. The map has one too. */
   .play .themes, .top:has(.to-puzzle) .themes { display: none; }
+  .status { gap: 5px; padding: 6px 8px 6px 6px; font-size: 14px; }
   .history:has(> :nth-child(4)) { gap: 4px; }
   .history:has(> :nth-child(4)) .round { width: 42px; height: 42px; }
   .stage:has(.history > :nth-child(4)) .status { max-width: calc(100% - 202px); gap: 5px; padding: 6px 8px 6px 6px; }
@@ -840,7 +852,11 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
   .stage { --inset: 236px; --time-bar: 0px; grid-column: 1 / 3; }
   /* The controls for time move to the bottom, where they cover less, and the toolbar makes room for them. */
   .time { top: auto; bottom: 12px; }
+  .stage:has(.time) { --time-bar: 0px; }
+  .curve .screen-glass { height: 40px; }
   .stage:has(.time) > :is(.volts, .tidy) { bottom: 72px; }
+  .stage:has(.curves-1) > :is(.volts, .tidy) { bottom: 94px; }
+  .stage:has(.curves-2) > :is(.volts, .tidy) { bottom: 136px; }
   .stage:has(.time) > .tidy { left: calc(var(--inset) + 68px); }
   .stage:has(.time) .volt-scale { display: none; }
   .tapes { width: 100px; }

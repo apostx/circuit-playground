@@ -72,6 +72,8 @@ describe('browser translation', () => {
 
   it('finds every text alone in its element', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
+    const curve = new Engine(examples.find((e) => e.title === 'Zigzag curve')!.circuit)
+    curve.run(1)
     const own = ownLevel(examples[0].circuit, 'pcb')!
     const plug = ownLevel(examples[0].circuit, 'plug')!
     const task = taskOf(examples[0].circuit) as { level: Level }
@@ -80,6 +82,7 @@ describe('browser translation', () => {
       ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
       <WinCard heading={ui.allDone} learned="It works." next="switch" onPlay={nothing} onClose={nothing} />,
       <HistoryButtons canUndo canRedo onUndo={nothing} onRedo={nothing} onReset={nothing} />,
+      <TimeBar engine={curve} circuit={examples.find((e) => e.title === 'Zigzag curve')!.circuit} pace="normal" onPace={nothing} />,
       <TimeBar engine={engine} circuit={levels[0].start} pace="normal" onPace={nothing} badges={{ l1: 1 }} />,
       ...(Object.keys(statusText) as (keyof typeof statusText)[]).map((status) => <StatusChip status={status} rate={2} />),
       ...(Object.keys(partText) as InfoTopic[]).map((topic) => <InfoCard topic={topic} view="picture" onClose={nothing} />),

@@ -5,6 +5,7 @@ import {
 import { removePart, removeWire, tap } from '../circuit/edit'
 import { distanceToPath, type Box } from '../circuit/geometry'
 import { COLS, colOf, covered, hole, holeAt, holeName, holePosition, isStiff, PITCH, plugged, ROWS, rowOf, stripOf, type Lead } from '../circuit/holes'
+import { recorded } from '../circuit/meter'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
 import { partText, pinNames, ui } from '../texts'
@@ -42,7 +43,7 @@ function lifted(circuit: Circuit, sim: Sim, owner: string): Sim {
 export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo, badges, marked, gaps, hint, timed, ref }: WorkbenchProps) {
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
-  const size = useSize(box)
+  const size = useSize(box, timed ? recorded(circuit).length : 0)
   const measures = [circuit, plan].some((c) => c?.parts.some((p) => p.type === 'meter'))
   const whole = useMemo(() => {
     // On small screens large holes matter more than keeping the last rows clear of the toolbar.

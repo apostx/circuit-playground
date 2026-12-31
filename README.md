@@ -83,7 +83,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Sounds that answer.** A short tone tells that a wire holds, a part is in its place or something is gone, and a solved level gets a little tune. One switch next to the themes turns them off.
 - **Tidying up.** One button finds better places for all parts of a circuit on the free table, with short wires that hardly cross. The circuit stays the same, and undo brings the old places back.
 - **A shelf for own circuits.** Up to 24 circuits from any of the three benches are kept with a picture and a name. They stay in the browser, and one that was taken away by mistake can be brought back.
-- **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
+- **Curves.** In a circuit that changes with time, a multimeter also draws what it measured over the last seconds, like an oscilloscope. A finger on the curve reads any moment.
+- **Examples to take apart.** Fourteen finished circuits for free play, among them police lights, a chip that draws a zigzag, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
 - **From the table to something real.** One button turns whatever is on the free table into a task: to build the same on a breadboard or on a circuit board. The page lays it out by itself first, so there is always a way, and hints lead to it from wherever somebody is. The finished plan can be printed. For a breadboard, it lists every leg and wire with the names of its holes, to tick off while building. For a circuit board, it shows both sides in their true size, with holes 2.54 mm apart, as on a real prototyping board. A second page is for real parts: what to buy, how to tell their legs apart, and what a picture does not show, such as the diode that protects a transistor from a relay.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
@@ -150,6 +151,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/circuit/design.ts` | Lays out a board for any circuit: places the parts, and finds a line for every connection. |
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
+| `src/ui/Curve.tsx` | The curve that a multimeter draws. |
 | `src/ui/useZoom.ts` | Enlarges and moves a bench. |
 | `src/ui/deviceLean.ts` | Lets the bench lean with the phone. |
 | `src/ui/cues.ts` | The short sounds, and which change of a circuit gets which one. |
