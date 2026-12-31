@@ -1,8 +1,10 @@
 import { TAPE_SECONDS, type Engine } from '../circuit/engine'
+import { recorded } from '../circuit/meter'
 import type { Circuit } from '../circuit/types'
 import { laneOf, LANES } from '../levels/evaluate'
 import { ui } from '../texts'
 import { glow, tintClass } from '../parts/art'
+import { Curve } from './Curve'
 import { Pause, Play, Turtle } from './Icons'
 import type { Pace } from './useSim'
 
@@ -28,13 +30,16 @@ function pitch(hz: number) {
 /** Records every light, every buzzer and every speaker, like paper running under a pen, next to the controls for time itself. */
 export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
   const { samples, lights, time } = engine
+  const measuring = recorded(circuit)
+  const lit = lights.length <= 3 - measuring.length ? lights : []
   const x = (t: number) => ((WIDTH * (t - time)) / TAPE_SECONDS + WIDTH).toFixed(1)
 
   return (
-    <div className="time">
-      {lights.length > 0 && lights.length <= 3 && (
+    <div className={`time curves-${measuring.length}`}>
+      {lit.length + measuring.length > 0 && (
         <div className="tapes" role="img" aria-label={ui.tape}>
-          {lights.map((id, i) => {
+          {measuring.map((meter) => <Curve key={meter.id} engine={engine} meter={meter} badge={badges?.[meter.id]} />)}
+          {lit.map((id, i) => {
             const seen = samples.filter((s) => s.t >= time - TAPE_SECONDS)
             const top = seen.map((s) => `L${x(s.t)} ${(HEIGHT - 2 - Math.min(1, glow(s.light[i] ?? 0)) * (HEIGHT - 5)).toFixed(1)}`).join('')
             const part = circuit.parts.find((p) => p.id === id)

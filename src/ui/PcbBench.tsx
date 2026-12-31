@@ -4,6 +4,7 @@ import {
   addToPcb, checkPcb, cut, draw, extend, hasMetal, looseOnPcb, moveOnPcb, nearestPoint, neighbour, netAt, padNear, PITCH, pointAt, positionOf, runsOf, runThrough,
   takeOff, touch, turnOnPcb,
 } from '../circuit/pcb'
+import { recorded } from '../circuit/meter'
 import { isTimed, partSim, simulate, type Sim } from '../circuit/simulate'
 import type { Circuit, Part, PartType, Pcb, Point } from '../circuit/types'
 import { onKnob } from '../parts/knob'
@@ -81,7 +82,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
   const b = circuit.pcb!
   const box = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
-  const size = useSize(box)
+  const size = useSize(box, timed ? recorded(circuit).length : 0)
   const measures = circuit.parts.some((p) => p.type === 'meter')
   const whole = useMemo(() => fitBoard(b, size, timed, measures), [b.cols, b.rows, size, timed, measures])
   const [gesture, now, setGesture] = useGesture<Gesture>()

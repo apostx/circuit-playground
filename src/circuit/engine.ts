@@ -45,6 +45,8 @@ export interface Sample {
   light: number[]
   /** For speakers, how high the tone is. */
   tone: number[]
+  /** What the multimeters measured, in the order of `meters`. */
+  read?: { volts: number; current: number }[]
 }
 
 const BLINK_ON = 0.12
@@ -78,6 +80,7 @@ export class Engine {
   samples: Sample[] = []
   /** Lamps, LEDs, buzzers and speakers, in the order used by the samples. */
   lights: string[] = []
+  meters: string[] = []
   sim: Sim = { status: 'open', parts: {}, wires: {} }
   /** Times at which a relay lever was pulled down, most recent last. */
   clicks: number[] = []
@@ -114,8 +117,10 @@ export class Engine {
     }
     this.flow = Object.fromEntries(circuit.wires.map((w) => [w.id, this.flow[w.id] ?? 0]))
     const lights = circuit.parts.filter((p) => p.type === 'lamp' || p.type === 'led' || p.type === 'buzzer' || p.type === 'speaker').map((p) => p.id)
-    if (lights.join() !== this.lights.join()) this.samples = []
+    const meters = circuit.parts.filter((p) => p.type === 'meter').map((p) => p.id)
+    if (lights.join() !== this.lights.join() || meters.join() !== this.meters.join()) this.samples = []
     this.lights = lights
+    this.meters = meters
     this.sinceBeat = BEAT_STEPS
   }
 
@@ -228,7 +233,10 @@ export class Engine {
 
     const last = this.samples[this.samples.length - 1]
     if (!last || this.time - last.t >= SAMPLE_EVERY - 1e-9) {
-      this.samples.push({ t: this.time, light: this.lights.map((id) => (this.shown[id].over ? 0 : this.shown[id].light)), tone: this.lights.map((id) => (this.shown[id].over ? 0 : this.shown[id].tone)) })
+      this.samples.push({
+        t: this.time, light: this.lights.map((id) => (this.shown[id].over ? 0 : this.shown[id].light)), tone: this.lights.map((id) => (this.shown[id].over ? 0 : this.shown[id].tone)),
+        read: this.meters.map((id) => ({ volts: this.shown[id].volts, current: this.shown[id].current })),
+      })
       while (this.samples[0].t < this.time - TAPE_SECONDS - 0.5) this.samples.shift()
     }
     return true

@@ -79,10 +79,10 @@ export function fit(region: Box, size: Size, timed = false, bottom = BOTTOM, max
 
 /** On small phones the bench gets as high as a board that fills the width needs, and the page scrolls. */
 export const roomFor = ({ width, height }: Box, timed: boolean, measures: boolean) =>
-  ({ '--room': `calc(${(100 * height / width).toFixed(1)}vw + ${74 + (timed ? 48 : 0) + (measures ? 58 : 0)}px)` }) as React.CSSProperties
+  ({ '--room': `calc(${(100 * height / width).toFixed(1)}vw + ${74 + (timed ? (measures ? 80 : 48) : 0) + (measures ? 58 : 0)}px)` }) as React.CSSProperties
 
-/** Follows the size of the bench on screen. */
-export function useSize(box: RefObject<HTMLDivElement | null>): Size {
+/** Follows the size of the bench on screen. With `curves` of multimeters, the controls for time are higher. */
+export function useSize(box: RefObject<HTMLDivElement | null>, curves = 0): Size {
   const [size, setSize] = useState<Size>({ w: 800, h: 560, inset: 0, bar: 0 })
   // Measured before the first paint, so the bench never flashes at a wrong size.
   useLayoutEffect(() => {
@@ -96,7 +96,7 @@ export function useSize(box: RefObject<HTMLDivElement | null>): Size {
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [box])
+  }, [box, curves])
   return size
 }
 
