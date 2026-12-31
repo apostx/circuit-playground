@@ -109,6 +109,8 @@ test('an own circuit moves to a breadboard, and prints where every leg goes', as
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.steps li')).toHaveCount(parts.length + wires.length)
   await expect(page.locator('.steps li').first()).toContainText(/\+ \+\d+, − -\d+/)
+  // A second page tells about the real parts: a battery, a switch and a lamp.
+  await expect(page.locator('.real li')).toHaveCount(3)
 })
 
 test('a circuit becomes a picture', async ({ page }) => {

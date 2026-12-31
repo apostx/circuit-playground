@@ -426,7 +426,7 @@ export const chapters: Chapter[] = [
         title: 'Two lamp switches',
         task: 'Give each lamp its own switch.',
         learned: 'A switch only controls the path it is in.',
-        start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: [] },
+        start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: wires('l1.1 b1.1', 'l2.1 b1.1') },
         stock: { battery: 1, lamp: 2, switch: 2 },
         rows: [
           { switches: [false, false], lamps: ['dark', 'dark'] },
@@ -440,7 +440,7 @@ export const chapters: Chapter[] = [
         title: 'Main switch',
         task: 'One of the switches must turn off both lamps.',
         learned: 'A switch in the shared path controls everything behind it.',
-        start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: [] },
+        start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: wires('l1.1 b1.1', 'l2.1 b1.1') },
         stock: { battery: 1, lamp: 2, switch: 2 },
         rows: [
           { switches: [false, false], lamps: ['dark', 'dark'] },
@@ -497,7 +497,7 @@ export const chapters: Chapter[] = [
         title: 'Dim and bright',
         task: 'Switch the lamp between dim and bright.',
         learned: 'Through the closed switch, the current bypasses the resistor.',
-        start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
+        start: { parts: [battery, part('r1', 'resistor', 0, -140, 0, { ohms: 22 }), lampRight], wires: wires('b1.0 r1.0', 'r1.1 l1.0', 'l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, switch: 1, resistor: 1 },
         rows: [
           { switches: [false], lamps: ['dim'] },
@@ -1094,10 +1094,10 @@ export const chapters: Chapter[] = [
         learned: 'The knob sets the voltage. Red lights up at 2 V, green follows, and blue comes last.',
         start: {
           parts: [
-            part('b1', 'battery', -280, 40, 90), part('v1', 'potentiometer', -140, -40, 270, { ohms: 100, knob: 0 }), part('r1', 'resistor', 20, -120, 0, { ohms: 100 }),
+            part('b1', 'battery', -280, 40, 90), part('v1', 'potentiometer', -140, -40, 270, { ohms: 100, knob: 0 }), part('r1', 'resistor', 20, -120, 0, { ohms: 100 }), part('r2', 'resistor', 20, 0, 0, { ohms: 100 }),
             part('d1', 'led', 180, -120, 0, { tint: 'red' }), part('d2', 'led', 180, 0, 0, { tint: 'green' }), part('d3', 'led', 180, 120, 0, { tint: 'blue' }),
           ],
-          wires: wires('b1.0 v1.2', 'v1.0 b1.1', 'v1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1'),
+          wires: wires('b1.0 v1.2', 'v1.0 b1.1', 'v1.1 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 'r2.1 d2.0'),
         },
         stock: { battery: 1, potentiometer: 1, resistor: 3, led: 3 },
         rows: [
@@ -2236,8 +2236,8 @@ export const chapters: Chapter[] = [
         learned: 'When it is hot, the sensor leads enough current into B. When it is cold, the resistor keeps B close to −.',
         introduces: 'thermistor',
         start: {
-          parts: [part('b1', 'battery', -240, 0, 90), part('t1', 'transistor', 100, 40), part('e1', 'motor', 120, -120, 90)],
-          wires: wires('b1.0 e1.0', 'e1.1 t1.0', 't1.2 b1.1'),
+          parts: [part('b1', 'battery', -240, 0, 90), part('t1', 'transistor', 100, 40), part('e1', 'motor', 120, -120, 90), part('r1', 'resistor', -60, 140, 0, { ohms: 1000 })],
+          wires: wires('b1.0 e1.0', 'e1.1 t1.0', 't1.2 b1.1', 't1.1 r1.1', 'r1.0 b1.1'),
         },
         stock: { battery: 1, thermistor: 1, resistor: 1, transistor: 1, motor: 1 },
         rows: [
@@ -2479,9 +2479,9 @@ export const chapters: Chapter[] = [
         start: {
           parts: [
             part('b1', 'battery', -300, -20, 90), part('u1', 'timer', -140, -20), part('c1', 'capacitor', 280, -20, 90, { uf: 1 }), part('a1', 'speaker', -160, 160, 180),
-            part('p1', 'button', 20, 120), part('r1', 'resistor', 160, 120, 0, { ohms: 4700 }),
+            part('p1', 'button', 20, 120), part('r1', 'resistor', 160, 120, 0, { ohms: 4700 }), part('p2', 'button', 20, 240), part('r2', 'resistor', 160, 240, 0, { ohms: 2200 }),
           ],
-          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 a1.1', 'u1.2 p1.0', 'p1.1 r1.0', 'r1.1 c1.0', 'u1.2 a1.0', 'a1.1 b1.1'),
+          wires: wires('b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 a1.1', 'u1.2 p1.0', 'p1.1 r1.0', 'r1.1 c1.0', 'u1.2 a1.0', 'a1.1 b1.1', 'u1.2 p2.0', 'p2.1 r2.0', 'r2.1 c1.0'),
         },
         stock: { battery: 1, timer: 1, button: 3, resistor: 3, capacitor: 1, speaker: 1 },
         rows: [
@@ -2585,8 +2585,8 @@ export const chapters: Chapter[] = [
         task: 'Buttons 1 and 3 open it together, but not with button 2.',
         learned: 'Buttons in a row must all be pressed. The relay breaks the path when button 2 is pressed, too.',
         start: {
-          parts: [part('b1', 'battery', -280, 0, 90), part('e1', 'motor', 280, 0, 90)],
-          wires: wires('e1.1 b1.1'),
+          parts: [part('b1', 'battery', -280, 0, 90), part('k1', 'relay', 100, -60), part('e1', 'motor', 280, 40, 90)],
+          wires: wires('e1.1 b1.1', 'k1.3 e1.0', 'k1.1 b1.1'),
         },
         stock: { battery: 1, motor: 1, button: 3, relay: 1 },
         rows: [
@@ -2603,8 +2603,8 @@ export const chapters: Chapter[] = [
         task: 'It must beep when it leans right, but only in the dark.',
         learned: 'The transistor only opens in the dark, and the ball only closes when it leans. The alarm needs both.',
         start: {
-          parts: [part('b1', 'battery', -280, 0, 90), part('z1', 'buzzer', 200, -120)],
-          wires: wires('b1.0 z1.0'),
+          parts: [part('b1', 'battery', -280, 0, 90), part('z1', 'buzzer', 200, -140), part('t1', 'transistor', 120, 60), part('r1', 'resistor', -80, -40, 0, { ohms: 1000 })],
+          wires: wires('b1.0 z1.0', 't1.2 b1.1', 'b1.0 r1.0', 'r1.1 t1.1'),
         },
         stock: { battery: 1, buzzer: 1, transistor: 1, sensor: 1, resistor: 1, tilt: 1 },
         rows: [
@@ -2621,8 +2621,8 @@ export const chapters: Chapter[] = [
         task: 'It must open in the light and close in the dark.',
         learned: 'Between the two batteries there is a middle. From there, the relay can send the current either way.',
         start: {
-          parts: [part('b1', 'battery', -280, -80, 90), part('b2', 'battery', -280, 80, 90), part('e1', 'motor', 280, 0, 90)],
-          wires: wires('b1.1 b2.0'),
+          parts: [part('b1', 'battery', -280, -80, 90), part('b2', 'battery', -280, 80, 90), part('k1', 'relay', 60, -40), part('e1', 'motor', 280, 40, 90)],
+          wires: wires('b1.1 b2.0', 'k1.1 b2.1'),
         },
         stock: { battery: 2, motor: 1, relay: 1, sensor: 1 },
         rows: [{ sensors: [1], motors: ['right'] }, { sensors: [0], motors: ['left'] }],
@@ -2634,8 +2634,8 @@ export const chapters: Chapter[] = [
         task: 'One press heats the water. Hot water turns it off.',
         learned: 'The relay holds itself only while the transistor is open. Heat takes the voltage away from its base.',
         start: {
-          parts: [part('b1', 'battery', -300, 0, 90), part('k1', 'relay', 40, -100), part('l1', 'lamp', 300, 0, 90)],
-          wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1'),
+          parts: [part('b1', 'battery', -300, 0, 90), part('k1', 'relay', 60, -120), part('l1', 'lamp', 300, 0, 90), part('t1', 'transistor', 120, 80), part('r1', 'resistor', -80, 80, 0, { ohms: 1000 })],
+          wires: wires('b1.0 k1.2', 'k1.4 l1.0', 'l1.1 b1.1', 't1.2 b1.1', 'b1.0 r1.0', 'r1.1 t1.1'),
         },
         stock: { battery: 1, relay: 1, lamp: 1, button: 1, transistor: 1, thermistor: 1, resistor: 1 },
         rows: [

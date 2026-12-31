@@ -2,12 +2,13 @@ import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { Engine } from './circuit/engine'
-import { chapters, levels } from './levels/levels'
+import { PART_TYPES } from './circuit/types'
+import { chapters, levels, part } from './levels/levels'
 import { evaluate, naturalRoles } from './levels/evaluate'
 import { examples } from './levels/examples'
 import { ownLevel } from './levels/maker'
 import { stars } from './levels/stars'
-import { obstacleText, partText, printText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
+import { cautionText, obstacleText, partText, printText, realText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
 import { ArriveCard, DevicesCard } from './ui/Devices'
@@ -15,6 +16,7 @@ import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
 import { PlayScreen } from './ui/PlayScreen'
+import { RealParts } from './ui/RealParts'
 import { ShareList } from './ui/PlayTools'
 import { PrintSheet } from './ui/PrintSheet'
 import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
@@ -94,6 +96,8 @@ describe('browser translation', () => {
       <WinCard heading={ui.ownDone} learned={own.learned} next={null} board={own.designs![0]} onPlay={nothing} onClose={nothing} />,
       <PrintSheet circuit={own.designs![0]} />,
       <PrintSheet circuit={plug.designs![0]} />,
+      <PrintSheet circuit={ownLevel(examples[5].circuit, 'pcb')!.designs![0]} />,
+      <RealParts circuit={{ parts: PART_TYPES.map((type, i) => part(`x${i}`, type, 0, 0, 0, { ohms: 100, uf: 100, lean: 0, shine: 1, heat: 0, knob: 0.5 })), wires: [] }} />,
       <LevelScreen {...looks} level={plug} own next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
     ])
   })
@@ -116,7 +120,7 @@ describe('browser translation', () => {
 
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, printText.safe, ...Object.values(cautionText), ...Object.values(realText).flatMap((r: { buy: string; legs?: string }) => [r.buy, ...(r.legs ? [r.legs] : [])]), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)

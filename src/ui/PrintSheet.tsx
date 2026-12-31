@@ -9,6 +9,7 @@ import { partText, pinNames, printText, tintText } from '../texts'
 import { BoardLayers } from './BoardView'
 import { CABLES } from './CircuitView'
 import { Printer } from './Icons'
+import { RealParts } from './RealParts'
 import { copperPath, frameOf, PcbLayers, placementOn, regionOf, Silk } from './PcbView'
 
 /** Boards with holes have one every tenth of an inch, and so has the grid. */
@@ -64,6 +65,13 @@ function legNames({ type }: Part): string[] {
   return pinNames[type] ?? []
 }
 
+/** Which way round a transistor or a chip stands. Only there, the holes do not make it clear. */
+function stands({ type, holes }: Part): string | null {
+  const right = holes!.length > 1 && holes![1] % COLS > holes![0] % COLS
+  if (type === 'transistor') return right ? printText.flatHere : printText.flatThere
+  return type === 'timer' ? (right ? printText.notchLeft : printText.notchRight) : null
+}
+
 /** Every part and wire of a breadboard with the names of its holes, to tick off while building. */
 function PlugSheet({ circuit }: { circuit: Circuit }) {
   const board: Circuit = { ...circuit, parts: circuit.parts.filter((p) => p.type !== 'meter') }
@@ -72,7 +80,7 @@ function PlugSheet({ circuit }: { circuit: Circuit }) {
   const legs = (part: Part) => (isStiff(part.type) ? [0, 7] : part.holes!.map((_, pin) => pin))
   const [columns, rows] = [Array.from({ length: COLS }, (_, i) => i), Array.from({ length: ROWS }, (_, i) => i)]
   return (
-    <article className="sheet">
+    <>
       <h1>{printText.plugTitle}</h1>
       <div className="sheet-top plug">
         <svg className="picture paper" viewBox="-222 -176 396 348" aria-hidden="true">
@@ -91,6 +99,7 @@ function PlugSheet({ circuit }: { circuit: Circuit }) {
               <span>{partText[part.type].name}</span>
               {part.type === 'led' && <span>{tintText[part.tint ?? 'red']}</span>}
               {value && <span className="notranslate">{value}</span>}
+              {stands(part) && <span>{stands(part)}</span>}
               <span className="where notranslate">{legs(part).map((pin) => `${names[pin] ? `${names[pin]} ` : ''}${holeName(part.holes![pin])}`).join(', ')}</span>
             </li>
           )
@@ -106,11 +115,16 @@ function PlugSheet({ circuit }: { circuit: Circuit }) {
       </ul>
       <p>{printText.any}</p>
       <p>{printText.legs}</p>
-    </article>
+    </>
   )
 }
 
-export const PrintSheet = ({ circuit }: { circuit: Circuit }) => (circuit.pcb ? <PcbSheet circuit={circuit} /> : <PlugSheet circuit={circuit} />)
+export const PrintSheet = ({ circuit }: { circuit: Circuit }) => (
+  <article className="sheet">
+    {circuit.pcb ? <PcbSheet circuit={circuit} /> : <PlugSheet circuit={circuit} />}
+    <RealParts circuit={circuit} />
+  </article>
+)
 
 /** The plan of a circuit board on paper: what goes where, what to buy, and both sides in their true size. */
 function PcbSheet({ circuit }: { circuit: Circuit }) {
@@ -122,7 +136,7 @@ function PcbSheet({ circuit }: { circuit: Circuit }) {
   const both = used.length === 2
   const figure = (name: string, drawing: ReactNode) => <figure><figcaption>{name}</figcaption>{drawing}</figure>
   return (
-    <article className="sheet">
+    <>
       <h1>{printText.title}</h1>
       <div className="sheet-top">
         <svg className="picture paper" viewBox={`${region.x} ${region.y} ${region.width} ${region.height}`} aria-hidden="true">
@@ -152,7 +166,7 @@ function PcbSheet({ circuit }: { circuit: Circuit }) {
       <p>{printText.ruler}</p>
       <p>{printText.holes}</p>
       <p>{printText.legs}</p>
-    </article>
+    </>
   )
 }
 

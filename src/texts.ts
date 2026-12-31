@@ -251,6 +251,43 @@ export const printText = {
   ruler: 'Print at 100 %. This line must be 5 cm long.',
   holes: 'The holes are 2.54 mm apart, as on most prototyping boards.',
   legs: 'If the legs of a part do not reach its holes, connect them with short wires.',
+  real: 'Real parts',
+  safe: 'Use batteries only, never a wall socket. Disconnect the battery when something gets hot.',
+  /** How a transistor and a chip stand on the breadboard, seen from the lower edge of the picture. */
+  flatHere: 'flat side towards you',
+  flatThere: 'flat side away from you',
+  notchLeft: 'notch on the left',
+  notchRight: 'notch on the right',
+}
+
+/** What to buy for each part, and how to tell its legs apart. */
+export const realText = {
+  battery: { buy: 'Three AA batteries in a holder.' },
+  lamp: { buy: 'A small bulb for 4.5 V and 0.3 A, with a socket.' },
+  switch: { buy: 'A small slide switch.' },
+  button: { buy: 'A push button for breadboards.', legs: 'If it has four legs, use two that are diagonally opposite.' },
+  tilt: { buy: 'A ball tilt switch, for example SW-520D.', legs: 'The end with the legs is the one with the contacts.' },
+  resistor: { buy: 'The colored bands show the value, as in the picture.' },
+  potentiometer: { buy: 'A linear one with a knob.', legs: 'The leg in the middle is the contact that the knob moves.' },
+  sensor: { buy: 'A light sensor (LDR), for example GL5528.' },
+  thermistor: { buy: 'A heat sensor (NTC) with about 3.3 kΩ at 25 °C.' },
+  diode: { buy: 'A 1N4001.', legs: 'The ring marks the end where the current leaves.' },
+  led: { buy: 'An LED with 5 mm.', legs: 'The longer leg is +. The flat side of the rim marks −.' },
+  display: { buy: 'One digit with a common cathode.', legs: 'Its legs are in another order, and it has no resistors inside. Follow its data sheet, and give every bar 220 Ω.' },
+  buzzer: { buy: 'An active buzzer for 5 V.', legs: 'The longer leg is +.' },
+  speaker: { buy: 'A small speaker with 50 Ω or more.' },
+  motor: { buy: 'A small motor for 3 to 6 V.' },
+  capacitor: { buy: 'An electrolytic capacitor for 10 V or more.', legs: 'The longer leg is +. The stripe marks −.' },
+  relay: { buy: 'A relay for 5 V.', legs: 'Its legs are in other places. Follow the drawing on its case.' },
+  transistor: { buy: 'A BC337.', legs: 'Look at the flat side, with the legs down. From left to right, they are C, B and E.' },
+  timer: { buy: 'An NE555. It needs fresh batteries.', legs: 'A notch or a dot is next to leg 1. Seen from above, the numbers go around against the clock.' },
+}
+
+/** What a real circuit needs, although the picture works without it. */
+export const cautionText = {
+  spike: 'Put a diode across the motor or the relay, with its ring at the + side. It protects the transistor or the chip when the current stops.',
+  weakTilt: 'A real tilt switch only carries about 20 mA. That is enough for an LED with 220 Ω, but not for a lamp, a motor or a relay.',
+  hotResistor: 'A resistor with less than 100 Ω gets hot here. Buy one for 2 W.',
 }
 
 export const tintText = { red: '(red)', yellow: '(yellow)', green: '(green)', blue: '(blue)' }

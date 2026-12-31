@@ -890,7 +890,7 @@ a { color: inherit; text-decoration: none; }
   /* Not gone, because the sheet uses its colors and shades. */
   body:has(> .sheet) > #root { height: 0; min-height: 0; overflow: hidden; clip-path: inset(100%); }
   .sheet {
-    --mask: #fff; --mask-dark: #fff; --mask-grid: #ccc; --silk: #444; --trace: #9a9a9a; --canvas: #fff; --ink: #111; --plastic: #fff; --on-plastic: #111;
+    --mask: #fff; --mask-dark: #fff; --mask-grid: #ccc; --silk: #444; --trace: #9a9a9a; --canvas: #fff; --ink: #111; --plastic: #fff; --on-plastic: #111; --tile: #fff; --glass: #e6ecfb;
     display: block; color: #111; font-size: 11pt; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   .sheet h1 { margin: 0 0 4mm; font-size: 20pt; }
@@ -919,6 +919,21 @@ a { color: inherit; text-decoration: none; }
   .steps .where { margin-left: auto; font-weight: 700; }
   .steps svg { width: 9mm; height: 3mm; flex: none; }
   .true-size, .ruler { display: block; }
+  .real { break-before: page; }
+  .real h2 { margin-bottom: 4mm; font-size: 16pt; }
+  .real ul { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 8mm; margin-bottom: 6mm; }
+  .real li { flex-wrap: nowrap; gap: 4mm; align-items: center; break-inside: avoid; }
+  .real h3 { margin: 0; font-size: 11pt; }
+  .real li p { margin: 0; font-size: 10pt; line-height: 1.3; }
+  .real li > svg { width: 24mm; height: 19mm; flex: none; }
+  .real li > .looks { height: 27mm; margin: -3mm 0; overflow: visible; }
+  .real .value { display: none; }
+  .looks { fill: none; stroke: #111; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .looks .body { fill: #f0f0f0; }
+  .looks .fill { fill: #111; stroke: none; }
+  .looks .mark { stroke-width: 4; stroke-linecap: butt; }
+  .looks text { fill: #111; stroke: none; font-size: 13px; font-weight: 700; text-anchor: middle; }
+  .real .care { margin: 0 0 2.5mm; padding: 2.5mm 4mm; border: .5mm solid #111; border-radius: 2mm; font-weight: 600; break-inside: avoid; }
   .true-size .edge { fill: none; stroke: #000; stroke-width: 1.2; }
   .true-size .line { fill: none; stroke: #000; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
   .true-size .line.pale { stroke: #ccc; }

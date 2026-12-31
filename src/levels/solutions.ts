@@ -70,7 +70,8 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   'one-way': (l) => [flipPart(l.start, 'd1'), flipPart(l.start, 'b1')],
   'save-led': (l) => [100, 220, 470].map((ohms) => make(l, [extra('r1', 'resistor', { ohms })], 'b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1')),
   'night-light': (l) => [
-    make(l, [s1, extra('r1', 'resistor', { ohms: 22 })], 'b1.0 r1.0', 'r1.1 l1.0', 's1.0 r1.0', 's1.1 r1.1', 'l1.1 b1.1'),
+    more(l.start, [s1], 's1.0 r1.0', 's1.1 r1.1'),
+    make(l, [s1], 'b1.0 r1.0', 'r1.1 l1.0', 's1.0 b1.0', 's1.1 l1.0', 'l1.1 b1.1'),
   ],
   'measure-battery': (l) => [
     make(l, [], 'b1.0 m1.0', 'm1.1 b1.1'),
@@ -431,7 +432,7 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
     updatePart(more(l.start, [p1], 'd2.0 p1.0', 'p1.1 d1.0', 'd1.1 b1.1'), 'r1', (p) => ({ ...p, ohms: 220 })),
   ],
   'rising-lights': (l) => [[100, 100], [220, 100], [220, 47]].map(([a, b]) =>
-    more(l.start, [extra('r2', 'resistor', { ohms: a }), extra('r3', 'resistor', { ohms: b })], 'v1.1 r2.0', 'r2.1 d2.0', 'd2.1 b1.1', 'v1.1 r3.0', 'r3.1 d3.0', 'd3.1 b1.1')),
+    more(updatePart(l.start, 'r2', (p) => ({ ...p, ohms: a })), [extra('r3', 'resistor', { ohms: b })], 'v1.1 r2.0', 'd2.1 b1.1', 'v1.1 r3.0', 'r3.1 d3.0', 'd3.1 b1.1')),
   'both-hands': (l) => [
     more({ ...l.start, wires: l.start.wires.filter((w) => w.id !== 'w8') }, [extra('t2', 'transistor')], 't1.2 t2.0', 'r2.1 t2.1', 't2.2 b1.1'),
     // One transistor is enough when the small current has to pass both buttons.
@@ -498,7 +499,7 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
     ),
   ],
   'hot-fan': (l) => [1000, 100].map((ohms) =>
-    more(l.start, [extra('h1', 'thermistor', { heat: 0 }), extra('r1', 'resistor', { ohms })], 'b1.0 h1.0', 'h1.1 t1.1', 't1.1 r1.0', 'r1.1 b1.1')),
+    more(updatePart(l.start, 'r1', (p) => ({ ...p, ohms })), [extra('h1', 'thermistor', { heat: 0 })], 'b1.0 h1.0', 'h1.1 t1.1')),
   'blue-or-red': (l) => [
     more(l.start, [extra('h1', 'thermistor', { heat: 0 })], 'r1.1 h1.0', 'h1.1 d2.0'),
     { ...l.start, parts: [...l.start.parts, extra('h1', 'thermistor', { heat: 0 })], wires: wires('b1.0 r1.0', 'r1.1 d1.0', 'd1.1 b1.1', 'r1.1 d2.0', 'd2.1 h1.0', 'h1.1 b1.1') },
@@ -563,9 +564,7 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
       '+6 a6', '-4 a4', 'e4 f4', 'h4 h6', 'h7 h11', 'f11 e11', 'c8 c11', '-14 a14',
     ),
   ],
-  'three-notes': (l) => [
-    more(l.start, [extra('p2', 'button'), extra('r2', 'resistor', { ohms: 2200 }), extra('p3', 'button'), extra('r3', 'resistor', { ohms: 1000 })], 'u1.2 p2.0', 'p2.1 r2.0', 'r2.1 c1.0', 'u1.2 p3.0', 'p3.1 r3.0', 'r3.1 c1.0'),
-  ],
+  'three-notes': (l) => [more(l.start, [extra('p3', 'button'), extra('r3', 'resistor', { ohms: 1000 })], 'u1.2 p3.0', 'p3.1 r3.0', 'r3.1 c1.0')],
   siren: (l) => [more(l.start, [], 'u1.2 r3.0', 'r3.1 u2.4'), more(l.start, [], 'u1.2 r3.1', 'r3.0 u2.4')],
   'star-click-to-tone': (l) => [make(l, [extra('v1', 'potentiometer', { ohms: 10000, knob: 0.5 })].concat([]), 'b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 a1.1', 'u1.2 a1.0', 'a1.1 b1.1', 'u1.2 v1.1', 'v1.2 u1.5')],
   'star-first-chip': (l) => [more(l.start, [extra('s1', 'switch', { closed: false })], 'u1.3 s1.0', 's1.1 b1.1')],
@@ -576,16 +575,16 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   ],
   'bike-alarm': (l) => [more(l.start, [{ ...extra('f1', 'tilt', { lean: 0 }), rot: 180 }], 's1.1 f1.0', 'f1.1 k1.0', 'k1.4 k1.0')],
   'code-lock': (l) => [
-    more(l.start, [extra('p1', 'button'), extra('p2', 'button'), extra('p3', 'button'), extra('k1', 'relay')], 'b1.0 p1.0', 'p1.1 p3.0', 'p3.1 k1.2', 'k1.3 e1.0', 'b1.0 p2.0', 'p2.1 k1.0', 'k1.1 b1.1'),
+    more(l.start, [extra('p1', 'button'), extra('p2', 'button'), extra('p3', 'button')], 'b1.0 p1.0', 'p1.1 p3.0', 'p3.1 k1.2', 'b1.0 p2.0', 'p2.1 k1.0'),
   ],
   'night-guard': (l) => [1000, 10000].map((ohms) =>
-    more(l.start, [extra('f1', 'tilt', { lean: 0 }), extra('t1', 'transistor'), extra('r1', 'resistor', { ohms }), extra('o1', 'sensor', { shine: 1 })], 'z1.1 f1.0', 'f1.1 t1.0', 't1.2 b1.1', 'b1.0 r1.0', 'r1.1 t1.1', 't1.1 o1.0', 'o1.1 b1.1')),
+    more(updatePart(l.start, 'r1', (p) => ({ ...p, ohms })), [extra('f1', 'tilt', { lean: 0 }), extra('o1', 'sensor', { shine: 1 })], 'z1.1 f1.0', 'f1.1 t1.0', 't1.1 o1.0', 'o1.1 b1.1')),
   curtain: (l) => [
-    more(l.start, [extra('k1', 'relay'), extra('o1', 'sensor', { shine: 1 })], 'b1.0 k1.4', 'b2.1 k1.3', 'k1.2 e1.0', 'e1.1 b1.1', 'b1.0 o1.0', 'o1.1 k1.0', 'k1.1 b2.1'),
+    more(l.start, [extra('o1', 'sensor', { shine: 1 })], 'b1.0 k1.4', 'b2.1 k1.3', 'k1.2 e1.0', 'e1.1 b1.1', 'b1.0 o1.0', 'o1.1 k1.0'),
   ],
   kettle: (l) => [1000, 4700].map((ohms) =>
-    more(l.start, [extra('p1', 'button'), extra('t1', 'transistor'), extra('r1', 'resistor', { ohms }), extra('h1', 'thermistor', { heat: 0 })],
-      'b1.0 p1.0', 'p1.1 k1.0', 'k1.4 k1.0', 'k1.1 t1.0', 't1.2 b1.1', 'b1.0 r1.0', 'r1.1 t1.1', 't1.1 h1.0', 'h1.1 b1.1')),
+    more(updatePart(l.start, 'r1', (p) => ({ ...p, ohms })), [extra('p1', 'button'), extra('h1', 'thermistor', { heat: 0 })],
+      'b1.0 p1.0', 'p1.1 k1.0', 'k1.4 k1.0', 'k1.1 t1.0', 't1.1 h1.0', 'h1.1 b1.1')),
   'star-code-lock': (l) => [more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('z1', 'buzzer')], 'k1.0 z1.0', 'z1.1 b1.1')],
   'star-safe-lamp': (l) => [{ parts: [...l.start.parts, { ...extra('k1', 'relay'), y: 180 }], wires: wires('b1.0 f1.0', 'f1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.3 l1.0', 'l1.1 b1.1') }],
   'star-one-way-fan': (l) => [

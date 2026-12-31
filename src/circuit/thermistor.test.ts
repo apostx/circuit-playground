@@ -3,7 +3,7 @@ import { evaluate } from '../levels/evaluate'
 import { levels, part, wires } from '../levels/levels'
 import { extra, more, solutions } from '../levels/solutions'
 import { fromCode, toCode } from '../share'
-import { newPart, parseCircuit, setHeat, tap, updatePart } from './edit'
+import { newPart, parseCircuit, removePart, setHeat, tap, updatePart } from './edit'
 import { simulate } from './simulate'
 import { EMPTY, thermistorOhms, type Circuit } from './types'
 
@@ -38,7 +38,8 @@ describe('heat sensors', () => {
 })
 
 describe('what goes wrong with a heat sensor', () => {
-  const start = level('hot-fan').start
+  // The level comes with the resistor in its place, so it has to go first.
+  const start = removePart(level('hot-fan').start, 'r1')
   const [h1, r1] = [extra('h1', 'thermistor', { heat: 0 }), extra('r1', 'resistor', { ohms: 1000 })]
 
   it('needs the resistor to B, and in the right place', () => {
