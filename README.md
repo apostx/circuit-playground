@@ -76,6 +76,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **47 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
+- **A circuit of the day.** Every day brings one broken circuit from the levels that are already solved, easy on Mondays and harder towards Sunday. A lamp for each day of the week shows which ones are repaired, and how many days in a row that has worked.
 - **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
 - **A free bench** with batteries, lamps, switches, push buttons, tilt switches, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips, speakers and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **Sounds that answer.** A short tone tells that a wire holds, a part is in its place or something is gone, and a solved level gets a little tune. One switch next to the themes turns them off.
@@ -161,6 +162,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |
 | `src/levels/steps.ts` | The search behind the hints: one step from any circuit towards a solution. |
 | `src/levels/workshop.ts` | Breaks a working design for the workshop. The tests repair every level's circuits by following the hints. |
+| `src/days.ts`, `src/levels/daily.ts` | The calendar for the circuit of the day, and how it is chosen. |
 | `src/levels/stars.ts` | The second problems of levels, with other goals or limits. |
 | `src/levels/puzzle.ts` | Puts a broken circuit and its level into a link, and checks what comes out of one. |
 | `src/levels/examples.ts` | The examples of free play. |

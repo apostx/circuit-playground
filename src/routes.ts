@@ -3,6 +3,7 @@ export const SHARED = 'circuit-'
 export const STAR = 'star-'
 export const LEVEL = 'level-'
 export const REPAIR = 'repair'
+export const TODAY = 'today'
 export const BREAK = 'break-'
 export const PUZZLE = 'puzzle-'
 /** Boards for the circuit behind them. */

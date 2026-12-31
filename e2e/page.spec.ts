@@ -312,6 +312,21 @@ test('the workshop has something to repair', async ({ page }) => {
   await fits(page)
 })
 
+test('the circuit of the day lights a lamp of the week', async ({ page }) => {
+  // A Wednesday. Only the calendar stands still, the page itself goes on.
+  await page.clock.setFixedTime(new Date('2027-01-06T12:00:00'))
+  const day = Math.round(Date.UTC(2027, 0, 6) / 864e5)
+  await remember(page, { introduced, done: solved, days: [day - 2, day - 1] })
+  await page.goto('')
+  await expect(page.locator('.today .in-a-row')).toContainText('2')
+  await press(page, '.today')
+  await expect(page.locator('.bench .part, .bench .solder').first()).toBeVisible()
+  await followHints(page, 'today')
+  await expect.poll(() => saved(page, 'days')).toEqual([day - 2, day - 1, day])
+  await press(page, '.win .primary')
+  await expect(page.locator('.today.solved .in-a-row')).toContainText('3')
+})
+
 test('a friend gets a broken circuit and repairs it', async ({ page }) => {
   await remember(page, { introduced })
   await page.goto('#break-first-light')

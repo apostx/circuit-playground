@@ -3,7 +3,7 @@ import { ui, type InfoTopic } from './texts'
 import { names } from './levels/outline'
 import { Paints, type View } from './parts/art'
 import { fromProgress, news, PROGRESS } from './progress'
-import { BREAK, isPlace, LEVEL, OWN, PUZZLE, REPAIR, SHARED, STAR } from './routes'
+import { BREAK, isPlace, LEVEL, OWN, PUZZLE, REPAIR, SHARED, STAR, TODAY } from './routes'
 import { loadDone, loadRepaired, loadStars, loadView, loadXray, saveDone, saveIntroduced, saveRepaired, saveStar, saveView, saveXray } from './storage'
 import { ArriveCard } from './ui/Devices'
 import { Home } from './ui/Home'
@@ -23,7 +23,7 @@ const load = () => (loading ??= import('./ui/screens').catch((error: unknown) =>
 const isName = (id: string) => names.some((l) => l.id === id)
 /** Whether a route leads away from the map. */
 const isScreen = (route: string) =>
-  isPlace(route) || route === REPAIR || [SHARED, PUZZLE, OWN.pcb, OWN.plug].some((start) => route.startsWith(start))
+  isPlace(route) || route === REPAIR || route === TODAY || [SHARED, PUZZLE, OWN.pcb, OWN.plug].some((start) => route.startsWith(start))
   || [LEVEL, BREAK].some((start) => route.startsWith(start) && isName(route.slice(start.length)))
   || (route.startsWith(STAR) && names.some((l) => l.star && l.id === route.slice(STAR.length)))
 

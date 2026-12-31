@@ -12,6 +12,7 @@ import { Jumps } from './Jumps'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
 import { ThemePicker } from './ThemePicker'
+import { TodayCard } from './TodayCard'
 
 const COLS = 4
 /** Room for the rounded ends of the rows. */
@@ -93,6 +94,7 @@ export function Home({ done, stars, from, onInfo }: Props) {
       <Jumps won={won} map={board} row={row} />
 
       <main>
+        {done.length > 0 && <TodayCard />}
         <div className="board" ref={board} style={{ height }}>
           {width > 0 && (
             <>
