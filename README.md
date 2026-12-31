@@ -54,6 +54,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![The printed plan of a circuit board for that siren: a picture with all parts, a list of them, and both sides in their true size](docs/plan.png)
 
+![A blinking lamp with wires in the color of their voltage: the coil of the relay and its capacitor are halfway between − and +](docs/voltage.png)
+
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
@@ -70,6 +72,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A circuit board for any circuit.** One button turns whatever is on the free table or breadboard into a task: to build the same on a circuit board of the right size. The page lays out a board of its own first, so there is always a way, and hints lead to it. The finished plan can be printed in its true size, with a list of the parts and holes 2.54 mm apart, as on a real prototyping board.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
+- **Voltage in colors.** One button gives every wire, strip and copper line the color of its voltage, from dark at − to yellow at +. So it can be seen that the color changes only across a part, that an open switch keeps the full voltage, and how a capacitor fills up. The button appears with the chapter about voltage, except where a multimeter has to find the answer.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
 - **A knob that changes the light.** The knob of a potentiometer moves a contact along a resistor. Drag it, tap where it should point, or use the slider below the circuit. Lamps and motors follow while it turns. The contact splits the voltage of the battery, so one knob can also fade from one lamp to another.
@@ -129,6 +132,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
 | `src/ui/sound.ts` | The tones of buzzers and speakers, and the clicks. Browsers allow sound only after a click or a key press. |
+| `src/ui/volts.tsx` | The colors for voltages, and their switch. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |
 | `src/levels/evaluate.ts` | Simulates every goal row, over time where needed, and accepts any design that behaves correctly. |
 | `src/levels/solutions.ts` | A working design for every level. The tests use them, and hints lead to them. |

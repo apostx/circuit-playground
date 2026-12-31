@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { middle, stripCurrents } from '../circuit/board'
-import { COLS, HOLES, holePosition, isStiff, PITCH, STRIPS, stripOf } from '../circuit/holes'
+import { COLS, endNode, HOLE, HOLES, holePosition, isStiff, PITCH, STRIPS, stripOf } from '../circuit/holes'
 import { intake, partSim, type PartSim, type Sim } from '../circuit/simulate'
-import { isPolar, type Circuit, type Part, type PartType, type Point } from '../circuit/types'
+import { isPolar, type Circuit, type Part, type PartType, type Point, type Wire } from '../circuit/types'
 import { BatteryBody, Bulb, ButtonBody, BuzzerBody, CapacitorBody, DiodeBody, formatValue, glow, KnobBody, LedBody, MeterBeside, MotorBody, ResistorBody, SensorBody, Smoke, SpeakerBody, SwitchBody, ThermistorBody, TransistorBody } from '../parts/art'
 import { ChipBody } from '../parts/chip'
 import { DisplayBody } from '../parts/display'
 import { CABLES, Halos, knobFlow } from './CircuitView'
 import { Flow } from './Flow'
+import { metalIn, useVoltColor } from './volts'
 
 /** Half size of the plastic. */
 export const BOARD = { x: 152, y: 152 }
@@ -224,16 +225,18 @@ const CABLE_COLORS: Partial<Record<PartType, [string, string]>> = {
 
 export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, marked = [], meters }: Props) {
   const placed = circuit.parts.map((part) => ({ part, own: partSim(sim, part.id), ...placementOf(part, circuit, meters) }))
+  const paint = useVoltColor(sim)
+  const colorOf = (w: Wire) => paint?.(endNode(w.a)) ?? CABLES[w.color]
   const used = new Set(circuit.parts.flatMap((p) => p.holes ?? []).concat(circuit.wires.flatMap((w) => [w.a.pin, w.b.pin])).map(stripOf))
   const tips = [
     ...circuit.parts.flatMap((p) => p.holes!.map((h, pin) => ({ h, color: CABLE_COLORS[p.type]?.[pin] ?? 'var(--metal)' }))),
-    ...circuit.wires.flatMap((w) => [w.a.pin, w.b.pin].map((h) => ({ h, color: CABLES[w.color] }))),
+    ...circuit.wires.flatMap((w) => [w.a.pin, w.b.pin].map((h) => ({ h, color: colorOf(w) }))),
   ]
   const leadsOf = (list: typeof placed) => list.map(({ part, own, leads }) => <Leads key={part.id} part={part} own={own} leads={leads} />)
   const rail = (y: number, color: string) => <path d={`M-140 ${y}H140`} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
 
   return (
-    <g className={`circuit notranslate breadboard${xray ? ' xray' : ''}`}>
+    <g className={`circuit notranslate breadboard${xray ? ' xray' : ''}${paint ? ' by-volts' : ''}`}>
       <rect className="part-shadow" x={-BOARD.x + 5} y={-BOARD.y + 9} width={2 * BOARD.x} height={2 * BOARD.y} rx="14" />
       <rect className="plastic" x={-BOARD.x} y={-BOARD.y} width={2 * BOARD.x} height={2 * BOARD.y} rx="14" />
       <rect className="trench" x={-BOARD.x + 1.5} y="22" width={2 * BOARD.x - 3} height="16" />
@@ -245,12 +248,13 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
       </g>
       {[1, 5, 10, 14].map((n) => <text key={n} className="column" x={(n - 1 - (COLS - 1) / 2) * PITCH} y="-83">{n}</text>)}
 
-      {xray && [...STRIPS.keys()].map((s) => <rect key={s} className={`strip${used.has(s) ? ' used' : ''}`} {...stripBox(s)} />)}
+      {xray && [...STRIPS.keys()].map((s) => <rect key={s} className={`strip${used.has(s) ? ' used' : ''}`} style={paint && used.has(s) ? { fill: paint(`${HOLE}${s}`) } : undefined} {...stripBox(s)} />)}
       {lit.map((s) => <rect key={s} className="strip lit-strip" {...stripBox(s)} />)}
       <path className="holes" d={HOLE_PATH} />
       {xray && stripCurrents(circuit, sim).map(({ from, to, current }) => {
         const line = straight(holePosition(from), holePosition(to))
-        return <Flow key={`${from}-${to}`} d={line.d} length={line.length} current={current} />
+        const flow = <Flow key={`${from}-${to}`} d={line.d} length={line.length} current={current} />
+        return paint ? <g key={`${from}-${to}`} style={metalIn(paint(`${HOLE}${stripOf(from)}`))}>{flow}</g> : flow
       })}
 
       <Halos parts={circuit.parts} sim={sim} strength={0.9} size={0.62} at={(p) => placed.find((q) => q.part === p)!.light} />
@@ -260,7 +264,7 @@ export function BoardLayers({ circuit, sim, xray, selected, lit = [], badges, ma
         const line = jumperCurve(holePosition(w.a.pin), holePosition(w.b.pin))
         const { current = 0, hot = false } = sim.wires[w.id] ?? {}
         return (
-          <g key={w.id} style={{ '--cable': CABLES[w.color] } as React.CSSProperties} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
+          <g key={w.id} style={paint ? metalIn(colorOf(w)) : ({ '--cable': colorOf(w) } as React.CSSProperties)} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}`}>
             <path className="wire-edge" d={line.d} />
             <path className="wire-core" d={line.d} />
             <Flow d={line.d} length={line.length} current={current} hot={hot} />

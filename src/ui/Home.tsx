@@ -144,7 +144,7 @@ export function Home({ done, stars, from, onInfo }: Props) {
         <section className="catalog" aria-labelledby="parts-title">
           <h2 id="parts-title">{ui.parts}</h2>
           <div className="catalog-row">
-            {([...PART_TYPES, 'wire', 'board', 'pcb'] as InfoTopic[]).map((topic) => (
+            {([...PART_TYPES, 'wire', 'volts', 'board', 'pcb'] as InfoTopic[]).map((topic) => (
               <button key={topic} type="button" onClick={() => onInfo(topic)}>
                 <span className="pair">
                   <MiniTopic topic={topic} view="picture" />

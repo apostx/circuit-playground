@@ -3,6 +3,7 @@ import { IDLE } from '../circuit/simulate'
 import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
 import type { Light, Tone, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
+import { RAMP, rampAt } from './volts'
 import { PartArt, tintClass, type View } from '../parts/art'
 import { Hand } from './Icons'
 
@@ -112,6 +113,34 @@ export function MiniLanes({ tone }: { tone: Tone }) {
   return LANE[tone] && <svg className="mini-strip lanes" viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path className="lane" d="M4 8.5H48M4 15.5H48" /><path className="pitch" d={LANE[tone]} /></svg>
 }
 
+/** A wire in all colors of the scale, and the arrow for a voltage in schematics. */
+export function MiniVolts({ view }: { view: View }) {
+  return (
+    <svg className={`mini notranslate ${view}`} viewBox="-66 -58 132 112" aria-hidden="true">
+      {view === 'picture' ? (
+        <>
+          {RAMP.map((_, i) => <path key={i} d="M-48 22C-20-60 20 70 48-22" fill="none" stroke={rampAt(i / (RAMP.length - 1))} strokeWidth="11" pathLength="100" strokeDasharray={`${100 / RAMP.length} 100`} strokeDashoffset={(-100 * i) / RAMP.length} />)}
+          {[[-48, 22, 0], [48, -22, 1]].map(([x, y, share]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <circle className="pin-ring" r="12" />
+              <circle r="6.5" fill={rampAt(share)} />
+            </g>
+          ))}
+        </>
+      ) : (
+        <>
+          <g stroke="var(--ink)" strokeWidth="3" fill="none">
+            <circle cx="-48" cy="20" r="5" />
+            <circle cx="48" cy="20" r="5" />
+            <path d="M38 8Q0-22-34 5M-38-9L-37 9L-20 8" />
+          </g>
+          <text className="value" y="-22">4.5 V</text>
+        </>
+      )}
+    </svg>
+  )
+}
+
 /** The wire as a tray-sized picture. */
 export function MiniWire({ view }: { view: View }) {
   return (
@@ -196,6 +225,7 @@ export function MiniLines({ apart }: { apart: boolean }) {
 /** The picture for anything that has an explanation. */
 export function MiniTopic({ topic, view }: { topic: InfoTopic; view: View }) {
   if (topic === 'wire') return <MiniWire view={view} />
+  if (topic === 'volts') return <MiniVolts view={view} />
   if (topic === 'board') return <MiniBoard view={view} />
   if (topic === 'pcb') return <MiniPcb view={view} />
   return <Mini type={topic} view={view} light={view === 'picture' ? 'bright' : 'dark'} reading="4.5 V" />

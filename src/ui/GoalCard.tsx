@@ -9,7 +9,7 @@ import { Mini, MiniLines, MiniLanes, MiniStrip, MiniWire } from './Mini'
 export function Mark({ verdict }: { verdict: Verdict | null }) {
   const label = verdict === 'pass' ? ui.passed : verdict === 'fail' ? ui.failed : ''
   return (
-    <span className={`mark ${verdict ?? 'todo'}`} role="img" aria-label={label}>
+    <span className={`mark ${verdict ?? 'todo'}`} {...(label && { role: 'img', 'aria-label': label })}>
       {verdict === 'pass' ? <Check /> : verdict === 'fail' ? <Cross /> : verdict === 'unknown' ? <Question /> : null}
     </span>
   )

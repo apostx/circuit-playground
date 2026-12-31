@@ -82,6 +82,9 @@ export const saveRepairs = (repairs: Repairs) => write('repairs', repairs)
 export const loadSound = () => read('sound') !== false
 export const saveSound = (on: boolean) => write('sound', on)
 
+export const loadVolts = () => read('volts') === true
+export const saveVolts = (on: boolean) => write('volts', on)
+
 export const saveTheme = (theme: string) => write('theme', theme)
 
 export const loadView = (): View => (read('view') === 'schematic' ? 'schematic' : 'picture')

@@ -16,6 +16,7 @@ import { Free } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
 import { Tray } from './Tray'
+import { VoltSwitch, VoltView, useVoltsOn } from './volts'
 import { useHistoryKeys } from './useHistoryKeys'
 import { useSim, type Pace } from './useSim'
 import { Workbench } from './Workbench'
@@ -62,6 +63,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
   const { sim, rate, engine } = useSim(circuit, pace)
   useSound(circuit, sim, pace === 'paused')
   const bench = useRef<BenchHandle>(null)
+  const volts = useVoltsOn()
   useEffect(() => saveCircuit(place, circuit), [place, circuit])
   const undo = () => dispatch({ type: 'undo' })
   const redo = () => dispatch({ type: 'redo' })
@@ -81,10 +83,13 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         </nav>
       </TopBar>
       <section className="stage">
+        <VoltView value={volts}>
         <Workbench
           ref={bench} circuit={circuit} sim={sim} view={view} xray={xray} side={side} onInfo={onInfo} timed={!!engine}
           onEdit={(c) => dispatch({ type: 'edit', circuit: c })} onOperate={(c) => dispatch({ type: 'operate', circuit: c })}
         />
+        </VoltView>
+        <VoltSwitch sim={sim} onInfo={onInfo} />
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         <HistoryButtons

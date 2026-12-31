@@ -131,6 +131,26 @@ test('progress moves to another device', async ({ page }) => {
   expect((await saved(page, 'repairs')).count).toBe(3)
 })
 
+test('wires show their voltage', async ({ page }) => {
+  await page.goto('#play')
+  const cores = page.locator('.stage .wire-core')
+  const colors = () => cores.evaluateAll((all) => all.map((e) => getComputedStyle(e).stroke))
+  const before = await colors()
+  await press(page, '.volts button')
+  // The first time, a card explains it.
+  await expect(page.locator('dialog.info')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.volt-scale')).toContainText('4.5 V')
+  const [plus, , minus] = await colors()
+  expect(plus).not.toBe(before[0])
+  expect(plus).not.toBe(minus)
+  await page.reload()
+  await expect(page.locator('.volts button')).toHaveAttribute('aria-pressed', 'true')
+  await press(page, '.volts button')
+  await expect.poll(colors).toEqual(before)
+  await expect(page.locator('dialog.info')).toHaveCount(0)
+})
+
 test('the workshop has something to repair', async ({ page }) => {
   await remember(page, { done: solved, introduced })
   await page.goto('#repair')
