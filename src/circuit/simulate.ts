@@ -1,5 +1,6 @@
 import { pinsOf } from './geometry'
 import { BATTERY_VOLTS, LAMP_OHMS, solve, type PartReading } from './solver'
+import { ballIn } from './tilt'
 import { DISPLAY, key, RELAY, SEGMENTS, TIMER, type Circuit, type Part, type Terminal } from './types'
 
 /**
@@ -47,6 +48,8 @@ export interface PartSim {
   levels: number[]
   /** Multimeters on Ω: infinite without a path, not a number when something else pushes current. */
   ohms: number
+  /** Tilt switches: where the ball is, from −1 at the bare end to 1 at the contacts. */
+  ball: number
 }
 
 export interface WireSim {
@@ -86,7 +89,7 @@ export const CHIP_MIN_VOLTS = 2
 /** With this base current a transistor passes enough for a lamp. */
 const BASE_FULL_AMPS = 0.0015
 
-export const IDLE: PartSim = { current: 0, volts: 0, light: 0, tone: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], levels: [], ohms: Infinity }
+export const IDLE: PartSim = { current: 0, volts: 0, light: 0, tone: 0, halo: 0, speed: 0, over: false, reversed: false, contact: 0, pulled: false, rattling: false, middle: 0, open: 0, pins: [], segments: [], levels: [], ohms: Infinity, ball: -1 }
 
 export const partSim = (sim: Sim, id: string): PartSim => sim.parts[id] ?? IDLE
 
@@ -181,7 +184,10 @@ export function simulate(circuit: Circuit): Sim {
   const solution = solve(circuit)
   if (!solution.ok) return { status: 'unknown', parts: {}, wires: {} }
   const parts: Sim['parts'] = {}
-  for (const p of circuit.parts) parts[p.id] = burn(readPart(p, solution.parts[p.id], backwardsLimit(circuit)))
+  for (const p of circuit.parts) {
+    parts[p.id] = burn(readPart(p, solution.parts[p.id], backwardsLimit(circuit)))
+    if (p.type === 'tilt') parts[p.id].ball = ballIn(circuit, p)
+  }
   const wires: Sim['wires'] = {}
   for (const w of circuit.wires) wires[w.id] = readWire(solution.wires[w.id] ?? 0)
   return { status: statusOf(circuit, parts), parts, wires, volts: solution.volts }

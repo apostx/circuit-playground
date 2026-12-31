@@ -1,10 +1,11 @@
 import { schematicOf } from '../circuit/board'
 import { shapeOf } from '../circuit/geometry'
 import { netsOf } from '../circuit/pcb'
+import { facingOf } from '../circuit/tilt'
 import { isPolar, type Circuit, type Part } from '../circuit/types'
 
-/** What makes one part as good as another one. How a switch or a knob stands does not matter. */
-const kindOf = ({ type, ohms, uf, tint, fault }: Part) => [type, ohms, uf, tint, !!fault].join()
+/** What makes one part as good as another one. How a switch or a knob stands does not matter, but a tilt switch has to lie the same way. */
+const kindOf = (c: Circuit, part: Part) => [part.type, part.ohms, part.uf, part.tint, !!part.fault, part.type === 'tilt' && facingOf(c, part)].join()
 
 /** The ways a part can be read without changing the circuit: most parts with two legs work either way round. */
 function readings({ type }: Part): number[][] {
@@ -24,7 +25,7 @@ function legsOf(c: Circuit) {
  */
 export function sameCircuit(a: Circuit, b: Circuit): boolean {
   const [here, there] = [legsOf(a), legsOf(b)]
-  const kinds = (c: Circuit) => c.parts.map(kindOf).sort().join(' ')
+  const kinds = (c: Circuit) => c.parts.map((p) => kindOf(c, p)).sort().join(' ')
   if (kinds(a) !== kinds(b)) return false
   const count = (legs: typeof here) => new Set([...legs.values()].flat().filter((net) => net !== null)).size
   if (count(here) !== count(there)) return false
@@ -39,7 +40,7 @@ export function sameCircuit(a: Circuit, b: Circuit): boolean {
     const rest = left.filter((p) => p !== part)
     const legs = here.get(part)!
     for (const partner of [...free]) {
-      if (kindOf(partner) !== kindOf(part)) continue
+      if (kindOf(b, partner) !== kindOf(a, part)) continue
       for (const reading of readings(part)) {
         const others = reading.map((pin) => there.get(partner)![pin])
         const added: number[] = []

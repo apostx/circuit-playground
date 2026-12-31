@@ -2512,6 +2512,69 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: 'Tilt switch',
+    badge: 'tilt',
+    levels: [
+      {
+        id: 'lean-right',
+        title: 'Leaning right',
+        task: 'The lamp lights up on the wrong side. Change that.',
+        learned: 'The ball always rolls to the lower end of its tube. The two contacts are only at one end.',
+        introduces: 'tilt',
+        start: {
+          parts: [part('b1', 'battery', -200, 0, 90), part('f1', 'tilt', 0, -140, 180, { lean: 0 }), part('l1', 'lamp', 200, 0, 90)],
+          wires: wires('b1.0 f1.1', 'f1.0 l1.0', 'l1.1 b1.1'),
+        },
+        stock: { battery: 1, tilt: 1, lamp: 1 },
+        rows: [{ lean: 'left', lamps: ['dark'] }, { lean: 'level', lamps: ['dark'] }, { lean: 'right', lamps: ['lit'] }],
+        hint: { kind: 'part', id: 'f1' },
+      },
+      {
+        id: 'safe-lamp',
+        title: 'Safe lamp',
+        task: 'The lamp must go out when it falls over.',
+        learned: 'While the tube stands upright, the ball rests on the contacts. Heaters turn off in the same way when they fall over.',
+        start: { parts: [part('b1', 'battery', -200, 0, 90), part('l1', 'lamp', 200, 0, 90)], wires: wires('l1.1 b1.1') },
+        stock: { battery: 1, tilt: 1, lamp: 1 },
+        rows: [{ lean: 'level', lamps: ['lit'] }, { lean: 'left', lamps: ['dark'] }, { lean: 'right', lamps: ['dark'] }],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'which-way',
+        title: 'Which way?',
+        task: 'Each side needs its own light.',
+        learned: 'The two tubes point in opposite directions, so only one ball at a time can be on its contacts.',
+        start: board(
+          [part('b1', 'battery', -240, 0, 90), part('l1', 'lamp', 60, 100, 90), part('l2', 'lamp', 220, 100, 90)],
+          ['+1 -1', 'h2 h5', 'h9 h12'],
+          '+5 a5', 'e2 f2', '-5 j5', '+12 a12', 'e9 f9', '-12 j12',
+        ),
+        stock: { battery: 1, tilt: 2, lamp: 2 },
+        rows: [{ lean: 'left', lamps: ['lit', 'dark'] }, { lean: 'level', lamps: ['dark', 'dark'] }, { lean: 'right', lamps: ['dark', 'lit'] }],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'bike-alarm',
+        title: 'Bicycle alarm',
+        task: 'After one touch, it must beep until the key stops it.',
+        learned: 'The ball only gives the first push. Then the relay holds itself, whatever the ball does.',
+        start: {
+          parts: [
+            part('b1', 'battery', -260, 40, 90), part('s1', 'switch', -140, -140, 0, { closed: true }), part('k1', 'relay', 60, -20), part('z1', 'buzzer', 260, 100, 90),
+          ],
+          wires: wires('b1.0 s1.0', 's1.1 k1.2', 'k1.4 z1.0', 'z1.1 b1.1', 'k1.1 b1.1'),
+        },
+        stock: { battery: 1, switch: 1, relay: 1, buzzer: 1, tilt: 1 },
+        rows: [
+          { switches: [true], lean: 'level', buzzers: ['silent'] },
+          { switches: [true], lean: 'left', buzzers: ['loud'] },
+          { switches: [true], lean: 'level', buzzers: ['loud'] },
+          { switches: [false], lean: 'level', buzzers: ['silent'] },
+        ],
+      },
+    ],
+  },
 ]
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)

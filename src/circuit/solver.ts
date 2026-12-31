@@ -1,5 +1,6 @@
 import { pinsOf } from './geometry'
 import { COPPER, endNode, HOLE, pinNode } from './holes'
+import { ballIn } from './tilt'
 import {
   DEFAULT_OHMS, DEFAULT_POTENTIOMETER_OHMS, DEFAULT_UF, DISPLAY, LED_VOLTS, POTENTIOMETER, RELAY, SEGMENTS, TIMER, TINTS, TRANSISTOR, sensorOhms, thermistorOhms, type Circuit, type Part, type Tint,
 } from './types'
@@ -120,7 +121,7 @@ function sidesOf({ ohms = DEFAULT_POTENTIOMETER_OHMS, knob = 0.5 }: Part): [firs
 const seriesOhms = (p: Part) => (p.type === 'buzzer' ? BUZZER_OHMS : p.type === 'diode' ? DIODE_OHMS : LED_SERIES_OHMS)
 export const faradsOf = (p: Part) => (p.uf ?? DEFAULT_UF) * 1e-6
 const glows = (p: Part) => p.type === 'lamp' && !p.out && !p.fault
-const joins = (p: Part) => (p.type === 'switch' || p.type === 'button') && p.closed
+const joins = (c: Circuit, p: Part) => ((p.type === 'switch' || p.type === 'button') && p.closed) || (p.type === 'tilt' && ballIn(c, p) === 1)
 
 /** Lets current through in one direction only, and more of it the higher the voltage. */
 interface Diode {
@@ -288,7 +289,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'thermistor') add(a, b, 1 / thermistorOhms(p))
     else if (p.type === 'motor') add(a, b, 1 / MOTOR_OHMS)
     else if (p.type === 'speaker') add(a, b, 1 / SPEAKER_OHMS)
-    else if (joins(p)) add(a, b, 1 / CONTACT_OHMS)
+    else if (joins(circuit, p)) add(a, b, 1 / CONTACT_OHMS)
     else if (charging(p)) add(a, b, capacitance(p), capacitance(p) * (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
       add(a, b, 1 / COIL_OHMS)
@@ -423,7 +424,7 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
     else if (p.type === 'thermistor') reading.current = v / thermistorOhms(p)
     else if (p.type === 'motor') reading.current = v / MOTOR_OHMS
     else if (p.type === 'speaker') reading.current = v / SPEAKER_OHMS
-    else if (joins(p)) reading.current = v / CONTACT_OHMS
+    else if (joins(circuit, p)) reading.current = v / CONTACT_OHMS
     else if (charging(p)) reading.current = capacitance(p) * (v - (memory!.charge[p.id] ?? 0))
     else if (p.type === 'relay') {
       reading.current = v / COIL_OHMS

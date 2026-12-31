@@ -569,6 +569,13 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   siren: (l) => [more(l.start, [], 'u1.2 r3.0', 'r3.1 u2.4'), more(l.start, [], 'u1.2 r3.1', 'r3.0 u2.4')],
   'star-click-to-tone': (l) => [make(l, [extra('v1', 'potentiometer', { ohms: 10000, knob: 0.5 })].concat([]), 'b1.0 u1.7', 'b1.1 u1.0', 'u1.1 u1.5', 'u1.5 c1.0', 'c1.1 a1.1', 'u1.2 a1.0', 'a1.1 b1.1', 'u1.2 v1.1', 'v1.2 u1.5')],
   'star-first-chip': (l) => [more(l.start, [extra('s1', 'switch', { closed: false })], 'u1.3 s1.0', 's1.1 b1.1')],
+  'lean-right': (l) => [flipPart(l.start, 'f1'), { ...l.start, parts: l.start.parts.map((p) => (p.id === 'f1' ? { ...p, rot: 0 } : p)) }],
+  'safe-lamp': (l) => [make(l, [{ ...extra('f1', 'tilt', { lean: 0 }), y: -140, rot: 90 }], 'l1.1 b1.1', 'b1.0 f1.0', 'f1.1 l1.0'), make(l, [{ ...extra('f1', 'tilt', { lean: 0 }), rot: 90 }], 'b1.0 l1.0', 'l1.1 f1.1', 'f1.0 b1.1')],
+  'which-way': (l) => [
+    { ...l.start, parts: [...l.start.parts, { ...extra('f1', 'tilt', { lean: 0 }), x: 60, y: -120, holes: [hole('c5'), hole('c2')] }, { ...extra('f2', 'tilt', { lean: 0 }), x: 220, y: -120, holes: [hole('c9'), hole('c12')] }] },
+  ],
+  'bike-alarm': (l) => [more(l.start, [{ ...extra('f1', 'tilt', { lean: 0 }), rot: 180 }], 's1.1 f1.0', 'f1.1 k1.0', 'k1.4 k1.0')],
+  'star-safe-lamp': (l) => [{ parts: [...l.start.parts, { ...extra('k1', 'relay'), y: 180 }], wires: wires('b1.0 f1.0', 'f1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.3 l1.0', 'l1.1 b1.1') }],
   'star-one-way-fan': (l) => [
     make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
   ],

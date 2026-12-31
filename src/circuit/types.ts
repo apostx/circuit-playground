@@ -1,4 +1,4 @@
-export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'speaker' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
+export type PartType = 'battery' | 'lamp' | 'switch' | 'button' | 'tilt' | 'resistor' | 'potentiometer' | 'sensor' | 'thermistor' | 'diode' | 'led' | 'display' | 'buzzer' | 'speaker' | 'motor' | 'capacitor' | 'relay' | 'transistor' | 'timer' | 'meter'
 /** The colors of LEDs. */
 export type Tint = 'red' | 'yellow' | 'green' | 'blue'
 export type Rotation = 0 | 90 | 180 | 270
@@ -25,6 +25,8 @@ export interface Part {
   shine?: number
   /** Heat sensors only: how hot it is, from 0 at 0 °C to 1 at 100 °C. */
   heat?: number
+  /** Tilt switches only: how far everything leans, from −1 for a quarter turn to the left to 1 for one to the right. */
+  lean?: number
   /** LEDs only. Without a color they are red. */
   tint?: Tint
   /** Capacitors only, in microfarads. */
@@ -80,7 +82,7 @@ export interface Point {
   y: number
 }
 
-export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'speaker', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
+export const PART_TYPES: PartType[] = ['battery', 'lamp', 'switch', 'button', 'tilt', 'resistor', 'potentiometer', 'sensor', 'thermistor', 'diode', 'led', 'display', 'buzzer', 'speaker', 'motor', 'capacitor', 'relay', 'transistor', 'timer', 'meter']
 /** Relays do not fit the holes of a breadboard. */
 export const BOARD_PARTS: PartType[] = PART_TYPES.filter((t) => t !== 'relay')
 export const RESISTOR_VALUES = [10, 22, 47, 100, 220, 470, 1000, 2200, 4700, 10000]

@@ -30,7 +30,7 @@ const TRIES = 40
 const pick = <T>(items: T[], roll: Roll): T | undefined => (items.length > 0 ? items[roll(items.length)] : undefined)
 
 const flipped: Fault = (c, roll) => {
-  const part = pick(c.parts.filter((p) => isPolar(p.type) && p.type !== 'meter' && !(c.pcb && p.type === 'battery')), roll)
+  const part = pick(c.parts.filter((p) => (isPolar(p.type) || p.type === 'tilt') && p.type !== 'meter' && !(c.pcb && p.type === 'battery')), roll)
   return part ? flipPart(c, part.id) : null
 }
 
@@ -127,7 +127,7 @@ function arrange(level: Level, c: Circuit): Circuit {
     let best = part
     let least = Infinity
     for (const table of TABLES) {
-      for (let x = -table.x; x <= table.x; x += GRID) for (let y = -table.y; y <= table.y; y += GRID) for (const rot of [0, 90, 180, 270] as const) {
+      for (let x = -table.x; x <= table.x; x += GRID) for (let y = -table.y; y <= table.y; y += GRID) for (const rot of part.type === 'tilt' ? [part.rot] : ([0, 90, 180, 270] as const)) {
         const here = { ...part, x, y, rot }
         const far = ends.reduce((sum, { pin, to }) => sum + (pinPosition(here, pin).x - to.x) ** 2 + (pinPosition(here, pin).y - to.y) ** 2, 0)
         if (far >= least || parts.some((p) => tooClose(here, p))) continue

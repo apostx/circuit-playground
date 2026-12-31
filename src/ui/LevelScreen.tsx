@@ -17,6 +17,7 @@ import { AdviceText } from './AdviceText'
 import type { BenchHandle } from './Bench'
 import { boardRegion } from './BoardBench'
 import { Confetti } from './Confetti'
+import { useDeviceLean } from './deviceLean'
 import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
 import { Play, Point, Send } from './Icons'
@@ -174,7 +175,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     // On a breadboard it takes longer to find out what is wrong, so that waits until somebody asks.
     const off = report.layout && circuit.board && !report.passed ? compareWith(circuit, level.plan!) : null
     if (report.layout) {
-      setMarks((m) => [...m, ...(off ? [off.missing || off.loose ? 'fail' : 'pass', off.joined ? 'fail' : 'pass'] as const : [report.layout!.connected, report.layout!.apart])])
+      setMarks((m) => [...m, ...(off ? [off.missing || off.loose || off.facing ? 'fail' : 'pass', off.joined ? 'fail' : 'pass'] as const : [report.layout!.connected, report.layout!.apart])])
       await wait(300)
       if (!alive()) return
     }
@@ -187,7 +188,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       setWon(isLast)
       onDone(level.id, circuit)
     } else {
-      const failure = off ? { row: Number(off.joined), reason: off.joined ? 'joined' as const : off.missing ? 'missing' as const : 'loose' as const } : report.failure ?? { row: 0, reason: 'unknown' as const }
+      const failure = off ? { row: Number(off.joined), reason: off.joined ? 'joined' as const : off.missing ? 'missing' as const : off.loose ? 'loose' as const : 'facing' as const } : report.failure ?? { row: 0, reason: 'unknown' as const }
       setActive(failure.row)
       setReason(failure.reason)
       setPhase('failed')
@@ -217,6 +218,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     stop()
     dispatch({ type: 'operate', circuit: c })
   }
+  useDeviceLean(circuit, operate, phase !== 'idle')
   /** On small phones the page scrolls. The whole bench is at its end. */
   const showBench = () => requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }))
   const add = (type: PartType) => {

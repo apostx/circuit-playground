@@ -351,6 +351,48 @@ export function KnobBody({ part, sim, flow, base }: { part: Part; sim: PartSim; 
   )
 }
 
+function TiltPicture({ part, sim, upright, flow }: Inner) {
+  return (
+    <>
+      <Plate>
+        <path d="M-50 0H-40M40 0H50" stroke={v('copper')} strokeWidth="6" />
+        {flow}
+      </Plate>
+      <TiltBody sim={sim} />
+      <g className="around" transform={`translate(-31 -24) ${upright}`}><Leaning lean={part.lean!} /></g>
+    </>
+  )
+}
+
+/** A glass tube with two pins at one end. When it leans that way, the ball rolls down and connects them. */
+export function TiltBody({ sim }: { sim: PartSim }) {
+  return (
+    <>
+      <rect x="-41" y="-15" width="82" height="30" rx="15" fill={v('glass')} stroke={v('filament-off')} strokeWidth="2.5" />
+      <path d="M-41 0H-30L-26 11H30L34 7" stroke={v('copper')} strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M41 0H36L34-7H27" stroke={v('copper')} strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="ball" style={{ transform: `translateX(${(24 * sim.ball).toFixed(1)}px)` }}>
+        <circle r="10" fill="#8f97a8" />
+        <circle cx="-3" cy="-3.5" r="3.4" fill="#fff" opacity=".8" />
+      </g>
+    </>
+  )
+}
+
+/** Something that stands on the ground, or leans to one side. */
+export function Leaning({ lean }: { lean: number }) {
+  return (
+    <>
+      <circle r="13.5" fill="#bfe4ff" />
+      <path d="M-12.2 6A13.5 13.5 0 0 0 12.2 6Z" fill="#5db56a" />
+      <g className="leaning" style={{ transform: `rotate(${(90 * lean).toFixed(0)}deg)`, transformOrigin: `${lean > 0 ? 5 : lean < 0 ? -5 : 0}px 6px` }}>
+        <rect x="-5" y="-7" width="10" height="13" rx="2" fill="#ff6b4a" />
+        <path d="M-2-3.5H2" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    </>
+  )
+}
+
 function SensorPicture({ part, upright, flow }: Inner) {
   return (
     <>
@@ -808,6 +850,23 @@ function SwitchSymbol({ part, flow }: Inner) {
   )
 }
 
+function TiltSymbol({ part, sim, upright, flow }: Inner) {
+  const closed = sim.ball === 1
+  return (
+    <>
+      <g {...line}>
+        <path d="M-60 0H-40" />
+        <path d="M40 0H60" />
+        <rect x="-40" y="-15" width="80" height="30" rx="15" fill={PAPER} />
+        <path d="M-40 0H-32L-28 9H30M40 0H36L33-9H26" strokeWidth="2.5" />
+        <circle className="ball" r="8" fill={closed ? INK : PAPER} style={{ transform: `translateX(${(25 * sim.ball).toFixed(1)}px)` }} />
+      </g>
+      {flow}
+      <g transform={`translate(-31 -34) ${upright}`}><Leaning lean={part.lean!} /></g>
+    </>
+  )
+}
+
 function ButtonSymbol({ part, flow }: Inner) {
   return (
     <>
@@ -1095,11 +1154,11 @@ function MeterSymbol({ part, sim, upright, flow }: Inner) {
 }
 
 const PICTURE = {
-  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, speaker: SpeakerPicture, motor: MotorPicture,
+  battery: BatteryPicture, lamp: LampPicture, switch: SwitchPicture, button: ButtonPicture, tilt: TiltPicture, resistor: ResistorPicture, potentiometer: PotentiometerPicture, sensor: SensorPicture, thermistor: ThermistorPicture, diode: DiodePicture, led: LedPicture, display: DisplayPicture, buzzer: BuzzerPicture, speaker: SpeakerPicture, motor: MotorPicture,
   capacitor: CapacitorPicture, relay: RelayPicture, transistor: TransistorPicture, timer: TimerPicture, meter: MeterPicture,
 }
 const SYMBOL = {
-  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, speaker: SpeakerSymbol, motor: MotorSymbol,
+  battery: BatterySymbol, lamp: LampSymbol, switch: SwitchSymbol, button: ButtonSymbol, tilt: TiltSymbol, resistor: ResistorSymbol, potentiometer: PotentiometerSymbol, sensor: SensorSymbol, thermistor: ThermistorSymbol, diode: DiodeSymbol, led: LedSymbol, display: DisplaySymbol, buzzer: BuzzerSymbol, speaker: SpeakerSymbol, motor: MotorSymbol,
   capacitor: CapacitorSymbol, relay: RelaySymbol, transistor: TransistorSymbol, timer: TimerSymbol, meter: MeterSymbol,
 }
 

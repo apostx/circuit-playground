@@ -237,6 +237,7 @@ const FOOTPRINTS: Partial<Record<PartType, Footprint>> = {
   lamp: inLine(4, 1.05),
   switch: inLine(4, 0.7),
   button: inLine(4, 0.95),
+  tilt: inLine(4, 0.7),
   resistor: inLine(4, 0.7),
   sensor: inLine(4, 0.95),
   thermistor: inLine(4, 0.95),

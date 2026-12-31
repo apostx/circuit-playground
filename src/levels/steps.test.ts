@@ -57,7 +57,7 @@ describe('hints', () => {
   }
 
   // Whatever somebody has built, and whatever they do to its board, the hints lead to an end.
-  const own = [...examples.map((e) => ({ name: e.title, circuit: e.circuit })), ...['siren', 'three-notes', 'stairway-light', 'two-digits', 'nine-volts'].map((id) => ({ name: id, circuit: solutions[id](levels.find((l) => l.id === id)!)[0] }))]
+  const own = [...examples.map((e) => ({ name: e.title, circuit: e.circuit })), ...['siren', 'three-notes', 'stairway-light', 'two-digits', 'nine-volts', 'safe-lamp', 'which-way', 'bike-alarm'].map((id) => ({ name: id, circuit: solutions[id](levels.find((l) => l.id === id)!)[0] }))]
   for (const { name, circuit } of own) {
     for (const kind of ['plug', 'pcb'] as const) {
       const level = ownLevel(circuit, kind)

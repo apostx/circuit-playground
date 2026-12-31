@@ -195,6 +195,27 @@ test('wires show their voltage', async ({ page }) => {
   await expect(page.locator('dialog.info')).toHaveCount(0)
 })
 
+test('everything leans with the phone', async ({ page }) => {
+  test.skip(!test.info().project.use.hasTouch, 'Nobody leans a desktop computer.')
+  await remember(page, { introduced })
+  await page.goto('#level-lean-right')
+  const { x, y, width, height } = (await page.locator('.stage [role="button"][aria-label^="Tilt switch"]').first().boundingBox())!
+  await page.touchscreen.tap(x + width / 2, y + height / 2)
+  const follow = page.getByRole('button', { name: 'Lean this device instead' })
+  await follow.tap()
+  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  const lean = (gamma: number) => page.evaluate((gamma) => dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 0, gamma })), gamma)
+  const now = async () => (await saved(page, 'circuit:lean-right')).parts.find((p: { type: string }) => p.type === 'tilt').lean
+  await expect.poll(async () => (await lean(-40), now())).toBeLessThan(-0.6)
+  // In this level, the lamp lights up on the wrong side.
+  await expect(page.locator('.status')).toHaveClass(/closed/)
+  await expect.poll(async () => (await lean(40), now())).toBeGreaterThan(0.6)
+  await expect(page.locator('.status')).toHaveClass(/open/)
+  await follow.tap()
+  await lean(-40)
+  expect(await now()).toBeGreaterThan(0.6)
+})
+
 test('the workshop has something to repair', async ({ page }) => {
   await remember(page, { done: solved, introduced })
   await page.goto('#repair')

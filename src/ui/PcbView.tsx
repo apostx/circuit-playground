@@ -106,7 +106,7 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
     case 'relay':
       return { body: mid, half: { x: 34, y: 34 }, light: mid, angle, leads: legs(0) }
     default:
-      return { body: mid, half: upright ? { x: 14, y: 24 } : { x: 24, y: 14 }, light: mid, angle, leads: legs(part.type === 'switch' ? 24 : 20) }
+      return { body: mid, half: upright ? { x: 14, y: 24 } : { x: 24, y: 14 }, light: mid, angle, leads: legs(part.type === 'switch' || part.type === 'tilt' ? 24 : 20) }
   }
 }
 

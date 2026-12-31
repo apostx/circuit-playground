@@ -42,8 +42,8 @@ describe('the same circuit', () => {
 it('tells what is wrong with a breadboard', () => {
   const loop: Circuit = { parts: [parts[0], parts[4]], wires: wires('b1.0 l1.0', 'l1.1 b1.1') }
   const plugged = (...jumpers: string[]) => board(loop.parts, ['+1 -1', 'c4 c8'], ...jumpers)
-  expect(compareWith(plugged('+4 a4', '-8 a8'), loop)).toEqual({ missing: false, loose: false, joined: false })
-  expect(compareWith(plugged('+4 a4'), loop)).toEqual({ missing: false, loose: true, joined: false })
+  expect(compareWith(plugged('+4 a4', '-8 a8'), loop)).toEqual({ missing: false, loose: false, joined: false, facing: false })
+  expect(compareWith(plugged('+4 a4'), loop)).toEqual({ missing: false, loose: true, joined: false, facing: false })
   expect(compareWith(plugged('+4 a4', '-8 a8', 'b4 b8'), loop)).toMatchObject({ joined: true })
   expect(compareWith({ ...plugged(), parts: [plugged().parts[0]] }, loop)).toMatchObject({ missing: true })
 })

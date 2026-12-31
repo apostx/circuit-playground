@@ -4,6 +4,7 @@ import { shapeOf, terminalPosition } from '../circuit/geometry'
 import { groups } from '../circuit/groups'
 import { covered, end, endNode, HOLE, holePosition, isStiff, pinNode, plugged, STRIPS, type Lead } from '../circuit/holes'
 import { addToPcb, canStand, canTouch, checkPcb, cut, draw, etch, extend, hasMetal, middleOf, moveOnPcb, netsOf, positionOf, runsOf, turnOf, turnOnPcb, type Check, type Rat, type Side } from '../circuit/pcb'
+import { facingOf } from '../circuit/tilt'
 import { isPolar, key, type Circuit, type Part, type PartType, type Point, type Terminal, type Wire } from '../circuit/types'
 import { boardFor, type Clear } from './boarding'
 import { stockLeft, type Level } from './levels'
@@ -47,8 +48,12 @@ const stepsBetween = (part: Part, wanted: Part): number => {
 }
 
 /** What is left to do on a part itself, once everything is connected. */
-function adjust(level: Level, pairs: [now: Part, wanted: Part][]): Step | null {
+function adjust(level: Level, pairs: [now: Part, wanted: Part][], c: Circuit, design: Circuit): Step | null {
   for (const [now, wanted] of pairs) {
+    const turn = now.type === 'tilt' ? (facingOf(design, wanted) - facingOf(c, now) + 360) % 360 : 0
+    // Turned around, a tilt switch keeps its connections. On a board, its legs would need other holes for a quarter turn.
+    if (turn === 180 && !c.pcb) return { kind: 'flip', part: now.id }
+    if (turn !== 0) return { kind: c.board || c.pcb ? 'remove' : 'turn', part: now.id }
     if (now.type === 'meter' && now.mode !== wanted.mode) return { kind: 'mode', part: now.id, mode: wanted.mode! }
     const steps = stepsBetween(now, wanted)
     if (steps !== 0) return { kind: 'value', part: now.id, by: steps > 0 ? 1 : -1 }
@@ -244,7 +249,7 @@ function fitTo(c: Circuit, metal: Metal, wanted: Circuit): Fit {
     const absent = missing.flatMap((p) => turnsOf(wanted, p)[0].pins.map((pin) => nets.get(`${p.id}.${pin}`)!))
     const fixed = missing.length + [...roles].reduce((sum, [id, role]) => {
       const now = c.parts.find((p) => p.id === id)!
-      return sum + Math.abs(stepsBetween(now, role)) + Number(now.mode !== role.mode) + (id === role.id ? 0 : 0.01)
+        return sum + Math.abs(stepsBetween(now, role)) + Number(now.mode !== role.mode) + (now.type === 'tilt' && facingOf(c, now) !== facingOf(wanted, role) ? 0.6 : 0) + (id === role.id ? 0 : 0.01)
     }, 0)
     return (turns: Map<string, Turn>): Fit => {
       const labels = new Map([...roles].flatMap(([id, role]) => turns.get(id)!.pins.map((pin, i): [string, number] => [`${id}.${i}`, nets.get(`${role.id}.${pin}`)!])))
@@ -318,9 +323,12 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
     const lead: Lead = { part, pin }
     const from = c.parts.find((p) => p.id === part)!.holes![pin]
     const stands = !isBeside(c.parts.find((p) => p.id === part)!.type)
+    // A tilt switch has to stay flat, or upright, as it is in the solution.
+    const role = fit.roles.get(part)
+    const lies = (to: number) => role?.type !== 'tilt' || facingOf(c, plug(c, lead, to).parts.find((p) => p.id === part)!) % 180 === role.rot % 180
     const effort = (to: number) => reach(from, to) + (stands ? crowded(plug(c, lead, to), part) : -NEW_WIRE)
     return [...strips].flatMap((strip) => {
-      const to = lowest(freeIn(strip).filter((h) => canPlug(c, lead, h)), effort)
+      const to = lowest(freeIn(strip).filter((h) => canPlug(c, lead, h) && lies(h)), effort)
       return to === null ? [] : [{ step: { kind: 'plug' as const, lead, from, to }, cost: after(metalOf(plug(c, lead, to))), far: effort(to) }]
     })
   }
@@ -373,7 +381,7 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
     const way = lowest(ways.filter((w) => w.cost < state.cost), (w) => w.far)
     if (way) return way.step
   }
-  const left = adjust(level, [...fit.roles].map(([id, role]) => [c.parts.find((p) => p.id === id)!, role]))
+  const left = adjust(level, [...fit.roles].map(([id, role]) => [c.parts.find((p) => p.id === id)!, role]), c, wanted)
   if (left) return left
   // Everything is in place, so whatever goes wrong comes from something that does not belong here.
   const wired = new Set([...metal.wires.flatMap((w) => [w.a, w.b])])
@@ -391,6 +399,8 @@ const sameWire = (a: Wire, b: Wire) => endsOf(a) === endsOf(b)
 function stepOnOwnBoard(level: Level, c: Circuit, isClear: (hole: number) => boolean, clear: Clear): Step | null {
   const plan = level.plan!
   if (sameCircuit(c, plan)) return null
+  const lying = c.parts.find((p) => p.type === 'tilt' && !plan.parts.some((q) => q.type === 'tilt' && facingOf(plan, q) === facingOf(c, p)))
+  if (lying) return { kind: plan.parts.some((q) => q.type === 'tilt' && Math.abs(facingOf(plan, q) - facingOf(c, lying)) === 180) ? 'flip' : 'remove', part: lying.id }
   const metal = metalOf(c)
   const { labels, absent, roles, turns } = fitTo(c, metal, plan)
   const { misfits, wrong, extra } = weigh(metal, labels, absent)
@@ -434,13 +444,14 @@ function stepOnOwnBoard(level: Level, c: Circuit, isClear: (hole: number) => boo
 }
 
 /** Compares a breadboard with its schematic: whether something is missing, and whether something is connected that must stay apart. */
-export function compareWith(c: Circuit, plan: Circuit): { missing: boolean; loose: boolean; joined: boolean } {
+export function compareWith(c: Circuit, plan: Circuit): { missing: boolean; loose: boolean; joined: boolean; facing: boolean } {
   const metal = metalOf(c)
-  const { labels, absent, missing, turns } = fitTo(c, metal, plan)
+  const { labels, absent, missing, turns, roles } = fitTo(c, metal, plan)
   const { misfits, wrong, extra, islands } = weigh(metal, labels, absent)
   return {
     missing: missing.length > 0, loose: [...islands.values()].some((pieces) => pieces.length > 1),
     joined: misfits.length + wrong.length + extra.length > 0 || [...turns.values()].some((t) => t.by),
+    facing: c.parts.some((p) => p.type === 'tilt' && roles.has(p.id) && facingOf(c, p) !== facingOf(plan, roles.get(p.id)!)),
   }
 }
 
@@ -536,6 +547,13 @@ function stepOnPcb(level: Level, c: Circuit): Step | null {
     return makeRoom(movable, fits) ?? (astray ? settle(c, astray.id)?.step ?? { kind: 'remove', part: astray.id } : { kind: 'take', type: absent.type })
   }
 
+  const lying = c.parts.find((p) => p.type === 'tilt' && facingOf(c, p) !== facingOf(design, design.parts.find((q) => q.id === p.id) ?? p))
+  if (lying) {
+    const wanted = facingOf(design, design.parts.find((q) => q.id === lying.id)!)
+    const turns = [1, 2, 3].reduce<Circuit[]>((list) => [...list, turnOnPcb(list.at(-1) ?? c, lying.id)], [])
+    return { kind: turns.some((next) => facingOf(next, next.parts.find((p) => p.id === lying.id)!) === wanted) ? 'turn' : 'remove', part: lying.id }
+  }
+
   const crack = runsOf(c).find((r) => r.pieces.some((piece) => b.cracks?.includes(piece)))
   if (crack) return { kind: 'draw', side: crack.side, path: crack.points, again: true }
 
@@ -587,7 +605,7 @@ function stepOnPcb(level: Level, c: Circuit): Step | null {
       if (to !== null) return { kind: 'touch', part: meter.id, pin, to }
     }
   }
-  return adjust(level, c.parts.flatMap((p) => design.parts.filter((q) => q.id === p.id).map((q): [Part, Part] => [p, q])))
+  return adjust(level, c.parts.flatMap((p) => design.parts.filter((q) => q.id === p.id).map((q): [Part, Part] => [p, q])), c, design)
 }
 
 /**

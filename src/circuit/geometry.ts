@@ -38,6 +38,7 @@ const SHAPES: Record<PartType, Shape> = {
   lamp: TWO_PINS,
   switch: TWO_PINS,
   button: TWO_PINS,
+  tilt: TWO_PINS,
   resistor: TWO_PINS,
   // The resistor lies between the ends on both sides, and the contact that the knob moves leaves at the bottom.
   potentiometer: {
