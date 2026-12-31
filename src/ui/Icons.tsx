@@ -53,6 +53,7 @@ export const ToCopper = icon(<><path d="M12.5 5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2
 export const Voltage = icon(<path d="M5 4.5l7 14 7-14" strokeWidth="3" />)
 export const LeanLeft = icon(<><path d="M3 20h18" /><path d="M6 15.5L12.5 4l6 3.5L12 19z" transform="rotate(-8 12 12)" /></>)
 export const LeanRight = icon(<><path d="M3 20h18" /><path d="M18 15.5L11.5 4l-6 3.5L12 19z" transform="rotate(8 12 12)" /></>)
+export const Frame = icon(<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />)
 export const Tidy = icon(<><rect x="3.5" y="3.5" width="6" height="6" rx="1.5" /><rect x="14.5" y="14.5" width="6" height="6" rx="1.5" /><path d="M9.5 6.5h8v8M14.5 17.5h-8v-8" /></>)
 export const Fork = icon(<><path d="M12 20.5v-5.5C12 11.5 6 11.5 6 6M12 15c0-3.5 6-3.5 6-9" /><path d="M3 8.5L6 5l3 3.5M15 8.5L18 5l3 3.5" /></>)
 export const Phone = icon(<><rect x="7.5" y="3" width="9" height="16" rx="2" transform="rotate(18 12 11)" /><path d="M3.5 12a8.5 8.5 0 0 0 3 8M20.5 11a8.5 8.5 0 0 0-3-8" strokeWidth="1.8" /></>)

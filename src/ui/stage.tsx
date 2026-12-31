@@ -8,7 +8,7 @@ import { setLean } from '../circuit/tilt'
 import { isPolar, SEGMENTS, SIGNS, type Circuit, type Part, type Tint, type Point } from '../circuit/types'
 import { leanText, showsText, ui } from '../texts'
 import { formatValue, tintClass, type View } from '../parts/art'
-import { Flame, Flip, LeanLeft, LeanRight, Phone, Minus, Moon, Plus, Snow, Sun, Unscrew } from './Icons'
+import { Flame, Flip, Frame, LeanLeft, LeanRight, Minus, Moon, Phone, Plus, Snow, Sun, Unscrew } from './Icons'
 import { canFollow, followDevice, useFollowing } from './deviceLean'
 
 const MAX_SCALE = 1.7
@@ -103,6 +103,10 @@ export function useSize(box: RefObject<HTMLDivElement | null>): Size {
 /** Where the last tap ended. */
 const tapped = { x: -1, y: -1 }
 if (typeof addEventListener === 'function') addEventListener('pointerup', (e) => Object.assign(tapped, { x: e.clientX, y: e.clientY }), true)
+
+/** The way back from an enlarged bench. */
+export const ShowAll = ({ onClick }: { onClick: () => void }) =>
+  <button type="button" className="round show-all" aria-label={ui.showAll} title={ui.showAll} onClick={onClick}><Frame /></button>
 
 /** The tools for whatever is selected. When they appear right where somebody has just tapped, a second quick tap goes through them. */
 export function Toolbar({ children }: { children: ReactNode }) {

@@ -22,6 +22,7 @@ export const ui = {
   next: 'Next level',
   otherWay: 'Another way',
   tidy: 'Tidy up',
+  showAll: 'Show everything',
   isTidy: 'This is tidy already.',
   yours: 'Yours',
   alsoWorks: 'This works, too.',

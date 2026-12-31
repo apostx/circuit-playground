@@ -147,6 +147,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .volt-scale i { width: 72px; height: 12px; border-radius: 6px; }
 /* What somebody has to read or press right now comes first. */
 .stage:has(.toolbar, .reason, .advice, .win) > :is(.volts, .tidy) { visibility: hidden; }
+.show-all { position: absolute; right: 14px; top: 68px; z-index: 1; }
 .tidy { position: absolute; left: calc(var(--inset) + 68px); bottom: 14px; z-index: 1; }
 .stage:has(.volt-scale) > .tidy { left: calc(var(--inset) + 228px); }
 /* On phones a board needs all the room, and the order of the colors is known from the card. */

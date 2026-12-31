@@ -12,9 +12,10 @@ import { onKnob, turnTowards } from '../parts/knob'
 import { FIRM, LOOSE, PullHand, TapHand } from './Bench'
 import { BOARD, BoardLayers, jumperCurve, METER_ROOM, placementOf, toPicture, type MeterSide } from './BoardView'
 import { Question, Rotate, Trash } from './Icons'
-import { Backdrop, fit, isShown, PartTools, stateOf, Tool, Toolbar, useSize } from './stage'
+import { Backdrop, fit, isShown, PartTools, ShowAll, stateOf, Tool, Toolbar, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
+import { useZoom } from './useZoom'
 import { usePress } from './usePress'
 import type { WorkbenchProps } from './Workbench'
 
@@ -42,7 +43,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
   const measures = [circuit, plan].some((c) => c?.parts.some((p) => p.type === 'meter'))
-  const { scale, viewBox, meters } = useMemo(() => {
+  const whole = useMemo(() => {
     // On small screens large holes matter more than keeping the last rows clear of the toolbar.
     const place = (meters?: MeterSide) => {
       const region = boardRegion(meters)
@@ -55,6 +56,8 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     return below.scale > right.scale ? below : right
   }, [size, timed, measures])
   const [gesture, now, setGesture] = useGesture<Gesture>()
+  const { meters } = whole
+  const { scale, viewBox, zoomed, showAll } = useZoom(svg, whole, () => now.current !== null, () => (finger.release(), setGesture(null)))
   const [pending, setPending] = useState<Held | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [hover, setHover] = useState<number | null>(null)
@@ -106,6 +109,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     },
     add: (type, holes) => place(type, undefined, holes),
     rest() {
+      showAll()
       setPending(null)
       setSelected(null)
     },
@@ -377,6 +381,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
           />
         </g>
       </svg>
+      {zoomed && <ShowAll onClick={showAll} />}
       <p className="unseen" role="status">{hover === cursor ? `${holeName(cursor)} ${contents(cursor)}` : ''}</p>
 
       {!gesture && selectedPart && (
