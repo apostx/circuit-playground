@@ -595,6 +595,17 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
     more(l.start, [extra('y1', 'solar', { shine: 1 })], 't1.1 y1.1', 'y1.0 t1.2'),
     make(l, [extra('y1', 'solar', { shine: 1 })], 'b1.0 r1.0', 'r1.1 y1.0', 'y1.1 t1.1', 'b1.0 r2.0', 'r2.1 d1.0', 'd1.1 t1.0', 't1.2 b1.1'),
   ],
+  'slow-fill': (l) => [
+    make(l, [extra('r2', 'resistor', { ohms: 220 })], 'b1.0 s1.0', 's1.1 r1.0', 'r1.1 r2.0', 'r2.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
+    make(l, [extra('r2', 'resistor', { ohms: 220 })], 'b1.0 s1.0', 's1.1 r1.0', 'r1.1 c1.0', 'c1.1 r2.0', 'r2.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1'),
+  ],
+  'up-and-down': (l) => [more(l.start, [extra('r2', 'resistor', { ohms: 220 })], 'c1.0 r2.0', 'r2.1 c1.1')],
+  'falling-current': (l) => [
+    make({ ...l, start: setMode(l.start, 'm1', 'A') }, [], 'b1.0 s1.0', 's1.1 r1.0', 'r1.1 m1.0', 'm1.1 c1.0', 'c1.1 b1.1'),
+    make({ ...l, start: setMode(l.start, 'm1', 'A') }, [], 'b1.0 s1.0', 's1.1 r1.0', 'r1.1 c1.0', 'c1.1 m1.0', 'm1.1 b1.1'),
+  ],
+  'slow-zigzag': (l) => [more(l.start, [extra('c2', 'capacitor', { uf: 4700 })], 'c1.0 c2.0', 'c2.1 c1.1')],
+  'star-slow-fill': (l) => [make(l, [], 'b1.0 s1.0', 's1.1 r1.0', 's1.1 r2.0', 'r1.1 c1.0', 'r2.1 c1.0', 'c1.1 b1.1', 'c1.0 m1.0', 'c1.1 m1.1')],
   'star-saved-sun': (l) => [
     make(l, [extra('r2', 'resistor', { ohms: 220 })], 'y1.0 g1.0', 'g1.1 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 y1.0', 'c1.1 y1.1', 'y1.0 r2.0', 'r2.1 y1.1'),
     make(l, [], 'y1.0 g1.0', 'g1.1 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 y1.0', 'c1.1 y1.1'),

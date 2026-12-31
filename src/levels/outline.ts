@@ -233,6 +233,12 @@ export const outline: { title: string; badge: string; levels: LevelName[] }[] = 
     { id: 'saved-sun', title: 'Saved sunshine', star: true },
     { id: 'garden-light', title: 'Garden light' },
   ] },
+  { title: 'Curves', badge: '~', levels: [
+    { id: 'slow-fill', title: 'Slower filling', star: true },
+    { id: 'up-and-down', title: 'Up and down' },
+    { id: 'falling-current', title: 'Falling current' },
+    { id: 'slow-zigzag', title: 'Slower zigzag' },
+  ] },
 ]
 
 export const names = outline.flatMap((c) => c.levels)

@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { TAPE_SECONDS, type Engine } from '../circuit/engine'
 import { recorded } from '../circuit/meter'
 import type { Circuit } from '../circuit/types'
+import type { Bend, Zigzag } from '../levels/curve'
 import { laneOf, LANES } from '../levels/evaluate'
 import { ui } from '../texts'
 import { glow, tintClass } from '../parts/art'
@@ -17,6 +19,8 @@ interface Props {
   badges?: Record<string, number>
   pace: Pace
   onPace: (pace: Pace) => void
+  /** The goal that belongs to the present state of the circuit. */
+  goal?: { row: number; curves: (Bend | Zigzag)[]; seconds: number }
 }
 
 /** The height of a tone on the tape: a third for each lane, from a hum to a whistle. */
@@ -28,9 +32,13 @@ function pitch(hz: number) {
 }
 
 /** Records every light, every buzzer and every speaker, like paper running under a pen, next to the controls for time itself. */
-export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
+export function TimeBar({ engine, circuit, badges, pace, onPace, goal }: Props) {
   const { samples, lights, time } = engine
   const measuring = recorded(circuit)
+  // Every state of the circuit begins its curve anew, and so does a new clock.
+  const since = useRef<{ engine: Engine; row?: number; at: number }>({ engine, row: goal?.row, at: time })
+  if (since.current.engine !== engine || since.current.row !== goal?.row) since.current = { engine, row: goal?.row, at: time }
+  const aim = goal && { goal: goal.curves[0], since: since.current.at, seconds: goal.seconds }
   const lit = lights.length <= 3 - measuring.length ? lights : []
   const x = (t: number) => ((WIDTH * (t - time)) / TAPE_SECONDS + WIDTH).toFixed(1)
 
@@ -38,7 +46,7 @@ export function TimeBar({ engine, circuit, badges, pace, onPace }: Props) {
     <div className={`time curves-${measuring.length}`}>
       {lit.length + measuring.length > 0 && (
         <div className="tapes" role="img" aria-label={ui.tape}>
-          {measuring.map((meter) => <Curve key={meter.id} engine={engine} meter={meter} badge={badges?.[meter.id]} />)}
+          {measuring.map((meter) => <Curve key={meter.id} engine={engine} meter={meter} badge={badges?.[meter.id]} aim={aim} />)}
           {lit.map((id, i) => {
             const seen = samples.filter((s) => s.t >= time - TAPE_SECONDS)
             const top = seen.map((s) => `L${x(s.t)} ${(HEIGHT - 2 - Math.min(1, glow(s.light[i] ?? 0)) * (HEIGHT - 5)).toFixed(1)}`).join('')

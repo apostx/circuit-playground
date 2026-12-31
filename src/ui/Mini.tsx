@@ -2,6 +2,7 @@ import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/idle'
 import { LEANS, type Lean } from '../circuit/tilt'
 import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
+import { dashed, topOf, type Bend, type Zigzag } from '../levels/curve'
 import type { Light, Tone, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { RAMP, rampAt } from './volts'
@@ -107,6 +108,17 @@ const STRIP: Partial<Record<Light, string>> = {
 export function MiniStrip({ light, tint, second = false }: { light: Light; tint?: Tint; second?: boolean }) {
   const d = second ? 'M11 20V4H20V20H29V4H38V20H47V4H50V20Z' : STRIP[light]
   return d && <svg className={`mini-strip ${tintClass(tint) ?? ''}`} viewBox="0 0 52 24" aria-hidden="true"><rect width="52" height="24" rx="5" /><path d={d} /></svg>
+}
+
+/** A curve that somebody has to meet, on the screen of a multimeter. */
+export function MiniCurve({ goal, seconds }: { goal: Bend | Zigzag; seconds: number }) {
+  const top = 1.08 * topOf(goal)
+  return (
+    <svg className="mini-strip mini-curve" viewBox="0 0 72 36" aria-hidden="true">
+      <rect width="72" height="36" rx="6" />
+      <path className="aim" d={dashed(goal, seconds, (t) => 5 + (62 * t) / seconds, (value) => 31 - (26 * value) / top)} />
+    </svg>
+  )
 }
 
 const LANE: Partial<Record<Tone, string>> = { low: 'M5 19H47', middle: 'M5 12H47', high: 'M5 5H47', siren: 'M5 16H15V8H26V16H37V8H47' }

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { Tint } from '../circuit/types'
 import { heatText, knobText, leanText, lightText, partText, shineText, showsText, soundText, tintText, toneText, turnedText, turnText, ui } from '../texts'
-import { AS_LIGHT, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
+import { topOf, type Bend, type Zigzag } from '../levels/curve'
+import { AS_LIGHT, holdOf, type Limit, type Roles, type Row, type Verdict } from '../levels/evaluate'
 import type { View } from '../parts/art'
 import { Check, Cross, Next, Question } from './Icons'
-import { Mini, MiniLanes, MiniLean, MiniLines, MiniStrip, MiniSun, MiniWire } from './Mini'
+import { Mini, MiniCurve, MiniLanes, MiniLean, MiniLines, MiniStrip, MiniSun, MiniWire } from './Mini'
 
 export function Mark({ verdict }: { verdict: Verdict | null }) {
   const label = verdict === 'pass' ? ui.passed : verdict === 'fail' ? ui.failed : ''
@@ -16,6 +17,9 @@ export function Mark({ verdict }: { verdict: Verdict | null }) {
 }
 
 const limitText = (what: Limit['what']) => (what === 'wires' || what === 'copper' ? ui[what] : partText[what].name)
+
+/** The number that tells most about a curve: how high it goes, or how long one zigzag takes. */
+const scaleOf = (goal: Bend | Zigzag) => ('period' in goal ? `${goal.period} s` : goal.unit === 'mA' ? `${Math.round(topOf(goal))} mA` : `${Math.round(10 * topOf(goal)) / 10} V`)
 
 interface Props {
   rows: Row[]
@@ -70,6 +74,7 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
         const motors = row.motors ?? []
         const shows = row.shows ?? []
         const meters = row.meters ?? []
+        const curves = row.curves ?? []
         const spoken = [
           ...(row.turned ?? []).map((turned) => `${partText.battery.name}: ${turnedText(turned)}`),
           ...(row.switches ?? []).map((closed, s) => `${partText.switch.name} ${s + 1}: ${closed ? '●' : '○'}`),
@@ -85,9 +90,10 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
           ...outputs.map((o) => `${partText[o.type].name} ${o.tint ? tintText[o.tint] : o.many ? o.n : ''}: ${lightText[o.light!]}`),
           ...shows.map((sign) => `${partText.display.name}: ${showsText(sign)}`),
           ...meters.map((reading) => `${partText.meter.name}: ${reading}`),
+          ...curves.map((goal) => `${partText.meter.name}: ${'period' in goal ? `${goal.low} – ${goal.high} V, ${goal.period} s` : `${goal.from} – ${goal.to} ${goal.unit}`}`),
         ].join(', ')
         return (
-          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + buzzers.length + tones.length + motors.length + shows.length + meters.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
+          <li key={i} className={`${active === i ? 'active' : ''}${inputs.length === 0 && outputs.length + buzzers.length + tones.length + motors.length + shows.length + meters.length + curves.length === 1 ? ' solo' : ''}`} aria-label={spoken}>
             {inputs.length > 0 && <span className="inputs">{inputs}</span>}
             {inputs.length > 0 && <span className="arrow"><Next /></span>}
             <span className="outputs">
@@ -105,6 +111,12 @@ export function GoalRows({ rows, tints, roles, view, numbers, marks, active, saf
                 <span key={`m${m}`} className="output">
                   <Mini tight type="meter" view={view} reading={reading} />
                   <b className="readout" translate="no">{reading}</b>
+                </span>
+              ))}
+              {curves.map((goal, c) => (
+                <span key={`c${c}`} className="output">
+                  <MiniCurve goal={goal} seconds={holdOf(row)} />
+                  <b className="readout" translate="no">{scaleOf(goal)}</b>
                 </span>
               ))}
               {(row.glow ?? row.delay) && <b className="seconds" translate="no">{`${row.glow ?? row.delay} s`}</b>}
