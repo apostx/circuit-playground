@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { examples } from '../src/levels/examples'
 import { levels } from '../src/levels/levels'
 import { toPuzzle } from '../src/levels/puzzle'
+import { solutions } from '../src/levels/solutions'
 import { toProgress } from '../src/progress'
 import { THEMES } from '../src/theme'
 import { followHints } from './hand'
@@ -200,6 +201,21 @@ test('short sounds answer, and can be turned off', async ({ page }) => {
   await press(page, '.tile .take')
   await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).toBe(5)
   expect(await notes()).toBe(before)
+})
+
+test('a solved level shows another way', async ({ page }) => {
+  const level = levels.find((l) => l.id === 'both')!
+  const [mine] = solutions.both(level)
+  await remember(page, { introduced, 'circuit:both': mine })
+  await page.goto('#level-both')
+  await expect(page.locator('.stage .wire-core')).toHaveCount(mine.wires.length)
+  await page.locator('.test').dispatchEvent('click')
+  await expect(page.locator('.win')).toBeVisible({ timeout: 15000 })
+  await press(page, '.win [aria-label="Another way"]')
+  await expect(page.locator('.two li')).toHaveCount(2)
+  await press(page, '.two li:nth-child(2) button')
+  await expect(page).toHaveURL(/#play$/)
+  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.filter((p: { type: string }) => p.type === 'switch').length).toBe(2)
 })
 
 test('wires show their voltage', async ({ page }) => {

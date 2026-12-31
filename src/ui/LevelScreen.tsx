@@ -22,6 +22,7 @@ import { HistoryButtons, StatusChip } from './Extras'
 import { GoalRows } from './GoalCard'
 import { Play, Point, Send } from './Icons'
 import { regionOf } from './PcbView'
+import { OtherWay } from './OtherWay'
 import { PlanCard } from './PlanCard'
 import { answer, isAudible, play, useSound, wake } from './sound'
 import { Hinted, roomFor } from './stage'
@@ -331,6 +332,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
           <>
             {won && <Confetti />}
             <WinCard
+              other={!repair && !star && !own && <OtherWay level={level} circuit={circuit} onPlay={onPlay} />}
               learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
               heading={own ? (copper ? ui.ownDone : ui.plugDone) : repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
               star={star ? { won: true, next: star.next } : starred === undefined ? undefined : { won: starred, open: `#${STAR}${level.id}` }}
