@@ -7,6 +7,7 @@ import { partText, ui } from '../texts'
 import { board as onBoard, pcb as onPcb, wires } from '../levels/levels'
 import { loadCircuit, saveCircuit } from '../storage'
 import type { BenchHandle } from './Bench'
+import { useDeviceLean } from './deviceLean'
 import { HistoryButtons, StatusChip } from './Extras'
 import { Copper, Holes, Table } from './Icons'
 import type { ScreenProps } from './LevelScreen'
@@ -68,6 +69,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
   const undo = () => dispatch({ type: 'undo' })
   const redo = () => dispatch({ type: 'redo' })
   useHistoryKeys(undo, redo)
+  useDeviceLean(circuit, (c) => dispatch({ type: 'operate', circuit: c }))
   const full = circuit.parts.length >= (board ? MAX_ON_BOARD : MAX_PARTS)
   // A circuit board is full when there is no free place for a part.
   const none = (type: PartType) => full || (pcb ? addToPcb(circuit, type) === circuit : board && noRoom(circuit, type))

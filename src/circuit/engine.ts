@@ -1,6 +1,7 @@
 import { beatOf, isOn, type Beat } from './beat'
 import { backwardsLimit, burn, readPart, readWire, SPEAKER_FULL_AMPS, statusOf, type PartSim, type Sim, type Status } from './simulate'
 import { solve, type Memory, type Solution } from './solver'
+import { ballIn } from './tilt'
 import type { Circuit } from './types'
 
 export const STEP = 0.004
@@ -207,6 +208,7 @@ export class Engine {
           memory.pulled[p.id] = now.pulled
         }
       }
+      if (p.type === 'tilt') now.ball = ballIn(this.circuit, p)
       if (p.type === 'speaker') this.hear(p.id, now, was, dt)
       this.heat[p.id] = Math.max(0, Math.min(HEAT_MAX, (this.heat[p.id] ?? 0) + (now.over ? dt : -dt)))
       now.over = this.heat[p.id] > (surges || p.type !== 'battery' ? HEAT_LIMIT : 0)

@@ -1,4 +1,4 @@
-import { AIR, checkPcb, draw, etch, freeSpots, netsOf, pointsOf, type Side, type Spot } from './pcb'
+import { AIR, checkPcb, draw, etch, freeSpots, netsOf, pointsOf, turnOf, type Side, type Spot } from './pcb'
 import type { Circuit, Part, Pcb } from './types'
 
 /** Lays out a circuit board for any circuit, so that there is always a solution that hints can lead to. */
@@ -47,6 +47,8 @@ function place(b: Pcb, plan: Circuit, spots: Spots, random: () => number, air: n
     let best: Spot | null = null
     let least = Infinity
     for (const spot of spots(part)) {
+      // A tilt switch only does the same when it points the same way.
+      if (part.type === 'tilt' && turnOf(b, spot.pads) !== part.rot) continue
       if (done.some((d) => !apart(spot, d.spot, 0))) continue
       let cost = 0.15 * (Math.abs(spot.x) + Math.abs(spot.y)) + random() * 1.5
       for (const { pin, net } of pins) {

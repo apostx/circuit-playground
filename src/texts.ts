@@ -36,6 +36,8 @@ export const ui = {
   turnKnob: 'Turn the knob',
   shine: 'Change the light on the sensor',
   heat: 'Heat or cool the sensor',
+  lean: 'Lean everything to one side',
+  follow: 'Lean this device instead',
   recolor: 'Change the color',
   measure: { V: 'Measure voltage', A: 'Measure current', Ω: 'Measure resistance' },
   goal: 'Goal',
@@ -179,6 +181,7 @@ export const reasonText = {
   touching: 'These copper lines must not touch.',
   loose: 'Something is not connected yet.',
   joined: 'Something is connected that must stay apart.',
+  facing: 'A tilt switch points the wrong way.',
   crossed: 'C and E of the transistor are swapped.',
   backwards: 'The buzzer is connected backwards.',
   noisy: 'The buzzer must be silent here.',
@@ -262,6 +265,9 @@ export const showsText = (sign: string) => sign || lightText.dark
 
 /** Where the knob of a potentiometer points in a goal. */
 export const knobText = (knob: number) => (knob < 0.25 ? 'left' : knob > 0.75 ? 'right' : 'middle')
+
+/** How everything leans in a goal. */
+export const leanText = { left: 'leans left', level: 'stands straight', right: 'leans right' }
 
 /** Which way round a battery is in a goal. */
 export const turnedText = (turned: boolean) => (turned ? 'the wrong way around' : 'the right way around')
@@ -373,6 +379,12 @@ export const partText = {
     'A capacitor stores electric charge. It fills up while the battery is connected. When the battery is switched off, the capacitor gives the charge back.',
     'Open the switch. The LED keeps glowing until the capacitor is empty. The green bar shows how much charge is left.',
     'The size of a capacitor is measured in microfarads (µF). A larger one stores more charge. When a capacitor is full, current stops flowing into it. The striped end is −. Connecting a capacitor backwards destroys it.',
+  ),
+  tilt: explain(
+    'Tilt switch',
+    'A metal ball rolls inside a small tube. When the end with the two contacts is low enough, the ball rests on them and closes the circuit.',
+    'Move the slider. Everything leans, the ball rolls down, and the lamp lights up.',
+    'How the tube lies decides when it closes. Turned around, it closes on the other side. Standing upright with its contacts at the bottom, it is closed until it falls over. Real ones turn off a heater that falls over, or notice when somebody moves a bicycle.',
   ),
   relay: explain(
     'Relay',

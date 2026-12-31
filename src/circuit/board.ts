@@ -6,6 +6,7 @@ import {
 } from './holes'
 import { looseOnPcb } from './pcb'
 import { intake, looseTerminals, needed, partSim, readWire, type Sim } from './simulate'
+import { facingOf } from './tilt'
 import { key, POTENTIOMETER, type Circuit, type Part, type PartType, type Point, type Rotation, type Terminal, type Wire } from './types'
 
 /** Batteries and multimeters stand beside the board, where there is room for two of each. */
@@ -18,6 +19,7 @@ const LEGS: Partial<Record<PartType, { span: number; reach: number }>> = {
   lamp: { span: 3, reach: 7 },
   switch: { span: 3, reach: 6 },
   button: { span: 3, reach: 6 },
+  tilt: { span: 3, reach: 6 },
   resistor: { span: 4, reach: 7 },
   potentiometer: { span: 4, reach: 5 },
   sensor: { span: 3, reach: 6 },
@@ -250,7 +252,11 @@ export function schematicOf(c: Circuit): Circuit {
   const { find, join } = groups<string>()
   for (const w of c.wires) join(endNode(w.a), endNode(w.b))
 
-  const parts = c.parts.map(({ holes: _, pads: __, tips: ___, ...p }): Part => p)
+  // How a tilt switch lies on the board decides what it does, so the drawing shows it the same way.
+  const parts = c.parts.map((part): Part => {
+    const { holes: _, pads: __, tips: ___, ...p } = part
+    return p.type === 'tilt' ? { ...p, rot: facingOf(c, part) } : p
+  })
   const nets = new Map<string, { t: Terminal; at: Point }[]>()
   c.parts.forEach((p, i) => {
     for (const pin of (p.holes ?? p.pads ?? p.tips ?? []).keys()) {

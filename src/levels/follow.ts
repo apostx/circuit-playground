@@ -1,7 +1,7 @@
 /** For tests only: a learner who does nothing but follow the hints. */
 import { expect } from 'vitest'
 import { addToBoard, jump, plug, turnOnBoard } from '../circuit/board'
-import { addPart, connect, flipPart, removePart, removeWire, setMode, stepValue, turnKnob } from '../circuit/edit'
+import { addPart, connect, flipPart, removePart, removeWire, rotatePart, setMode, stepValue, turnKnob } from '../circuit/edit'
 import { addToPcb, cut, draw, moveOnPcb, takeOff, touch, turnOnPcb } from '../circuit/pcb'
 import type { Circuit } from '../circuit/types'
 import { clearHoles } from '../ui/advice'
@@ -23,7 +23,7 @@ export function follow(level: Level, c: Circuit, step: Step): Circuit {
     case 'flip':
       return flipPart(c, step.part)
     case 'turn':
-      return c.pcb ? turnOnPcb(c, step.part) : turnOnBoard(c, step.part)
+      return c.pcb ? turnOnPcb(c, step.part) : c.board ? turnOnBoard(c, step.part) : rotatePart(c, step.part)
     case 'cut':
       return c.pcb ? cut(c, step.wire) : removeWire(c, step.wire)
     case 'connect':

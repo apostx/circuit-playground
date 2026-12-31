@@ -174,6 +174,15 @@ export const stars: Star[] = [
       { knobs: [0.9], tones: ['high'] },
     ],
   },
+  {
+    level: 'safe-lamp', task: 'Now it must light up only after it has fallen over.', stock: { relay: 1 },
+    learned: 'The relay turns it around: while the tilt switch is closed, its lever stays away from the lamp.',
+    rows: [
+      { lean: 'level', lamps: ['dark'] },
+      { lean: 'left', lamps: ['lit'] },
+      { lean: 'right', lamps: ['lit'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

@@ -3,6 +3,7 @@ import { COLS, holeAt, holePosition, holesUnder, isStiff, plugged, ROWS, STRIPS,
 import { groups } from '../circuit/groups'
 import { netsOf } from '../circuit/pcb'
 import { shapeOf } from '../circuit/geometry'
+import { facingOf } from '../circuit/tilt'
 import type { Circuit, Part, PartType, Point } from '../circuit/types'
 import { sameCircuit } from './match'
 import { dice } from './workshop'
@@ -34,6 +35,9 @@ function bodyOf(type: PartType, holes: number[]): Point {
 
 /** Nothing should cover the rails or stick out below. */
 const outside = ({ y }: Point) => (y < -92 ? 8 : y > 124 ? 8 : 0)
+
+/** A tilt switch only does the same when it points the same way. */
+const liesAs = (part: Part, holes: number[]) => part.type !== 'tilt' || facingOf({}, { ...part, holes }) === part.rot
 
 const far = (a: number, b: number) => {
   const [p, q] = [holePosition(a), holePosition(b)]
@@ -88,7 +92,10 @@ function layOut(plan: Circuit, have: Circuit, clear: Clear, random: () => number
   const room = (strip: string) => STRIPS.get(strip)!.filter((h) => !used.has(h)).length
 
   // What is there stays there, if it is right so far.
-  for (const p of have.parts) if (!stand(plan.parts.find((q) => q.id === p.id)!, p.holes!)) return null
+  for (const p of have.parts) {
+    const part = plan.parts.find((q) => q.id === p.id)!
+    if (!liesAs(part, p.holes!) || !stand(part, p.holes!)) return null
+  }
   for (const w of have.wires) for (const { pin } of [w.a, w.b]) used.add(pin)
   for (let changed = true; changed; ) {
     changed = false
@@ -116,6 +123,7 @@ function layOut(plan: Circuit, have: Circuit, clear: Clear, random: () => number
     let best: number[] | null = null
     let least = Infinity
     for (const { holes, price } of seats(part.type)) {
+      if (!liesAs(part, holes)) continue
       let cost = price + random() * 2 + 0.2 * Math.abs(holePosition(holes[0]).x) / 20
       const strips = holes.map(stripOf)
       if (cost >= least || holes.some((h) => used.has(h)) || holesUnder(part.type, holes).some((h) => used.has(h))) continue

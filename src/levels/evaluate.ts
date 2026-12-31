@@ -5,6 +5,7 @@ import { amountOf, modeFor, readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
 import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
 import { sameCircuit } from './match'
+import { facingOf, LEANS, type Lean } from '../circuit/tilt'
 import { SEGMENTS, SIGNS, type Circuit, type PartType } from '../circuit/types'
 
 /**
@@ -35,6 +36,8 @@ export interface Row {
   sensors?: number[]
   /** How hot it is at the heat sensors, from 0 at 0 °C to 1 at 100 °C. */
   heats?: number[]
+  /** Which way everything leans. */
+  lean?: Lean
   /** Indexes of lamps whose bulb is unscrewed. */
   out?: number[]
   lamps?: (Light | null)[]
@@ -59,7 +62,7 @@ export interface Row {
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'blocked' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
-  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'loose' | 'joined' | 'wrongMode' | 'swapped'
+  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'loose' | 'joined' | 'facing' | 'wrongMode' | 'swapped'
   | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'mustRest' | 'onlyClicks' | 'steady' | 'toneStops' | 'tooLow' | 'tooHigh' | 'oneTone' | 'sirenSlow' | 'sirenFast' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 /** What a circuit must not have more of. Copper counts in steps from one grid point to the next. */
@@ -174,6 +177,7 @@ export function applyRow(built: Circuit, row: Row, roles: Roles): Circuit {
       if (p.type === 'button') return { ...p, closed: row.buttons?.[roles.buttons.indexOf(p.id)] || undefined }
       if (p.type === 'potentiometer') return { ...p, knob: row.knobs?.[roles.knobs.indexOf(p.id)] ?? p.knob }
       if (p.type === 'sensor') return { ...p, shine: row.sensors?.[roles.sensors.indexOf(p.id)] ?? p.shine }
+      if (p.type === 'tilt') return { ...p, lean: row.lean ? LEANS[row.lean] : p.lean }
       if (p.type === 'thermistor') return { ...p, heat: row.heats?.[roles.thermistors.indexOf(p.id)] ?? p.heat }
       if (p.type === 'lamp') return { ...p, out: (row.out ?? []).includes(roles.lamps.indexOf(p.id)) }
       return p
@@ -503,11 +507,12 @@ function compare(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
   }
   if (!circuit.pcb || !plan) return report
   const { rats, bridges, absent } = checkPcb(circuit, plan)
-  const connected = rats.length === 0 && absent.length === 0
+  const lying = plan.parts.some((p) => p.type === 'tilt' && circuit.parts.some((q) => q.id === p.id && facingOf(circuit, q) !== facingOf(plan, p)))
+  const connected = rats.length === 0 && absent.length === 0 && !lying
   const apart = bridges.length === 0
   // What is wrong with the copper explains the lights, not the other way round.
   const failure: Report['failure'] = !apart ? { row: rows.length + 1, reason: 'touching' }
-    : !connected ? { row: rows.length, reason: absent.length > 0 ? 'missing' : 'unconnected' }
+    : !connected ? { row: rows.length, reason: absent.length > 0 ? 'missing' : lying ? 'facing' : 'unconnected' }
     : report.failure
   return {
     ...report, failure, passed: report.passed && connected && apart,
@@ -523,7 +528,7 @@ export const openParts = (circuit: Circuit, rows: Row[]): string[] => {
 
 function operate(circuit: Circuit, rows: Row[]): Report {
   const natural = naturalRoles(circuit)
-  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0))) || rows.some((r) => natural.thermistors.length < (r.heats?.length ?? 0))
+  const lacks = (['switches', 'buttons', 'knobs', 'sensors'] as const).some((kind) => rows.some((r) => natural[kind].length < (r[kind]?.length ?? 0))) || rows.some((r) => natural.thermistors.length < (r.heats?.length ?? 0) || (r.lean && idsOf(circuit, 'tilt').length === 0))
   if (lacks) {
     return {
       passed: false,

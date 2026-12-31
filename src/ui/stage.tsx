@@ -4,10 +4,12 @@ import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
 import { partSim, type Sim } from '../circuit/simulate'
+import { setLean } from '../circuit/tilt'
 import { isPolar, SEGMENTS, SIGNS, type Circuit, type Part, type Tint, type Point } from '../circuit/types'
-import { showsText, ui } from '../texts'
+import { leanText, showsText, ui } from '../texts'
 import { formatValue, tintClass, type View } from '../parts/art'
-import { Flame, Flip, Minus, Moon, Plus, Snow, Sun, Unscrew } from './Icons'
+import { Flame, Flip, LeanLeft, LeanRight, Phone, Minus, Moon, Plus, Snow, Sun, Unscrew } from './Icons'
+import { canFollow, followDevice, useFollowing } from './deviceLean'
 
 const MAX_SCALE = 1.7
 
@@ -147,11 +149,13 @@ export function stateOf(part: Part, sim: Sim): string {
   if (part.type === 'meter') return readingOf(part, partSim(sim, part.id))
   if (part.type === 'display') return showsText(signOf(partSim(sim, part.id).segments))
   if (part.type === 'timer') return partSim(sim, part.id).pulled ? ui.on : ui.off
+  if (part.type === 'tilt') return `${partSim(sim, part.id).ball === 1 ? '●' : '○'} ${leaning(part.lean!)}`
   if (part.type === 'thermistor') return `${formatValue(part)} ${degrees(part.heat!)}`
   const share = part.type === 'potentiometer' ? part.knob : part.shine
   return share === undefined ? formatValue(part) : `${formatValue(part)} ${percent(share)}`
 }
 
+const leaning = (lean: number) => leanText[lean < -0.3 ? 'left' : lean > 0.3 ? 'right' : 'level']
 const percent = (share: number) => `${Math.round(100 * share)} %`
 const degrees = (heat: number) => `${Math.round(100 * heat)} °C`
 
@@ -179,6 +183,16 @@ export const ShineSlider = ({ part, onShine }: { part: Part; onShine: (shine: nu
 export const HeatSlider = ({ part, onHeat }: { part: Part; onHeat: (heat: number) => void }) =>
   <span className="shine heat"><Snow /><Slider value={part.heat!} label={ui.heat} spoken={degrees} onSlide={onHeat} /><Flame /></span>
 
+/** A tap makes everything lean to one side, then to the other. This is for everything in between. */
+export const LeanSlider = ({ lean, onLean }: { lean: number; onLean: (lean: number) => void }) =>
+  <span className="shine lean"><LeanLeft /><Slider value={(lean + 1) / 2} label={ui.lean} spoken={(share) => leaning(2 * share - 1)} onSlide={(share) => onLean(2 * share - 1)} /><LeanRight /></span>
+
+/** Lets everything lean with the phone or tablet itself. */
+function FollowTool() {
+  const on = useFollowing()
+  return canFollow() ? <Tool label={ui.follow} pressed={on} onClick={() => void followDevice(!on)}><Phone /></Tool> : null
+}
+
 /** In free play, everything about a part can be changed. In a level, the color of an LED belongs to the problem. */
 export const Free = createContext(false)
 
@@ -200,11 +214,13 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
       )}
       {part.type === 'potentiometer' && <KnobSlider part={part} onTurn={(knob) => onOperate?.(turnKnob(circuit, part.id, knob))} />}
       {part.type === 'sensor' && <ShineSlider part={part} onShine={(shine) => onOperate?.(setShine(circuit, part.id, shine))} />}
+      {part.type === 'tilt' && <LeanSlider lean={part.lean!} onLean={(lean) => onOperate?.(setLean(circuit, lean))} />}
+      {part.type === 'tilt' && onOperate && <FollowTool />}
       {part.type === 'thermistor' && <HeatSlider part={part} onHeat={(heat) => onOperate?.(setHeat(circuit, part.id, heat))} />}
       {part.type === 'meter' && (['V', 'A', 'Ω'] as const).map((mode) => (
         <Tool key={mode} label={ui.measure[mode]} pressed={part.mode === mode} onClick={() => onEdit(setMode(circuit, part.id, mode))}><b className="letter" translate="no">{mode}</b></Tool>
       ))}
-      {isPolar(part.type) && (
+      {(isPolar(part.type) || (part.type === 'tilt' && !circuit.pcb)) && (
         <Tool label={ui.flip} onClick={() => onEdit(flipPart(circuit, part.id))}><Flip /></Tool>
       )}
       {part.type === 'lamp' && (

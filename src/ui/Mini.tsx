@@ -1,10 +1,11 @@
 import { amountOf, modeFor, type Reading } from '../circuit/meter'
 import { IDLE } from '../circuit/simulate'
+import { LEANS, type Lean } from '../circuit/tilt'
 import { SEGMENTS, SIGNS, type Part, type PartType, type Tint } from '../circuit/types'
 import type { Light, Tone, Turn } from '../levels/evaluate'
 import type { InfoTopic } from '../texts'
 import { RAMP, rampAt } from './volts'
-import { PartArt, tintClass, type View } from '../parts/art'
+import { Leaning, PartArt, tintClass, type View } from '../parts/art'
 import { Hand } from './Icons'
 
 const HZ: Record<Tone, number> = { silent: 0, low: 120, middle: 300, high: 700, siren: 300 }
@@ -47,6 +48,7 @@ const CROP: Record<PartType, string> = {
   battery: '-62 -46 124 78',
   lamp: '-46 -60 92 102',
   switch: '-54 -42 108 62',
+  tilt: '-56 -40 112 68',
   button: '-52 -40 94 88',
   resistor: '-54 -36 108 72',
   potentiometer: '-50 -48 100 78',
@@ -70,7 +72,7 @@ const WIDE: Partial<Record<PartType, string>> = { potentiometer: '-74 -63 148 12
 
 /** A single part as a small picture, for the tray, the goals and the explanations. */
 export function Mini({ type, view, light = 'dark', closed = false, out = false, over = false, badge, ohms, uf, tint, unmarked, rot = 0, tone = 'middle', turn = 'still', knob = 0.5, shine = 1, heat = 0.9, shows = '8', reading = '0 V', tight = false, second = false }: Props) {
-  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, mode: modeFor(reading) }
+  const part: Part = { id: 'mini', type, x: 0, y: 0, rot, closed, out, ohms, uf, tint, unmarked, knob, shine: type === 'sensor' ? shine : undefined, heat: type === 'thermistor' ? heat : undefined, lean: type === 'tilt' ? 0 : undefined, mode: modeFor(reading) }
   const shown = amountOf(reading)
   const changing = light === 'fading' || light === 'flash' || light === 'blink'
   const amount = type === 'buzzer' && light === 'dim' ? 0.4 : LIGHT[light]
@@ -204,6 +206,11 @@ export function MiniPcb({ view }: { view: View }) {
     </svg>
   )
 }
+
+/** Everything leans to one side, or stands straight. */
+export const MiniLean = ({ lean }: { lean: Lean }) => (
+  <svg className="mini tight notranslate lean" viewBox="-16 -16 32 32" aria-hidden="true"><Leaning lean={LEANS[lean]} /></svg>
+)
 
 /** What a board is checked for: every pair of pads or holes has its line, and different lines stay apart. */
 export function MiniLines({ apart, board }: { apart: boolean; board?: boolean }) {
