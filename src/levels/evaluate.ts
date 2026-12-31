@@ -481,7 +481,7 @@ function checkRow(trace: Trace, circuit: Circuit, row: Row, roles: Roles, before
     if (!id) return { verdict: 'fail', reason: 'missing' }
     const reason = expected && judge(trace, id, expected, row.glow)
     if ((reason === 'gap' || reason === 'tooDim') && wentOut(trace, before, circuit, id)) return { verdict: 'fail', reason: 'tooShort' }
-    if (reason) return { verdict: 'fail', reason: reason === 'gap' && isAround(trace, circuit) ? 'around' : reason }
+    if (reason) return { verdict: 'fail', reason: (reason === 'gap' || reason === 'short') && isAround(trace, circuit) ? 'around' : reason }
   }
   for (const [i, expected] of (row.buzzers ?? []).entries()) {
     let reason = roles.buzzers[i] ? judgeBuzzer(trace, roles.buzzers[i], expected, row.delay) : 'missing'

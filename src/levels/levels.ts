@@ -39,6 +39,10 @@ export interface Level {
   /** Part explained before the first try, because it appears here for the first time. */
   introduces?: InfoTopic
   hint?: Hint
+  /** What comes out of the tray, when it is not the usual value. */
+  tray?: Part[]
+  /** A new gesture is needed here, so the hand shows it after a test that fails. */
+  shows?: boolean
   /** Solutions of a level that is not among those of the map. */
   designs?: Circuit[]
 }
@@ -484,6 +488,7 @@ export const chapters: Chapter[] = [
         rows: [{ lamps: ['dim'] }],
         introduces: 'resistor',
         hint: { kind: 'tray' },
+        tray: [part('r1', 'resistor', 0, -140, 0, { ohms: 22 })],
       },
       {
         id: 'one-way',
@@ -497,6 +502,7 @@ export const chapters: Chapter[] = [
         stock: { battery: 1, resistor: 1, led: 1 },
         rows: [{ leds: ['lit'] }],
         introduces: 'led',
+        shows: true,
       },
       {
         id: 'save-led',
@@ -603,6 +609,7 @@ export const chapters: Chapter[] = [
         stock: { battery: 1, lamp: 1, meter: 1 },
         rows: [{ lamps: ['lit'], meters: ['300 mA'] }],
         hint: { kind: 'wire', id: 'w1' },
+        shows: true,
       },
       {
         id: 'wrong-setting',
@@ -616,6 +623,7 @@ export const chapters: Chapter[] = [
         stock: { battery: 1, lamp: 1, meter: 1 },
         rows: [{ lamps: ['lit'], meters: ['300 mA'] }],
         hint: { kind: 'part', id: 'm1' },
+        shows: true,
       },
       {
         id: 'set-current',
@@ -625,6 +633,7 @@ export const chapters: Chapter[] = [
         start: { parts: [battery, part('m1', 'meter', 160, 0, 90, { mode: 'A' })], wires: wires('m1.1 b1.1') },
         stock: { battery: 1, resistor: 1, meter: 1 },
         rows: [{ meters: ['45 mA'] }],
+        shows: true,
       },
       {
         id: 'double-current',

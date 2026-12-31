@@ -4,7 +4,7 @@ import { flipPart, nextTint, removeWire, setHeat, setShine, setSun, stepValue, t
 import { toPart } from '../circuit/geometry'
 import { setLean } from '../circuit/tilt'
 import { DISPLAY, SIGNS, type Circuit, type Part, type PartType, type Rotation } from '../circuit/types'
-import { partText, ui, type InfoTopic } from '../texts'
+import { type InfoTopic, meterText, partText, ui } from '../texts'
 import { board, pcb, wires } from '../levels/levels'
 import { formatValue, type View } from '../parts/art'
 import { turnTowards } from '../parts/turn'
@@ -303,7 +303,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
         </div>
         </VoltView>
         <div className="try">
-          <p>{copy.tryIt}</p>
+          <p>{topic === 'meter' ? meterText[circuit.parts.find((p) => p.type === 'meter')!.mode!] : copy.tryIt}</p>
           <div className="controls">{controls[topic]}</div>
         </div>
 

@@ -241,7 +241,7 @@ export const reasonText = {
   noZigzag: 'The curve does not go up and down.',
   zigzagFast: 'The zigzag is too fast.',
   zigzagSlow: 'The zigzag is too slow.',
-  around: 'The current flows through the multimeter and around the light.',
+  around: 'On A, a multimeter is like a wire. The current takes it and skips the light.',
   live: 'The battery disturbs this measurement.',
   hidden: 'Something is broken inside. The multimeter can find it.',
   unknown: 'This circuit cannot be calculated.',
@@ -274,6 +274,13 @@ export const taskText = {
   noBattery: 'Connect a battery first.',
   dull: 'Nothing lights up, moves or beeps yet.',
   tricky: 'There are no simple goals for this circuit.',
+}
+
+/** Each setting of a multimeter has its own way to connect it. */
+export const meterText = {
+  V: 'On V, it measures voltage. Connect it to both ends of a part.',
+  A: 'On A, it measures current. Make it a part of the path.',
+  Ω: 'On Ω, it measures resistance. Disconnect the battery first.',
 }
 
 /** The printed plan of a circuit board. */
@@ -399,7 +406,7 @@ export const partText = {
   ),
   resistor: explain(
     'Resistor',
-    'A resistor limits the current. It is harder for current to pass through a resistor than through a wire, so less current flows in the whole path.',
+    'A resistor makes it harder for the current to pass. So less current flows in the whole path.',
     'Press + to increase the resistance. Less current flows, so the lamp gets dimmer.',
     'Resistance is measured in ohms (Ω). A higher number means less current. The coloured bands on a resistor show this number.',
   ),
@@ -489,8 +496,8 @@ export const partText = {
   ),
   meter: explain(
     'Multimeter',
-    'A multimeter measures what you cannot see and shows it as a number. Its knob has three positions: V measures voltage, A measures current, Ω measures resistance.',
-    'Press V, A and Ω. For voltage, connect it to both ends of a part. For current, make it a part of the path. For resistance, disconnect the battery.',
+    'A multimeter shows what nobody can see: voltage, current and resistance. Its knob decides which of them.',
+    'Press V, A and Ω.',
     'Voltage is the push of the battery, measured in volts (V). Current is measured in amperes (A). One ampere is 1000 milliamperes (mA). A minus sign means that the two wires are swapped. On A, the multimeter is like a plain wire, so connecting it directly from + to − is a short circuit. On Ω, it sends its own small current through the part. OL means that this current finds no path. Err means that a battery disturbs the measurement. On a circuit board, the two probes touch the pads.',
   ),
   wire: explain(

@@ -152,7 +152,8 @@ describe('evaluator feedback', () => {
     expect(at(current, open)).toBe('gap')
     expect(at(current, probes(current.start, '1,6 9,6'))).toBe('readsLow')
     expect(at(current, probes(open, '9,6 1,6'))).toBe('swapped')
-    expect(at(current, probes(current.start, '3,0 7,0'))).toBe('short')
+    // On A it is a wire, and it lies around the light.
+    expect(at(current, probes(current.start, '3,0 7,0'))).toBe('around')
 
     const largest = build('pcb-largest')
     expect(at(largest, largest.start)).toBe('tooDim')
@@ -221,7 +222,7 @@ describe('evaluator feedback', () => {
     const wrong = build('wrong-setting')
     expect(at(wrong, wrong.start)).toBe('wrongMode')
     const current = build('measure-current')
-    expect(at(current, more(current.start, [], 'l1.0 m1.0', 'l1.1 m1.1'))).toBe('short')
+    expect(at(current, more(current.start, [], 'l1.0 m1.0', 'l1.1 m1.1'))).toBe('around')
     expect(at(current, removeWire(make(current, [], 'b1.0 m1.0', 'm1.1 l1.0', 'l1.1 b1.1'), 'w3'))).toBe('gap')
 
     const set = build('set-current')

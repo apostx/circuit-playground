@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { examples } from '../src/levels/examples'
-import { levels } from '../src/levels/levels'
+import { levels, wires } from '../src/levels/levels'
 import { toPuzzle } from '../src/levels/puzzle'
 import { solutions } from '../src/levels/solutions'
 import { toProgress } from '../src/progress'
@@ -329,6 +329,25 @@ test('a first visit starts with little, and the hand comes back after a test tha
   await page.goto('#')
   await expect(page.locator('.home-top nav .primary').last()).toHaveText('Continue')
   await expect(page.locator('.today')).toHaveCount(0)
+})
+
+test('a multimeter in the wrong place is explained, and each setting has its own words', async ({ page }) => {
+  const level = levels.find((l) => l.id === 'measure-current')!
+  const around = { ...level.start, wires: [...level.start.wires, ...wires('m1.0 l1.0', 'm1.1 l1.1').map((w) => ({ ...w, id: `x${w.id}` }))] }
+  await remember(page, { introduced, done: solved, 'circuit:measure-current': around })
+  await page.goto('#level-measure-current')
+  // Nothing was hot here at the start, so this line only comes with the heat.
+  await expect(page.locator('.goal .safe')).toHaveCount(0)
+  await page.locator('.test').dispatchEvent('click')
+  await expect(page.locator('.reason')).toContainText('like a wire')
+  await expect(page.locator('.goal .safe')).toBeVisible()
+  await expect(page.locator('.stage .hand')).toBeVisible()
+  await page.goto('#')
+  await page.locator('.catalog button', { hasText: 'Multimeter' }).click()
+  for (const [mode, text] of [['V', 'both ends'], ['A', 'part of the path'], ['Ω', 'Disconnect']]) {
+    await page.locator('.info .controls button', { hasText: mode }).click()
+    await expect(page.locator('.info .try p')).toContainText(text)
+  }
 })
 
 test('the workshop has something to repair', async ({ page }) => {
