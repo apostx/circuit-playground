@@ -3,12 +3,13 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { Engine } from './circuit/engine'
 import { PART_TYPES } from './circuit/types'
-import { chapters, levels, part } from './levels/levels'
+import { chapters, levels, part, type Level } from './levels/levels'
+import { taskOf } from './levels/task'
 import { evaluate, naturalRoles } from './levels/evaluate'
 import { examples } from './levels/examples'
 import { ownLevel } from './levels/maker'
 import { stars } from './levels/stars'
-import { cautionText, obstacleText, partText, printText, realText, reasonText, statusText, stepText, ui, type InfoTopic } from './texts'
+import { cautionText, obstacleText, partText, printText, realText, reasonText, statusText, stepText, taskText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
 import { ArriveCard, DevicesCard } from './ui/Devices'
@@ -22,6 +23,7 @@ import { PrintSheet } from './ui/PrintSheet'
 import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
 import { Gallery, Shelf } from './ui/Shelf'
 import { StarScreen } from './ui/Star'
+import { TaskCard } from './ui/Task'
 import { TimeBar } from './ui/TimeBar'
 import { WinCard } from './ui/WinCard'
 import { Workshop } from './ui/Workshop'
@@ -72,6 +74,7 @@ describe('browser translation', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
     const own = ownLevel(examples[0].circuit, 'pcb')!
     const plug = ownLevel(examples[0].circuit, 'plug')!
+    const task = taskOf(examples[0].circuit) as { level: Level }
     expectAlone([
       <Home done={['first-light', 'main-switch', 'rails']} stars={['rails']} onInfo={nothing} />,
       ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
@@ -90,11 +93,13 @@ describe('browser translation', () => {
       <SendCard link="https://circuits.test/#puzzle-0.abc" onClose={nothing} />,
       <DevicesCard progress={{ done: ['switch'], repairs: 2, stars: [] }} install={nothing} onClose={nothing} />,
       ...[['switch'], []].map((done) => <ArriveCard progress={{ done, repairs: 2, stars: ['rails'] }} onAdd={nothing} onClose={nothing} />),
-      <ShareList circuit={levels[0].start} onPicture={nothing} />,
-      <ShareList circuit={own.designs![0]} onPicture={nothing} />,
+      <ShareList onTask={nothing} circuit={levels[0].start} onPicture={nothing} />,
+      <ShareList onTask={nothing} circuit={own.designs![0]} onPicture={nothing} />,
       <LevelScreen {...looks} level={own} own next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
       <WinCard heading={ui.ownDone} learned={own.learned} next={null} board={own.designs![0]} onPlay={nothing} onClose={nothing} />,
       <PrintSheet circuit={own.designs![0]} />,
+      <LevelScreen {...looks} level={task.level} friend next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
+      <TaskCard circuit={examples[0].circuit} level={task.level} onClose={nothing} />,
       <PrintSheet circuit={plug.designs![0]} />,
       <PrintSheet circuit={ownLevel(examples[5].circuit, 'pcb')!.designs![0]} />,
       <RealParts circuit={{ parts: PART_TYPES.map((type, i) => part(`x${i}`, type, 0, 0, 0, { ohms: 100, uf: 100, lean: 0, shine: 1, heat: 0, knob: 0.5 })), wires: [] }} />,
@@ -120,7 +125,7 @@ describe('browser translation', () => {
 
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, printText.safe, ...Object.values(cautionText), ...Object.values(realText).flatMap((r: { buy: string; legs?: string }) => [r.buy, ...(r.legs ? [r.legs] : [])]), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), ...Object.values(taskText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, printText.safe, ...Object.values(cautionText), ...Object.values(realText).flatMap((r: { buy: string; legs?: string }) => [r.buy, ...(r.legs ? [r.legs] : [])]), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Circuit } from '../circuit/types'
 import { chapterOf, chapters, levels, type Level } from '../levels/levels'
 import { fromPuzzle, toBreak, toPuzzle } from '../levels/puzzle'
@@ -62,12 +62,14 @@ export function PuzzleButton({ done, first }: { done: string[]; first?: Level })
   )
 }
 
-export function SendCard({ link, onClose }: { link: string; onClose: () => void }) {
+/** A link for a friend, also as a pattern for the camera. */
+export function SendCard({ link, title = ui.puzzle, text = ui.friendRepairs, children, onClose }: { link: string; title?: string; text?: string; children?: ReactNode; onClose: () => void }) {
   const canShare = typeof navigator !== 'undefined' && !!navigator.share
   return (
-    <Dialog className="devices" title={ui.puzzle} onClose={onClose}>
-      {link.length <= MOST_IN_CODE && <QrCode text={link} />}
-      <p>{ui.friendRepairs}</p>
+    <Dialog className="devices" title={title} onClose={onClose}>
+      {children}
+      {link && link.length <= MOST_IN_CODE && <QrCode text={link} />}
+      <p>{text}</p>
       {canShare && <button type="button" className="long-button" onClick={() => void navigator.share({ url: link }).catch(() => {})}><Send /><span>{ui.sendLink}</span></button>}
       <CopyLink className="long-button" link={link} />
     </Dialog>

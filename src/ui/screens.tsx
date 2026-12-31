@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import type { Circuit } from '../circuit/types'
 import { chapterOf, chapters, levels } from '../levels/levels'
 import { isStar, nextStar, starOf } from '../levels/stars'
-import { BREAK, isPlace, LEVEL, OWN, PUZZLE, REPAIR, SHARED, STAR, TODAY } from '../routes'
+import { BREAK, isPlace, LEVEL, OWN, PUZZLE, REPAIR, SHARED, STAR, TASK, TODAY } from '../routes'
 import { fromCode } from '../share'
 import { LevelScreen, type ScreenProps } from './LevelScreen'
 import { OwnScreen } from './OwnBoard'
 import { placeFor, PlayScreen } from './PlayScreen'
 import { BreakScreen, PuzzleScreen } from './Puzzle'
 import { StarScreen } from './Star'
+import { TaskScreen } from './Task'
 import { TodayScreen } from './Today'
 import { Workshop } from './Workshop'
 
@@ -77,6 +78,7 @@ export function Screens({ route, done, stars, onDone, onStar, onLost, ...looks }
   }
   if (route.startsWith(BREAK)) return <BreakScreen key={route} {...looks} id={route.slice(BREAK.length)} done={done} onPlay={onPlay} />
   if (route.startsWith(PUZZLE)) return <PuzzleScreen key={route} {...looks} code={route.slice(PUZZLE.length)} done={done} onLost={onLost} onPlay={onPlay} />
+  if (route.startsWith(TASK)) return <TaskScreen key={route} {...looks} code={route.slice(TASK.length)} onLost={onLost} onPlay={onPlay} />
   const kind = (['plug', 'pcb'] as const).find((k) => route.startsWith(OWN[k]))
   return kind ? <OwnScreen key={route} {...looks} kind={kind} code={route.slice(OWN[kind].length)} onLost={onLost} onPlay={onPlay} /> : null
 }

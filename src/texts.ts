@@ -21,6 +21,10 @@ export const ui = {
   hint: 'Hint',
   next: 'Next level',
   otherWay: 'Another way',
+  makeTask: 'Make a task for a friend',
+  yourTask: 'Your task',
+  friendBuilds: 'A friend builds a circuit that does this.',
+  taskDone: 'You solved it!',
   tidy: 'Tidy up',
   showAll: 'Show everything',
   isTidy: 'This is tidy already.',
@@ -247,6 +251,14 @@ export const obstacleText = {
   relay: 'A relay does not fit on a breadboard.',
   hot: 'Something overheats. Repair that first.',
   tooBig: 'There are too many parts for one board.',
+}
+
+/** What to do before a circuit can become a task for a friend. */
+export const taskText = {
+  loose: 'Connect some parts first.',
+  noBattery: 'Connect a battery first.',
+  dull: 'Nothing lights up, moves or beeps yet.',
+  tricky: 'There are no simple goals for this circuit.',
 }
 
 /** The printed plan of a circuit board. */

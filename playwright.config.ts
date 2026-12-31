@@ -12,7 +12,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // Most of the time goes by with watching lamps blink, so the tests hardly get in each other's way.
   workers: '100%',
-  timeout: 60_000,
+  timeout: 90_000,
+  // Machines on GitHub are sometimes several times slower than usual. Waiting costs nothing when a page is quick.
+  expect: { timeout: 20_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://localhost:${PORT}/`, locale: 'en-US', screenshot: 'only-on-failure' },
   webServer: { command: `npm run preview -- --port ${PORT} --strictPort`, port: PORT, reuseExistingServer: !process.env.CI },
