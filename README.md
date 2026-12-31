@@ -66,6 +66,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![A light that runs on saved sunshine: it is night, the solar cell is dark, and the diode keeps the charge in the capacitor](docs/solar.png)
 
+![A certificate for Ada: twelve badges, 48 problems solved, three stars and twelve repaired circuits](docs/certificate.png)
+
 ![The same circuit in the three themes: Toy box, Daylight and Night](docs/themes.png)
 
 ## What works today
@@ -75,6 +77,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Thinking, not wiring.** A level without a schematic starts with whatever is not part of the problem, so no solution is longer than eight steps. A test keeps it that way.
 - **Another way.** Many problems have more than one solution. After solving such a level, somebody can put a different circuit next to their own and take either of them apart.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
+- **A certificate to print.** From the first badge on, a sheet of paper shows all badges, how many problems, stars and repairs there are, the day, and a name. The name stays on the device.
 - **48 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
@@ -177,6 +180,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/boarding.ts` | Lays out a breadboard for any circuit, also around parts that are there already. |
 | `src/levels/ways.ts` | Finds a solution that works differently from somebody's own. |
 | `src/levels/match.ts` | Tells whether two circuits are the same, although equal parts may change places. |
+| `src/ui/Certificate.tsx`, `src/ui/Printing.tsx` | The certificate, and how a sheet of its own gets printed instead of the page. |
 | `src/ui/PrintSheet.tsx` | The plans of both kinds of boards on paper. |
 | `src/circuit/real.ts`, `src/ui/RealParts.tsx` | What a real circuit needs, although the simulation works without it. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |

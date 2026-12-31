@@ -5,6 +5,7 @@ import { names, outline } from '../levels/outline'
 import { LEVEL, REPAIR, STAR } from '../routes'
 import { loadRepaired } from '../storage'
 import { chapterColor } from '../theme'
+import { CertificateButton } from './Certificate'
 import { Devices } from './Devices'
 import { Flow } from './Flow'
 import { Check, Flask, Star, Wrench } from './Icons'
@@ -84,6 +85,7 @@ export function Home({ done, stars, from, onInfo }: Props) {
     <div className="home">
       <header className="home-top">
         <h1 translate="no">Circuit Playground</h1>
+        <CertificateButton done={done} stars={stars} repairs={repaired} />
         <Devices progress={{ done, repairs: repaired, stars }} />
         <ThemePicker />
         <nav>

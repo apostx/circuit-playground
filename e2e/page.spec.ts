@@ -148,7 +148,7 @@ test('progress moves to another device', async ({ page }) => {
   await remember(page, { done: solved })
   await page.goto('')
   await page.evaluate(() => scrollTo(0, 0))
-  await press(page, '.home-top > .round')
+  await press(page, '.home-top > .round[aria-label="Your devices"]')
   await expect(page.locator('.qr')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goto(`#progress-${toProgress({ done: [...solved, 'pcb-burglar'], repairs: 3, stars: [] })}`)
@@ -355,6 +355,22 @@ test('an own circuit becomes a problem for a friend', async ({ page }) => {
   const [name] = await saved(page, 'boards')
   await followHints(page, name)
   await expect(page.locator('.win')).toContainText('You solved it!')
+})
+
+test('a badge brings a certificate with a name on it', async ({ page }) => {
+  await page.addInitScript(() => (window.print = () => (document.documentElement.dataset.printed = document.querySelector('.sheet .name')?.textContent ?? '')))
+  await remember(page, { done: levels.slice(0, 4).map((l) => l.id) })
+  await page.goto('')
+  await fits(page)
+  await press(page, '.award-button')
+  await page.locator('.award input').fill('Ada')
+  await expect(page.locator('.award .certificate .name')).toHaveText('Ada')
+  await expect(page.locator('.award .certificate .medal')).toHaveCount(1)
+  await press(page, '.award .primary')
+  await expect(page.locator('html')).toHaveAttribute('data-printed', 'Ada')
+  await page.reload()
+  await press(page, '.award-button')
+  await expect(page.locator('.award input')).toHaveValue('Ada')
 })
 
 test('the circuit of the day lights a lamp of the week', async ({ page }) => {

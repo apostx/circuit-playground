@@ -50,6 +50,14 @@ export const saveSound = (on: boolean) => write('sound', on)
 export const loadVolts = () => read('volts') === true
 export const saveVolts = (on: boolean) => write('volts', on)
 
+/** For the certificate. It never leaves this device. */
+export const NAME_LENGTH = 30
+export const loadName = (): string => {
+  const name = read('name')
+  return typeof name === 'string' ? name.slice(0, NAME_LENGTH) : ''
+}
+export const saveName = (name: string) => write('name', name)
+
 export const saveTheme = (theme: string) => write('theme', theme)
 
 export const loadView = (): View => (read('view') === 'schematic' ? 'schematic' : 'picture')

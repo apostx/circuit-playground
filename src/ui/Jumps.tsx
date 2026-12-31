@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { outline } from '../levels/outline'
 import { reducedMotion } from '../parts/ticker'
 import { ui } from '../texts'
@@ -24,6 +24,9 @@ export const ChapterButton = ({ chapter, won, current, onPress }: ButtonProps) =
     </button>
   )
 }
+
+/** Browsers take up to 300 ms to turn a tap into a click. */
+const CLICK_DELAY = 350
 
 interface Props {
   /** The chapters whose badge is won. */
@@ -55,11 +58,32 @@ export function Jumps({ won, map, row }: Props) {
   }, [map, row])
 
   // On narrow screens the line is longer than the page is wide, so it follows.
-  useEffect(() => {
+  const follow = () => {
     const line = bar.current!
-    const button = here === null ? null : (line.children[here] as HTMLElement)
-    if (button) line.scrollLeft = button.offsetLeft - (line.clientWidth - button.offsetWidth) / 2
-  }, [here])
+    const button = line.querySelector<HTMLElement>('[aria-current]')
+    if (button && !busy.current) line.scrollLeft = button.offsetLeft - (line.clientWidth - button.offsetWidth) / 2
+  }
+  useEffect(follow, [here])
+
+  /** A line that moves under a finger or a mouse would take the press away from its button. */
+  const busy = useRef(false)
+  const timer = useRef(0)
+  const hold = () => {
+    clearTimeout(timer.current)
+    busy.current = true
+  }
+  const release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') {
+      busy.current = false
+      follow()
+    } else {
+      // The click comes after the finger is gone, and Safari then looks again at what lies there.
+      clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => (busy.current = false), CLICK_DELAY)
+    }
+  }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const holding = { onPointerEnter: hold, onPointerDown: hold, onPointerLeave: release, onPointerCancel: release }
 
   const go = (chapter: number) => {
     const y = map.current!.getBoundingClientRect().top + scrollY + chapter * row - bar.current!.offsetHeight
@@ -67,7 +91,7 @@ export function Jumps({ won, map, row }: Props) {
   }
 
   return (
-    <nav ref={bar} className={`jumps${here === null ? '' : ' shown'}`} aria-label={ui.chapters}>
+    <nav ref={bar} className={`jumps${here === null ? '' : ' shown'}`} aria-label={ui.chapters} {...holding}>
       {outline.map((c, i) => <ChapterButton key={c.title} chapter={i} won={won[i]} current={here === i} onPress={() => go(i)} />)}
     </nav>
   )
