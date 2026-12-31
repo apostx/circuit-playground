@@ -198,6 +198,8 @@ test('wires show their voltage', async ({ page }) => {
 test('everything leans with the phone', async ({ page }) => {
   test.skip(!test.info().project.use.hasTouch, 'Nobody leans a desktop computer.')
   await remember(page, { introduced })
+  // An emulated phone may report how the screen of the computer is turned.
+  await page.addInitScript(() => Object.defineProperty(screen, 'orientation', { value: { angle: 0 } }))
   await page.goto('#level-lean-right')
   const { x, y, width, height } = (await page.locator('.stage [role="button"][aria-label^="Tilt switch"]').first().boundingBox())!
   await page.touchscreen.tap(x + width / 2, y + height / 2)
