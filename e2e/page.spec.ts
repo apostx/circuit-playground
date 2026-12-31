@@ -234,6 +234,24 @@ test('a messy table gets tidy', async ({ page }) => {
   await expect.poll(places).toEqual(before)
 })
 
+test('a bench can be enlarged, and a hint shows all of it again', async ({ page }) => {
+  await remember(page, { introduced })
+  await page.goto('#level-series')
+  await expect(page.locator('.stage .pin').first()).toBeVisible()
+  const width = async () => Number((await page.locator('.bench > svg').getAttribute('viewBox'))!.split(' ')[2])
+  const before = await width()
+  await page.locator('.bench').focus()
+  await page.keyboard.press('+')
+  await expect.poll(width).toBeLessThan(0.8 * before)
+  await press(page, '.show-all')
+  await expect.poll(width).toBe(before)
+  await page.locator('.bench').focus()
+  await page.keyboard.press('+')
+  await expect.poll(width).toBeLessThan(0.8 * before)
+  await press(page, '.help')
+  await expect.poll(width).toBe(before)
+})
+
 test('wires show their voltage', async ({ page }) => {
   await page.goto('#play')
   const cores = page.locator('.stage .wire-core')

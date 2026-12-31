@@ -86,6 +86,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Voltage in colors.** One button gives every wire, strip and copper line the color of its voltage, from dark at − to yellow at +. So it can be seen that the color changes only across a part, that an open switch keeps the full voltage, and how a capacitor fills up. The button appears with the chapter about voltage, except where a multimeter has to find the answer.
+- **A closer look.** Two fingers, a mouse wheel, or + and − enlarge any bench, and while it is large, one finger on an empty spot moves it. A button shows everything again, and so does a hint.
 - **Circuits that change over time.** Capacitors visibly fill up, relay levers move and lamps blink at the rate the circuit produces. A tape records the light, the rate is measured, and time can be paused or slowed down.
 - **Buttons to hold and motors that turn.** A push button conducts only while a finger, the mouse or a key holds it down, so it can start a relay that then holds itself. A motor turns right or left with the direction of the current, and faster with more voltage.
 - **A knob that changes the light.** The knob of a potentiometer moves a contact along a resistor. Drag it, tap where it should point, or use the slider below the circuit. Lamps and motors follow while it turns. The contact splits the voltage of the battery, so one knob can also fade from one lamp to another.
@@ -147,6 +148,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/circuit/design.ts` | Lays out a board for any circuit: places the parts, and finds a line for every connection. |
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
+| `src/ui/useZoom.ts` | Enlarges and moves a bench. |
 | `src/ui/deviceLean.ts` | Lets the bench lean with the phone. |
 | `src/ui/cues.ts` | The short sounds, and which change of a circuit gets which one. |
 | `src/ui/sound.ts` | The tones of buzzers and speakers, and the clicks. Browsers allow sound only after a click or a key press. |

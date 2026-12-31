@@ -13,9 +13,10 @@ import type { View } from '../parts/art'
 import { onKnob, turnTowards } from '../parts/knob'
 import { CircuitLayers, useRoutes } from './CircuitView'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
-import { Backdrop, circuitBox, contains, fit, isShown, PartTools, stateOf, Tool, Toolbar, union, useSize } from './stage'
+import { Backdrop, circuitBox, contains, fit, isShown, PartTools, ShowAll, stateOf, Tool, Toolbar, union, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
+import { useZoom } from './useZoom'
 import { usePress } from './usePress'
 
 const STAGE: Box = { x: -276, y: -190, width: 552, height: 320 }
@@ -75,11 +76,13 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
 
   // The view only changes when something would not fit otherwise, so nothing jumps after a move.
   const settled = useRoutes(circuit)
-  const { scale, free, viewBox } = useMemo(() => {
+  const whole = useMemo(() => {
     const usual = fit(STAGE, size, timed)
     const all = circuitBox(circuit.parts, settled, MARGIN - 4)
     return !all || contains(usual.area, all) ? usual : fit(union(STAGE, all), size, timed)
   }, [circuit.parts, settled, size, timed])
+  const { free } = whole
+  const { scale, viewBox, zoomed, showAll } = useZoom(svg, whole, () => now.current !== null, () => (finger.release(), setGesture(null)))
   const bounds: Box = { x: free.x + MARGIN, y: free.y + MARGIN, width: free.width - 2 * MARGIN, height: free.height - 2 * MARGIN }
 
   const dragged = gesture?.kind === 'part' && gesture.moved ? gesture : null
@@ -113,6 +116,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
     },
     add: (type) => place(type),
     rest() {
+      showAll()
       setPending(null)
       setSelected(null)
     },
@@ -390,6 +394,7 @@ export function Bench({ circuit, sim, view, onEdit, onOperate, onInfo, badges, m
           )}
         </g>
       </svg>
+      {zoomed && <ShowAll onClick={showAll} />}
 
       {!gesture && selectedPart && (
         <Toolbar>

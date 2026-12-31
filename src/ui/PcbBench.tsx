@@ -12,9 +12,10 @@ import { FIRM, LOOSE, PullHand, TapHand } from './Bench'
 import { Hand, Question, Rotate, Scissors, Trash } from './Icons'
 import { toPicture, type MeterSide } from './BoardView'
 import { copperPath, PcbLayers, placementOn, regionOf, tipsOf } from './PcbView'
-import { Backdrop, fit, isShown, PartTools, stateOf, Tool, Toolbar, useSize, type Size } from './stage'
+import { Backdrop, fit, isShown, PartTools, ShowAll, type Size, stateOf, Tool, Toolbar, useSize } from './stage'
 import { useDoubleTap } from './useDoubleTap'
 import { useGesture, useScrollGuard } from './useGesture'
+import { useZoom } from './useZoom'
 import { usePress } from './usePress'
 import type { WorkbenchProps } from './Workbench'
 
@@ -81,8 +82,10 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
   const svg = useRef<SVGSVGElement>(null)
   const size = useSize(box)
   const measures = circuit.parts.some((p) => p.type === 'meter')
-  const { scale, viewBox, meters } = useMemo(() => fitBoard(b, size, timed, measures), [b.cols, b.rows, size, timed, measures])
+  const whole = useMemo(() => fitBoard(b, size, timed, measures), [b.cols, b.rows, size, timed, measures])
   const [gesture, now, setGesture] = useGesture<Gesture>()
+  const { meters } = whole
+  const { scale, viewBox, zoomed, showAll } = useZoom(svg, whole, () => now.current !== null, () => (finger.release(), setGesture(null)))
   /** A line that is drawn with single taps or with the arrow keys. */
   const [pen, setPen] = useState<number[] | null>(null)
   /** A probe that was tapped and waits for its pad. */
@@ -143,6 +146,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     },
     add: (type, pads) => place(type, undefined, pads),
     rest() {
+      showAll()
       setPen(null)
       setPending(null)
       setSelected(null)
@@ -503,6 +507,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
           />
         </g>
       </svg>
+      {zoomed && <ShowAll onClick={showAll} />}
       <p className="unseen" role="status">{hover === cursor ? `${nameOf(cursor)} ${contents(cursor)}` : ''}</p>
 
       {!gesture && selectedPart && (
