@@ -148,7 +148,7 @@ test('progress moves to another device', async ({ page }) => {
   await remember(page, { done: solved })
   await page.goto('')
   await page.evaluate(() => scrollTo(0, 0))
-  await press(page, '.home-top > .round')
+  await press(page, '.home-top > .round[aria-label="Your devices"]')
   await expect(page.locator('.qr')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goto(`#progress-${toProgress({ done: [...solved, 'pcb-burglar'], repairs: 3, stars: [] })}`)
