@@ -220,6 +220,20 @@ test('a solved level shows another way', async ({ page }) => {
   await expect.poll(async () => (await saved(page, 'circuit:play'))?.parts.filter((p: { type: string }) => p.type === 'switch').length).toBe(2)
 })
 
+test('a messy table gets tidy', async ({ page }) => {
+  const [messy] = solutions.kettle(levels.find((l) => l.id === 'kettle')!)
+  await remember(page, { introduced, 'circuit:play': messy })
+  await page.goto('#play')
+  await expect(page.locator('.stage .wire-core')).toHaveCount(messy.wires.length)
+  const places = async () => (await saved(page, 'circuit:play'))?.parts.map((p: { x: number; y: number }) => [p.x, p.y])
+  const before = await places()
+  await press(page, '.tidy')
+  await expect.poll(places).not.toEqual(before)
+  await fits(page)
+  await press(page, '.history .round')
+  await expect.poll(places).toEqual(before)
+})
+
 test('wires show their voltage', async ({ page }) => {
   await page.goto('#play')
   const cores = page.locator('.stage .wire-core')

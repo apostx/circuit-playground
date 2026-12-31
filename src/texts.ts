@@ -21,6 +21,8 @@ export const ui = {
   hint: 'Hint',
   next: 'Next level',
   otherWay: 'Another way',
+  tidy: 'Tidy up',
+  isTidy: 'This is tidy already.',
   yours: 'Yours',
   alsoWorks: 'This works, too.',
   tryFree: 'Continue in free play',
