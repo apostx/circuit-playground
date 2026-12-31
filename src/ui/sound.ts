@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { partSim, type Sim } from '../circuit/simulate'
 import type { Circuit } from '../circuit/types'
 import { loadSound, saveSound } from '../storage'
+import { cueFor, NOTES, type Cue } from './cues'
 
 /** Lower than most real buzzers, because those are hard to listen to for long. */
 const TONE_HZ = 988
@@ -74,9 +75,34 @@ function click(loudness: number) {
   tone.stop(to)
 }
 
+/** Louder than this, a short sound would startle. */
+const CUE_LOUDNESS = 0.07
+
+/** Answers what somebody has just done. Call it while a press is still going on, at least the first time. */
+export function play(cue: Cue) {
+  wake(true)
+  if (!audio || !audible()) return
+  const start = audio.currentTime + 0.01
+  for (const [at, hz, fade, loudness] of NOTES[cue]) {
+    const tone = new OscillatorNode(audio, { type: 'triangle', frequency: hz })
+    const volume = new GainNode(audio, { gain: 0 })
+    volume.gain.setTargetAtTime(CUE_LOUDNESS * loudness, start + at, 0.004)
+    volume.gain.setTargetAtTime(0, start + at + 0.02, fade / 2)
+    tone.connect(volume).connect(audio.destination)
+    tone.start(start + at)
+    tone.stop(start + at + 4 * fade)
+  }
+}
+
+/** Plays the sound for a change of the circuit, if it has one. */
+export function answer(before: Circuit, after: Circuit) {
+  const cue = cueFor(before, after)
+  if (cue) play(cue)
+}
+
 /** Browsers stay silent until someone clicks or presses a key, and Safari wants to hear about it during the click itself. */
-function wake() {
-  if (!on || players.length === 0) return
+export function wake(anyway = false) {
+  if (!on || (players.length === 0 && !anyway)) return
   try {
     if (!audio) {
       const context = new AudioContext()
@@ -147,7 +173,7 @@ export function useSound(circuit: Circuit, sim: Sim, paused = false) {
 export function setSound(to: boolean) {
   on = to
   saveSound(to)
-  wake()
+  if (to) play('connect')
   apply()
   for (const tell of listeners) tell()
 }

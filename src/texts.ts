@@ -112,6 +112,7 @@ export const ui = {
   hideParts: 'Hide the parts',
   plan: 'Schematic',
   hole: 'hole',
+  sounds: 'Sounds',
   theme: 'Color theme',
   themes: { toy: 'Toy box', day: 'Daylight', night: 'Night' },
 }

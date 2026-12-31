@@ -12,7 +12,7 @@ import { HistoryButtons, StatusChip } from './Extras'
 import { Copper, Holes, Table } from './Icons'
 import type { ScreenProps } from './LevelScreen'
 import { PlayTools } from './PlayTools'
-import { isAudible, useSound } from './sound'
+import { answer, isAudible, useSound } from './sound'
 import { Free } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
@@ -66,6 +66,10 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
   const bench = useRef<BenchHandle>(null)
   const volts = useVoltsOn()
   useEffect(() => saveCircuit(place, circuit), [place, circuit])
+  const edit = (c: Circuit) => {
+    answer(circuit, c)
+    dispatch({ type: 'edit', circuit: c })
+  }
   const undo = () => dispatch({ type: 'undo' })
   const redo = () => dispatch({ type: 'redo' })
   useHistoryKeys(undo, redo)
@@ -88,7 +92,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         <VoltView value={volts}>
         <Workbench
           ref={bench} circuit={circuit} sim={sim} view={view} xray={xray} side={side} onInfo={onInfo} timed={!!engine}
-          onEdit={(c) => dispatch({ type: 'edit', circuit: c })} onOperate={(c) => dispatch({ type: 'operate', circuit: c })}
+          onEdit={edit} onOperate={(c) => dispatch({ type: 'operate', circuit: c })}
         />
         </VoltView>
         <VoltSwitch sim={sim} onInfo={onInfo} />
@@ -96,7 +100,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo} empties audible={isAudible(circuit)}
-          onReset={() => circuit.parts.length > 0 && dispatch({ type: 'edit', circuit: empty })}
+          onReset={() => circuit.parts.length > 0 && edit(empty)}
         />
       </section>
       <PlayTools

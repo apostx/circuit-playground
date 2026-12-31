@@ -28,12 +28,15 @@ a { color: inherit; text-decoration: none; }
 /* The theme button and its samples */
 .themes { position: relative; }
 .theme-list { top: calc(100% + 8px); }
-.popup, .theme-list { position: absolute; right: 0; display: grid; gap: 6px; width: max-content; padding: 8px; border-radius: 22px; background: var(--panel); box-shadow: var(--lift), 0 0 0 1px rgb(0 0 0 / .08); animation: pop-in .15s ease-out; }
+.popup, .theme-list { position: absolute; right: 0; z-index: 3; display: grid; gap: 6px; width: max-content; padding: 8px; border-radius: 22px; background: var(--panel); box-shadow: var(--lift), 0 0 0 1px rgb(0 0 0 / .08); animation: pop-in .15s ease-out; }
 .popup button, .theme-list button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 5px 18px 5px 6px; border: 0; border-radius: 16px; background: none; font-weight: 600; }
 .popup button:hover, .theme-list button:hover { background: var(--field); }
-.theme-list button[aria-pressed='true'] { background: var(--field); box-shadow: inset 0 0 0 3px var(--action); }
+.theme-list .sounds .sample { display: grid; place-items: center; color: var(--soft); }
+.theme-list .sounds[aria-pressed='true'] { box-shadow: none; background: none; }
+.theme-list .sounds[aria-pressed='true'] .sample { color: var(--action); }
+.theme-list button:not(.sounds)[aria-pressed='true'] { background: var(--field); box-shadow: inset 0 0 0 3px var(--action); }
 .sample { width: 74px; height: 42px; border-radius: 11px; background: var(--canvas); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
-.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
+svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .sample rect { fill: var(--tile); }
 
 /* Level and free-play screens */

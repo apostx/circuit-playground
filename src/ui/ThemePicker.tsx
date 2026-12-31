@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { ui } from '../texts'
 import { chooseTheme, currentTheme, THEMES } from '../theme'
-import { Palette } from './Icons'
+import { Palette, Speaker, SpeakerOff } from './Icons'
+import { setSound, useSoundOn } from './sound'
 import { usePopup } from './usePopup'
 
 /** The list stays open after a choice, so the themes can be compared. */
 export function ThemePicker() {
   const { open, setOpen, box, button } = usePopup()
   const [theme, setTheme] = useState(currentTheme)
+  const sound = useSoundOn()
 
   return (
     <div className="themes" ref={box}>
@@ -31,6 +33,7 @@ export function ThemePicker() {
               <span>{ui.themes[name]}</span>
             </button>
           ))}
+          <button type="button" className="sounds" aria-pressed={sound} onClick={() => setSound(!sound)}><span className="sample">{sound ? <Speaker /> : <SpeakerOff />}</span><span>{ui.sounds}</span></button>
         </div>
       )}
     </div>
