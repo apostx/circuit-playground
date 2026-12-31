@@ -357,6 +357,22 @@ test('an own circuit becomes a problem for a friend', async ({ page }) => {
   await expect(page.locator('.win')).toContainText('You solved it!')
 })
 
+test('a badge brings a certificate with a name on it', async ({ page }) => {
+  await page.addInitScript(() => (window.print = () => (document.documentElement.dataset.printed = document.querySelector('.sheet .name')?.textContent ?? '')))
+  await remember(page, { done: levels.slice(0, 4).map((l) => l.id) })
+  await page.goto('')
+  await fits(page)
+  await press(page, '.award-button')
+  await page.locator('.award input').fill('Ada')
+  await expect(page.locator('.award .certificate .name')).toHaveText('Ada')
+  await expect(page.locator('.award .certificate .medal')).toHaveCount(1)
+  await press(page, '.award .primary')
+  await expect(page.locator('html')).toHaveAttribute('data-printed', 'Ada')
+  await page.reload()
+  await press(page, '.award-button')
+  await expect(page.locator('.award input')).toHaveValue('Ada')
+})
+
 test('the circuit of the day lights a lamp of the week', async ({ page }) => {
   // A Wednesday. Only the calendar stands still, the page itself goes on.
   await page.clock.setFixedTime(new Date('2027-01-06T12:00:00'))

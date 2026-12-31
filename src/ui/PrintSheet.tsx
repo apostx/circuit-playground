@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import type { ReactNode } from 'react'
 import { COLS, holeName, holePosition, isStiff, ROWS } from '../circuit/holes'
 import { PITCH, positionOf, runsOf, type Side } from '../circuit/pcb'
 import type { Sim } from '../circuit/simulate'
@@ -8,7 +7,7 @@ import { formatValue } from '../parts/art'
 import { partText, pinNames, printText, tintText } from '../texts'
 import { BoardLayers } from './BoardView'
 import { CABLES } from './CircuitView'
-import { Printer } from './Icons'
+import { Printing } from './Printing'
 import { RealParts } from './RealParts'
 import { copperPath, frameOf, PcbLayers, placementOn, regionOf, Silk } from './PcbView'
 
@@ -171,16 +170,5 @@ function PcbSheet({ circuit }: { circuit: Circuit }) {
 }
 
 /** Opens the print dialog of the browser. The sheet only exists on paper, never on the screen. */
-export function PrintButton({ circuit, className, children }: { circuit: Circuit; className?: string; children: ReactNode }) {
-  const [ready, setReady] = useState(false)
-  const press = () => {
-    flushSync(() => setReady(true))
-    window.print()
-  }
-  return (
-    <>
-      <button type="button" className={className} onClick={press}><Printer />{children}</button>
-      {ready && createPortal(<PrintSheet circuit={circuit} />, document.body)}
-    </>
-  )
-}
+export const PrintButton = ({ circuit, className, children }: { circuit: Circuit; className?: string; children: ReactNode }) =>
+  <Printing className={className} sheet={() => <PrintSheet circuit={circuit} />}>{children}</Printing>

@@ -568,7 +568,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .home-top nav { display: flex; gap: 10px; }
 .home-top .second { background: var(--panel); color: var(--ink); box-shadow: var(--key), 0 1px 5px rgb(0 0 0 / .14); }
 .home-top .second b { min-width: 26px; padding: 0 7px; border-radius: 13px; background: var(--ok); color: #fff; font-size: 15px; line-height: 26px; text-align: center; }
-.home-top h1 { flex: 1; white-space: nowrap; font-size: clamp(28px, 3.8vw, 46px); line-height: 1; font-weight: 900; }
+.home-top > h1 { flex: 1; white-space: nowrap; font-size: clamp(28px, 3.8vw, 46px); line-height: 1; font-weight: 900; }
 /* Slides in once the page is scrolled. */
 .jumps {
   position: fixed; z-index: 7; inset: 0 0 auto; display: flex; justify-content: safe center; gap: 3px; padding: 7px 12px; overflow-x: auto; scrollbar-width: none;
@@ -909,7 +909,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
   .copper.drawing .toolbar, .copper.drawing .reason { position: fixed; }
 }
 @media (max-width: 760px) {
-  .home-top h1 { font-size: clamp(19px, 6.2vw, 26px); }
+  .home-top > h1 { font-size: clamp(19px, 6.2vw, 26px); }
   .home-top .primary { padding: 6px 14px; }
   /* Two equal ways to go on, below the title. */
   .home-top { flex-wrap: wrap; row-gap: 10px; }
@@ -935,6 +935,35 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 
 /* The plan of a circuit board on paper. */
 .sheet { display: none; }
+/* Always black on white with a frame, like the paper it is made for. */
+.certificate { container-type: inline-size; width: 100%; aspect-ratio: 277 / 190; background: #fff; color: #1d1740; text-align: center; }
+.certificate > div { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.6cqw; padding: 3.2cqw 4cqw 2.4cqw; border: .7cqw solid #ffc61a; outline: .25cqw solid #1d1740; outline-offset: -1.7cqw; border-radius: 1.6cqw; }
+.certificate > div > h1 { margin: 0; font-size: 5.4cqw; line-height: 1.1; }
+.certificate > div > .name { min-width: 46cqw; margin: 0; color: inherit; padding: 0 2cqw; border-bottom: .2cqw solid #1d1740; font-size: 4.2cqw; font-weight: 700; line-height: 1.35; }
+.certificate ul { margin: 0; padding: 0; list-style: none; }
+.certificate li { display: flex; }
+.certificate .counts { display: flex; justify-content: center; gap: 4cqw; font-size: 1.9cqw; }
+.certificate .counts li { align-items: center; gap: .7cqw; }
+.certificate .counts b { font-size: 2.7cqw; }
+.certificate .counts svg { width: 3.2cqw; height: 3.2cqw; flex: none; }
+.certificate .badges { flex: 1; align-content: center; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, calc(var(--size) + 3.6cqw))); justify-content: center; gap: 1.1cqw .5cqw; }
+.certificate .badges li { flex-direction: column; align-items: center; gap: .3cqw; font-size: clamp(1.1cqw, calc(var(--size) * .19), 1.9cqw); font-weight: 600; line-height: 1.15; }
+.certificate .medal { width: var(--size); font-size: calc(var(--size) * .33); }
+.certificate footer { align-self: stretch; display: flex; justify-content: space-between; padding: 0 1cqw; font-size: 1.6cqw; font-weight: 600; }
+.award.info { width: min(720px, calc(100vw - 24px)); }
+.award .certificate { width: calc(100% - 32px); box-shadow: 0 2px 14px rgb(0 0 0 / .25); }
+.award .medal { animation: none; }
+.award input { width: min(320px, calc(100% - 32px)); min-height: 50px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--field); color: var(--ink); font: inherit; font-size: 20px; font-weight: 600; text-align: center; }
+.award .info-body > p { color: var(--soft); font-size: 15px; }
+@media (max-width: 460px) {
+  .home-top:has(.award-button) > h1 { font-size: clamp(15px, 5vw, 21px); }
+}
+@media (min-width: 700px) and (max-width: 900px) {
+  .home-top:has(.award-button) > h1 { font-size: 2.75vw; }
+}
+@media (max-width: 350px) {
+  .home-top:has(.award-button) .round { width: 42px; height: 42px; }
+}
 @page { margin: 12mm; }
 @media print {
   html:has(> body > .sheet) { color-scheme: light; }
@@ -945,6 +974,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
     --mask: #fff; --mask-dark: #fff; --mask-grid: #ccc; --silk: #444; --trace: #9a9a9a; --canvas: #fff; --ink: #111; --plastic: #fff; --on-plastic: #111; --tile: #fff; --glass: #e6ecfb;
     display: block; color: #111; font-size: 11pt; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
+  body:has(> .sheet) > dialog, body:has(> .sheet) dialog { display: none; }
   .sheet h1 { margin: 0 0 4mm; font-size: 20pt; }
   .sheet h2, .sheet figcaption { margin: 0 0 2mm; font-size: 11pt; font-weight: 700; }
   .sheet p { margin: 1mm 0 0; }

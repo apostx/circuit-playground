@@ -57,6 +57,7 @@ export const Frame = icon(<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1
 export const Tidy = icon(<><rect x="3.5" y="3.5" width="6" height="6" rx="1.5" /><rect x="14.5" y="14.5" width="6" height="6" rx="1.5" /><path d="M9.5 6.5h8v8M14.5 17.5h-8v-8" /></>)
 export const Fork = icon(<><path d="M12 20.5v-5.5C12 11.5 6 11.5 6 6M12 15c0-3.5 6-3.5 6-9" /><path d="M3 8.5L6 5l3 3.5M15 8.5L18 5l3 3.5" /></>)
 export const Phone = icon(<><rect x="7.5" y="3" width="9" height="16" rx="2" transform="rotate(18 12 11)" /><path d="M3.5 12a8.5 8.5 0 0 0 3 8M20.5 11a8.5 8.5 0 0 0-3-8" strokeWidth="1.8" /></>)
+export const Award = icon(<><circle cx="12" cy="9" r="5.5" /><path d="M8.5 13.5L7 21.5l5-2.5 5 2.5-1.5-8" /></>)
 export const Printer = icon(<><path d="M7 8.5V3.5h10v5M7 17H4.5A1.5 1.5 0 0 1 3 15.5V10a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 10v5.5a1.5 1.5 0 0 1-1.5 1.5H17" /><path d="M7 13.5h10v7H7z" /></>)
 export const TopSide = icon(<><path d="M12 4l9 4.5-9 4.5-9-4.5z" fill="currentColor" /><path d="M3 15.5l9 4.5 9-4.5" /></>)
 export const BottomSide = icon(<><path d="M12 4l9 4.5-3 1.5M12 4L3 8.5 6 10" /><path d="M12 11l9 4.5-9 4.5-9-4.5z" fill="currentColor" /></>)

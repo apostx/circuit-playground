@@ -22,6 +22,7 @@ import { ShareList } from './ui/PlayTools'
 import { PrintSheet } from './ui/PrintSheet'
 import { BreakScreen, Chooser, SendCard } from './ui/Puzzle'
 import { Gallery, Shelf } from './ui/Shelf'
+import { CertificateCard } from './ui/Certificate'
 import { StarScreen } from './ui/Star'
 import { TaskCard } from './ui/Task'
 import { TimeBar } from './ui/TimeBar'
@@ -102,6 +103,7 @@ describe('browser translation', () => {
       <WinCard heading={ui.ownDone} learned={own.learned} next={null} board={own.designs![0]} onPlay={nothing} onClose={nothing} />,
       <PrintSheet circuit={own.designs![0]} />,
       <LevelScreen {...looks} level={task.level} friend next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
+      <CertificateCard done={levels.map((l) => l.id)} stars={['switch']} repairs={2} onClose={nothing} />,
       <TaskCard circuit={examples[0].circuit} level={task.level} onClose={nothing} />,
       <PrintSheet circuit={plug.designs![0]} />,
       <PrintSheet circuit={ownLevel(examples[5].circuit, 'pcb')!.designs![0]} />,
