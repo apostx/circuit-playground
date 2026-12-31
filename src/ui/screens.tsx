@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import type { Circuit } from '../circuit/types'
 import { chapterOf, chapters, levels } from '../levels/levels'
 import { isStar, nextStar, starOf } from '../levels/stars'
-import { BREAK, isPlace, LEVEL, OWN, PUZZLE, REPAIR, SHARED, STAR } from '../routes'
+import { BREAK, isPlace, LEVEL, OWN, PUZZLE, REPAIR, SHARED, STAR, TODAY } from '../routes'
 import { fromCode } from '../share'
 import { LevelScreen, type ScreenProps } from './LevelScreen'
 import { OwnScreen } from './OwnBoard'
 import { placeFor, PlayScreen } from './PlayScreen'
 import { BreakScreen, PuzzleScreen } from './Puzzle'
 import { StarScreen } from './Star'
+import { TodayScreen } from './Today'
 import { Workshop } from './Workshop'
 
 export { InfoCard } from './InfoCard'
@@ -53,6 +54,7 @@ export function Screens({ route, done, stars, onDone, onStar, onLost, ...looks }
   }, [route])
 
   if (isPlace(route)) return <PlayScreen key={route} {...looks} place={route} incoming={incoming.current} onPlay={onPlay} />
+  if (route === TODAY) return <TodayScreen key={route} {...looks} done={done} onPlay={onPlay} />
   if (route === REPAIR) return <Workshop {...looks} done={done} onPlay={onPlay} />
   if (route.startsWith(LEVEL)) {
     const index = levels.findIndex((l) => l.id === route.slice(LEVEL.length))

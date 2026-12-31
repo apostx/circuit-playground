@@ -53,12 +53,26 @@ export interface Repairs {
   job: Job | null
 }
 
-export function loadRepairs(): Repairs {
-  const { job } = (read('repairs') ?? {}) as { job?: { level?: unknown; start?: unknown } }
-  const start = parseCircuit(job?.start)
-  const level = levels.find((l) => l.id === job?.level)
+/** A broken circuit from an earlier visit, unless its level has changed too much. */
+function parseJob(value: unknown): Job | null {
+  const { level: id, start: saved } = (value ?? {}) as { level?: unknown; start?: unknown }
+  const start = parseCircuit(saved)
+  const level = levels.find((l) => l.id === id)
   // A level may have moved to another kind of board since then.
-  const fits = start && level && !start.board === !level.start.board && !start.pcb === !level.start.pcb
-  return { count: loadRepaired(), job: fits ? { level: level.id, start } : null }
+  return start && level && !start.board === !level.start.board && !start.pcb === !level.start.pcb ? { level: level.id, start } : null
 }
+
+export const loadRepairs = (): Repairs => ({ count: loadRepaired(), job: parseJob((read('repairs') as { job?: unknown } | null)?.job) })
 export const saveRepairs = (repairs: Repairs) => write('repairs', repairs)
+
+/** The circuit of the day. */
+export interface Daily {
+  day: number
+  job: Job
+}
+export function loadDaily(): Daily | null {
+  const { day, job } = (read('today') ?? {}) as { day?: unknown; job?: unknown }
+  const parsed = parseJob(job)
+  return parsed && Number.isInteger(day) ? { day: Number(day), job: parsed } : null
+}
+export const saveDaily = (daily: Daily) => write('today', daily)

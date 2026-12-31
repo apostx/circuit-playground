@@ -8,8 +8,6 @@ import { Skip } from './Icons'
 import { LevelScreen, type ScreenProps } from './LevelScreen'
 import { PuzzleButton } from './Puzzle'
 
-/** The route, and the name under which the circuit is saved. */
-
 /** Puts another broken circuit on the bench. */
 function begin(count: number, done: string[], last?: string): Repairs & { job: NonNullable<Repairs['job']> } {
   const repairs = { count, job: newJob(done, count, last) }
