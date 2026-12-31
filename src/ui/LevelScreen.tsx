@@ -23,7 +23,7 @@ import { GoalRows } from './GoalCard'
 import { Play, Point, Send } from './Icons'
 import { regionOf } from './PcbView'
 import { PlanCard } from './PlanCard'
-import { isAudible, useSound } from './sound'
+import { answer, isAudible, play, useSound, wake } from './sound'
 import { Hinted, roomFor } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar, type ViewProps } from './TopBar'
@@ -186,12 +186,14 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       setPhase('won')
       setCardOpen(true)
       setWon(isLast)
+      play(isLast ? 'badge' : 'win')
       onDone(level.id, circuit)
     } else {
       const failure = off ? { row: Number(off.joined), reason: off.joined ? 'joined' as const : off.missing ? 'missing' as const : off.loose ? 'loose' as const : 'facing' as const } : report.failure ?? { row: 0, reason: 'unknown' as const }
       setActive(failure.row)
       setReason(failure.reason)
       setPhase('failed')
+      play('fail')
       // Leave the circuit in the state that went wrong, so the reason stays visible.
       // The first goal went wrong with empty capacitors. By now they have filled up.
       if (timed && failure.row === 0) restart()
@@ -210,6 +212,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
 
   // Whatever the learner touches continues from what they see on the bench.
   const edit = (c: Circuit) => {
+    answer(circuit, c)
     stop()
     setAdvice(null)
     dispatch({ type: 'edit', circuit: c })
@@ -298,7 +301,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
             </button>
           ) : (
             <>
-              <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => void test()} disabled={phase === 'testing'}>
+              <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => (wake(true), void test())} disabled={phase === 'testing'}>
                 <Play /><span>{ui.test}</span>
               </button>
               <button type="button" className="help" aria-label={ui.hint} title={ui.hint} onClick={help} disabled={phase === 'testing'}><Point /></button>

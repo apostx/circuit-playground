@@ -77,6 +77,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A workshop that never runs out of work.** It breaks circuits from the levels that are already solved: a wire is missing or in the wrong hole, an LED is backwards, a resistor has the wrong value, a line on a circuit board has a gap or touches its neighbor. Some faults cannot be seen, and then a multimeter lies next to the circuit.
 - **Puzzles for a friend.** Break a circuit from a solved level, and send its link or let the friend scan it. The goals show at once when the circuit no longer works, and only then can it be sent. The friend repairs it and sends one back.
 - **A free bench** with batteries, lamps, switches, push buttons, tilt switches, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips, speakers and multimeters. Any level can be copied there, and undo brings the previous bench back.
+- **Sounds that answer.** A short tone tells that a wire holds, a part is in its place or something is gone, and a solved level gets a little tune. One switch next to the themes turns them off.
 - **A shelf for own circuits.** Up to 24 circuits from any of the three benches are kept with a picture and a name. They stay in the browser, and one that was taken away by mistake can be brought back.
 - **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
 - **From the table to something real.** One button turns whatever is on the free table into a task: to build the same on a breadboard or on a circuit board. The page lays it out by itself first, so there is always a way, and hints lead to it from wherever somebody is. The finished plan can be printed. For a breadboard, it lists every leg and wire with the names of its holes, to tick off while building. For a circuit board, it shows both sides in their true size, with holes 2.54 mm apart, as on a real prototyping board. A second page is for real parts: what to buy, how to tell their legs apart, and what a picture does not show, such as the diode that protects a transistor from a relay.
@@ -144,6 +145,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/circuit/meter.ts` | What the display of the multimeter shows. Goals compare exactly this text. |
 | `src/circuit/router.ts` | Draws the wires around parts and marks real junctions. |
 | `src/ui/deviceLean.ts` | Lets the bench lean with the phone. |
+| `src/ui/cues.ts` | The short sounds, and which change of a circuit gets which one. |
 | `src/ui/sound.ts` | The tones of buzzers and speakers, and the clicks. Browsers allow sound only after a click or a key press. |
 | `src/ui/volts.tsx` | The colors for voltages, and their switch. |
 | `src/levels/levels.ts` | All levels as data: starting circuit, available parts, goal rows and texts. |

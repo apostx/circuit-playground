@@ -175,6 +175,33 @@ test('a circuit is kept, comes back, and can be taken away', async ({ page }) =>
   expect(await saved(page, 'shelf')).toHaveLength(1)
 })
 
+test('short sounds answer, and can be turned off', async ({ page }) => {
+  await remember(page, { introduced })
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (this: OscillatorNode, ...when) {
+      document.documentElement.dataset.notes = String(Number(document.documentElement.dataset.notes ?? 0) + 1)
+      return start.apply(this, when)
+    }
+  })
+  const notes = () => page.evaluate(() => Number(document.documentElement.dataset.notes ?? 0))
+  await page.goto('#play')
+  await expect(page.locator('.stage .wire-core')).toHaveCount(3)
+  expect(await notes()).toBe(0)
+  await press(page, '.tile .take')
+  await expect.poll(notes).toBeGreaterThan(0)
+  await page.goto('#')
+  await press(page, '.themes > button')
+  await press(page, '.sounds')
+  expect(await saved(page, 'sound')).toBe(false)
+  await page.goto('#play')
+  await expect(page.locator('.stage .wire-core')).toHaveCount(3)
+  const before = await notes()
+  await press(page, '.tile .take')
+  await expect.poll(async () => (await saved(page, 'circuit:play')).parts.length).toBe(5)
+  expect(await notes()).toBe(before)
+})
+
 test('wires show their voltage', async ({ page }) => {
   await page.goto('#play')
   const cores = page.locator('.stage .wire-core')
