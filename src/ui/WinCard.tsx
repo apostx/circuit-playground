@@ -21,7 +21,7 @@ interface Props {
   other?: ReactNode
   learned: string
   next: string | null
-  onPlay: () => void
+  onPlay?: () => void
   onClose: () => void
 }
 
@@ -46,7 +46,7 @@ export function WinCard({ heading, completes, repair, star, board, other, learne
           : <a className="primary" href={next ? `#level-${next}` : '#'}><span>{next ? ui.next : ui.map}</span><Next /></a>}
         {star && !star.won
           ? <a className="round get-star" href={star.open} aria-label={ui.star} title={ui.star}><Star /></a>
-          : <button type="button" className="round" aria-label={ui.tryFree} title={ui.tryFree} onClick={onPlay}><Flask /></button>}
+          : onPlay && <button type="button" className="round" aria-label={ui.tryFree} title={ui.tryFree} onClick={onPlay}><Flask /></button>}
         {other}
         <button type="button" className="round" aria-label={ui.close} title={ui.close} onClick={onClose}><Close /></button>
       </div>

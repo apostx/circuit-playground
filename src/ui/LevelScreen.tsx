@@ -10,7 +10,7 @@ import { reasonText, ui, type InfoTopic } from '../texts'
 import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type Verdict } from '../levels/evaluate'
 import { STAR } from '../routes'
 import { chapterOf, chapters, hasStates, levels, stockLeft, tintsOf, type Level } from '../levels/levels'
-import { saveIntroduced, wasIntroduced } from '../storage'
+import { isNew, loadDone, saveIntroduced, wasIntroduced } from '../storage'
 import { loadCircuit, saveCircuit } from '../circuits'
 import { chapterColor } from '../theme'
 import { advise, type Advice } from './advice'
@@ -94,6 +94,15 @@ const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLo
 /** The chapter that lends its color to somebody's own boards. */
 const BOARDS = { pcb: chapters.findIndex((c) => c.badge === 'pcb'), plug: chapters.findIndex((c) => c.badge === 'board') }
 
+/** In the first levels the hand comes back by itself: after a test that fails, and when nothing has happened for a while. */
+const GUIDED = 5
+const IDLE_SECONDS = 8
+/** After this many tests that fail in a row, the button for hints waves. */
+const ENOUGH = 2
+/** Heat is the problem of the fourth level, and then again of LEDs. In between it only shows up when something gets hot. */
+const HOT = levels.findIndex((l) => l.id === 'short-circuit')
+const HOT_AGAIN = levels.findIndex((l) => l.id === 'dimmer')
+
 /** From the chapter about voltage on, wires can show theirs. */
 const VOLTAGE = chapters.findIndex((c) => c.badge === 'V')
 
@@ -124,6 +133,13 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const [reason, setReason] = useState<Reason | null>(null)
   const [cardOpen, setCardOpen] = useState(false)
   const [won, setWon] = useState(false)
+  /** As it was when the level opened, so nothing appears or disappears while somebody is at it. */
+  const [{ plain, guided }] = useState(() => {
+    const [done, at] = [loadDone(), levels.indexOf(origin)]
+    const alone = !repair && !breaking && !star && !own && !friend
+    return { plain: alone && at < 4 && isNew(done), guided: alone && at < GUIDED && !done.includes(level.id) }
+  })
+  const [fails, setFails] = useState(0)
   const [advice, setAdvice] = useState<Advice | null>(null)
   const [side, setSide] = useState<Side>(0)
   const [net, setNet] = useState<number | null>(null)
@@ -188,6 +204,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     if (report.passed) {
       solved.current = true
       setPhase('won')
+      setFails(0)
       setCardOpen(true)
       setWon(isLast)
       play(isLast ? 'badge' : 'win')
@@ -197,6 +214,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       setActive(failure.row)
       setReason(failure.reason)
       setPhase('failed')
+      setFails((n) => n + 1)
       play('fail')
       // Leave the circuit in the state that went wrong, so the reason stays visible.
       // The first goal went wrong with empty capacitors. By now they have filled up.
@@ -206,6 +224,27 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       if (failure.reason === 'touching') setSide(runsOf(circuit).find((r) => r.id === checkPcb(circuit, level.plan!).bridges[0])!.side)
     }
   }
+
+  /** Shows the hand again, without taking the reason or the rings away. */
+  const guide = () => {
+    // A part that is still selected would hide the hand.
+    bench.current?.rest()
+    setAdvice(advise(origin, circuit, report))
+  }
+  useEffect(() => {
+    if (!guided || report.passed || phase === 'testing' || phase === 'won') return
+    let timer = setTimeout(guide, phase === 'failed' ? 1200 : 1000 * IDLE_SECONDS)
+    // Whoever is busy needs no help.
+    const later = () => {
+      clearTimeout(timer)
+      timer = setTimeout(guide, 1000 * IDLE_SECONDS)
+    }
+    for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, later, true)
+    return () => {
+      clearTimeout(timer)
+      for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) removeEventListener(type, later, true)
+    }
+  }, [guided, circuit, phase, report])
 
   const edited = history.past.length > 0
   useEffect(() => {
@@ -245,6 +284,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const help = () => {
     stop()
     bench.current?.rest()
+    setFails(0)
     const next = advise(star ? level : origin, circuit, report)
     // Breadboards and circuit boards are only built in the picture.
     if (next.hand && (circuit.board || circuit.pcb)) onView('picture')
@@ -256,6 +296,9 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   // The dashed line belongs to the state that the switches are in, during the test and before it.
   const stands = rows.findIndex((row) => row.curves && applyRow(shown, row, report.roles).parts.every((p, i) => !!p.closed === !!shown.parts[i].closed))
   const curved = stands < 0 ? undefined : { row: stands, curves: rows[stands].curves!, seconds: holdOf(rows[stands]) }
+
+  /** What the level shows on its own until somebody does something. */
+  const opening = !advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
@@ -275,7 +318,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const layout = !!level.plan && (copper || rows.length === 0)
   /** While somebody breaks the circuit, the goals always show how it does. */
   const live = breaking && { safe: report.safe, marks: [...report.rows.map((r) => r.verdict), ...(report.layout ? [report.layout.connected, report.layout.apart] : [])] }
-  const showSafe = layout ? reason === 'overload' : ((friend || levels.indexOf(origin) >= 3) && !!level.stock.battery) || safe === 'fail'
+  const showSafe = layout ? reason === 'overload' : ((friend || levels.indexOf(origin) === HOT || levels.indexOf(origin) >= HOT_AGAIN) && !!level.stock.battery) || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
   const cells = rows.length + (layout ? 2 : 0) + Number(!!report.limit) + Number(showSafe) + 1
@@ -298,7 +341,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
 
   return (
     <main className={`screen ${view}${copper ? ' copper' : ''}${region ? ' roomy' : ''}${drawing ? ' drawing' : placed ? ' placed' : ''}`} style={{ ...chapterColor(chapter), ...(region && roomFor(region, timedLevel, !!meters)) }}>
-      <TopBar title={level.title} task={level.task} view={view} onView={onView} last={last} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
+      <TopBar title={level.title} task={level.task} view={view} onView={onView} last={last} plain={plain} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
         <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={live ? live.marks : marks} active={active} safe={showSafe ? { verdict: live ? live.safe : safe } : null} layout={layout && (copper ? 'pcb' : 'board')} limit={report.limit} />
@@ -312,17 +355,17 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
               <button type="button" className={`primary test${report.passed && phase === 'idle' ? ' ready' : ''}`} onClick={() => (wake(true), void test())} disabled={phase === 'testing'}>
                 <Play /><span>{ui.test}</span>
               </button>
-              <button type="button" className="help" aria-label={ui.hint} title={ui.hint} onClick={help} disabled={phase === 'testing'}><Point /></button>
+              <button type="button" className={fails >= ENOUGH ? 'help wave' : 'help'} aria-label={ui.hint} title={ui.hint} onClick={help} disabled={phase === 'testing'}><Point /></button>
             </>
           )}
         </div>
       </aside>
       <section className="stage">
-        <Hinted value={advice?.tool ?? null}>
+        <Hinted value={advice?.tool ?? (opening?.kind === 'wire' ? ui.cut : null)}>
         <VoltView value={volts}>
         <Workbench
           ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} kept={kept} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
-          gaps={reason === 'gap' || reason === 'unconnected' || reason === 'loose' ? openParts(shown, rows) : undefined} hint={advice?.hand ?? (!advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined)}
+          gaps={reason === 'gap' || reason === 'unconnected' || reason === 'loose' ? openParts(shown, rows) : undefined} hint={advice?.hand ?? opening}
         />
         </VoltView>
         </Hinted>
@@ -331,16 +374,16 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} goal={curved} />}
         {reason && <p className="reason" role="status">{reasonText[reason]}</p>}
         {advice && !reason && !cardOpen && <AdviceText key={JSON.stringify(advice)} {...advice} />}
-        <HistoryButtons
+        {(!plain || history.past.length + history.future.length > 0) && <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo}
           onReset={() => edit(level.start)} audible={isAudible(shown)}
-        />
+        />}
         {cardOpen && (
           <>
             {won && <Confetti />}
             <WinCard
               other={!repair && !star && !own && !friend && <OtherWay level={level} circuit={circuit} onPlay={onPlay} />}
-              learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
+              learned={level.learned} next={next} onPlay={plain ? undefined : () => onPlay(circuit)} onClose={() => setCardOpen(false)}
               heading={own ? (copper ? ui.ownDone : ui.plugDone) : friend ? ui.taskDone : repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
               star={star ? { won: true, next: star.next } : starred === undefined ? undefined : { won: starred, open: `#${STAR}${level.id}` }}
               repair={repair && { ...repair, chapter }} board={own ? circuit : undefined}

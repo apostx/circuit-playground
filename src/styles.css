@@ -114,6 +114,7 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .help { width: 52px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--corner); background: var(--field); box-shadow: var(--key); }
 .help:hover:not(:disabled) { filter: brightness(1.03); }
 .help:disabled { opacity: .4; }
+.help.wave { background: var(--action); color: var(--action-ink); animation: nudge 1.1s ease-in-out infinite; }
 
 .stage { --inset: 352px; --time-bar: 54px; grid-area: stage; grid-column: 1 / -1; position: relative; overflow: hidden; }
 .play .stage { --inset: 0px; }
@@ -839,6 +840,14 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
   .stage:has(.history > :nth-child(4)) .status { max-width: calc(100% - 232px); }
   .goal-rows .mini:is(.sensor, .thermistor) { width: 46px; }
   .seconds { padding: 0 5px; font-size: 13px; }
+}
+/* Goals with few pictures have room for larger ones. */
+@media (min-width: 360px) and (max-width: 420px) {
+  .goal-rows:not(:has(.inputs > :nth-child(3), .outputs > :nth-child(3), .solo)) .mini.lamp { width: 29px; }
+  .goal-rows:not(:has(.inputs > :nth-child(3), .outputs > :nth-child(3), .solo)) .mini.switch { width: 34px; }
+  .goal-rows:not(:has(.inputs > :nth-child(3), .outputs > :nth-child(2), .solo)) .mini.lamp { width: 36px; }
+  .goal-rows:not(:has(.inputs > :nth-child(3), .outputs > :nth-child(2), .solo)) .mini.switch { width: 40px; }
+  .goal-rows:not(:has(.inputs > :nth-child(2), .outputs > :nth-child(3), .solo)) .mini.lamp { width: 38px; }
 }
 @media (max-width: 350px) {
   /* The bench needs the row that this button would take. The map has one too. */

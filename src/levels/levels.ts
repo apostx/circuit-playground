@@ -392,7 +392,6 @@ export const chapters: Chapter[] = [
         start: { parts: [battery, lampRight], wires: wires('l1.1 b1.1') },
         stock: { battery: 1, lamp: 1, switch: 2 },
         rows: [
-          { switches: [false, false], lamps: ['dark'] },
           { switches: [true, false], lamps: ['dark'] },
           { switches: [false, true], lamps: ['dark'] },
           { switches: [true, true], lamps: ['lit'] },
@@ -409,7 +408,6 @@ export const chapters: Chapter[] = [
           { switches: [false, false], lamps: ['dark'] },
           { switches: [true, false], lamps: ['lit'] },
           { switches: [false, true], lamps: ['lit'] },
-          { switches: [true, true], lamps: ['lit'] },
         ],
       },
     ],
@@ -421,7 +419,7 @@ export const chapters: Chapter[] = [
       {
         id: 'series',
         title: 'Only together',
-        task: 'If one bulb goes out, the other must go out.',
+        task: 'Unscrew one bulb, and the other must go out, too.',
         learned: 'Both lamps are connected in one path. A gap at one lamp stops the current for both.',
         start: { parts: [battery, part('l1', 'lamp', 20, -140), part('l2', 'lamp', 200, 0, 90)], wires: [] },
         stock: { battery: 1, lamp: 2 },
@@ -434,7 +432,7 @@ export const chapters: Chapter[] = [
       {
         id: 'parallel',
         title: 'Two bright lamps',
-        task: 'Each lamp must stay bright without the other.',
+        task: 'Unscrew one bulb, and the other must stay bright.',
         learned: 'Each lamp now has its own path from + to −.',
         start: { parts: [battery, part('l1', 'lamp', 20, 0, 90), part('l2', 'lamp', 200, 0, 90)], wires: [] },
         stock: { battery: 1, lamp: 2 },
@@ -452,7 +450,6 @@ export const chapters: Chapter[] = [
         start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: wires('l1.1 b1.1', 'l2.1 b1.1') },
         stock: { battery: 1, lamp: 2, switch: 2 },
         rows: [
-          { switches: [false, false], lamps: ['dark', 'dark'] },
           { switches: [true, false], lamps: ['lit', 'dark'] },
           { switches: [false, true], lamps: ['dark', 'lit'] },
           { switches: [true, true], lamps: ['lit', 'lit'] },
@@ -466,7 +463,6 @@ export const chapters: Chapter[] = [
         start: { parts: [battery, part('l1', 'lamp', 200, -120), part('l2', 'lamp', 200, 20)], wires: wires('l1.1 b1.1', 'l2.1 b1.1') },
         stock: { battery: 1, lamp: 2, switch: 2 },
         rows: [
-          { switches: [false, false], lamps: ['dark', 'dark'] },
           { switches: [true, false], lamps: ['lit', 'dark'] },
           { switches: [false, true], lamps: ['dark', 'dark'] },
           { switches: [true, true], lamps: ['lit', 'lit'] },

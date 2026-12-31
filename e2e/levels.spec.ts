@@ -43,3 +43,12 @@ for (const id of BY_HAND) {
     await followHints(page, id)
   })
 }
+
+/** In these levels nobody has to know that there is a button for hints. */
+for (const id of ['first-light', 'full-loop', 'wrong-end', 'short-circuit', 'switch']) {
+  test(`${id}: the hand comes by itself until it is solved`, async ({ page }) => {
+    await remember(page, { introduced })
+    await page.goto(`#level-${id}`)
+    await followHints(page, id, true)
+  })
+}

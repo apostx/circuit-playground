@@ -3,12 +3,12 @@ import { PART_TYPES } from '../circuit/types'
 import { partText, ui, type InfoTopic } from '../texts'
 import { names, outline } from '../levels/outline'
 import { LEVEL, REPAIR, STAR } from '../routes'
-import { loadRepaired } from '../storage'
+import { isNew, loadRepaired } from '../storage'
 import { chapterColor } from '../theme'
 import { CertificateButton } from './Certificate'
 import { Devices } from './Devices'
 import { Flow } from './Flow'
-import { Check, Flask, Star, Wrench } from './Icons'
+import { Check, Flask, Play, Star, Wrench } from './Icons'
 import { Jumps } from './Jumps'
 import { Medal } from './Medal'
 import { Mini, MiniTopic } from './Mini'
@@ -89,14 +89,23 @@ export function Home({ done, stars, from, onInfo }: Props) {
         <Devices progress={{ done, repairs: repaired, stars }} />
         <ThemePicker />
         <nav>
-          <a className="primary second" href={`#${REPAIR}`}><Wrench /><span>{ui.workshop}</span>{repaired > 0 && <b translate="no">{repaired}</b>}</a>
-          <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
+          {isNew(done) && nextUp >= 0 ? (
+            <>
+              <a className="primary second" href="#play"><Flask /><span>{ui.play}</span></a>
+              <a className="primary" href={`#${LEVEL}${names[nextUp].id}`}><Play /><span>{done.length === 0 ? ui.begin : ui.goOn}</span></a>
+            </>
+          ) : (
+            <>
+              <a className="primary second" href={`#${REPAIR}`}><Wrench /><span>{ui.workshop}</span>{repaired > 0 && <b translate="no">{repaired}</b>}</a>
+              <a className="primary" href="#play"><Flask /><span>{ui.play}</span></a>
+            </>
+          )}
         </nav>
       </header>
       <Jumps won={won} map={board} row={row} />
 
       <main>
-        {done.length > 0 && <TodayCard />}
+        {!isNew(done) && <TodayCard />}
         <div className="board" ref={board} style={{ height }}>
           {width > 0 && (
             <>

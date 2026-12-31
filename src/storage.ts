@@ -31,6 +31,8 @@ const remember = (name: string, id: string) => {
 }
 
 export const loadDone = () => readList('done')
+/** Until the first chapter is done, only what it needs is on the screen. */
+export const isNew = (done: string[]) => done.length < 4
 export const saveDone = (id: string) => remember('done', id)
 export const loadStars = () => readList('stars')
 export const saveStar = (id: string) => remember('stars', id)
