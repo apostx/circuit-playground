@@ -183,6 +183,16 @@ export const stars: Star[] = [
       { lean: 'right', lamps: ['lit'] },
     ],
   },
+  {
+    level: 'code-lock', task: 'Now button 2 must also beep.', stock: { buzzer: 1 },
+    learned: 'The button that stops the lock can do a second job at the same time.',
+    rows: [
+      { buttons: [true, false, true], motors: ['right'], buzzers: ['silent'] },
+      { buttons: [true, false, false], motors: ['still'], buzzers: ['silent'] },
+      { buttons: [false, true, false], motors: ['still'], buzzers: ['loud'] },
+      { buttons: [true, true, true], motors: ['still'], buzzers: ['loud'] },
+    ],
+  },
 ]
 
 export const starOf = (level: string): Star | undefined => stars.find((s) => s.level === level)

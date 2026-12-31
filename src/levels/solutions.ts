@@ -575,6 +575,18 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
     { ...l.start, parts: [...l.start.parts, { ...extra('f1', 'tilt', { lean: 0 }), x: 60, y: -120, holes: [hole('c5'), hole('c2')] }, { ...extra('f2', 'tilt', { lean: 0 }), x: 220, y: -120, holes: [hole('c9'), hole('c12')] }] },
   ],
   'bike-alarm': (l) => [more(l.start, [{ ...extra('f1', 'tilt', { lean: 0 }), rot: 180 }], 's1.1 f1.0', 'f1.1 k1.0', 'k1.4 k1.0')],
+  'code-lock': (l) => [
+    more(l.start, [extra('p1', 'button'), extra('p2', 'button'), extra('p3', 'button'), extra('k1', 'relay')], 'b1.0 p1.0', 'p1.1 p3.0', 'p3.1 k1.2', 'k1.3 e1.0', 'b1.0 p2.0', 'p2.1 k1.0', 'k1.1 b1.1'),
+  ],
+  'night-guard': (l) => [1000, 10000].map((ohms) =>
+    more(l.start, [extra('f1', 'tilt', { lean: 0 }), extra('t1', 'transistor'), extra('r1', 'resistor', { ohms }), extra('o1', 'sensor', { shine: 1 })], 'z1.1 f1.0', 'f1.1 t1.0', 't1.2 b1.1', 'b1.0 r1.0', 'r1.1 t1.1', 't1.1 o1.0', 'o1.1 b1.1')),
+  curtain: (l) => [
+    more(l.start, [extra('k1', 'relay'), extra('o1', 'sensor', { shine: 1 })], 'b1.0 k1.4', 'b2.1 k1.3', 'k1.2 e1.0', 'e1.1 b1.1', 'b1.0 o1.0', 'o1.1 k1.0', 'k1.1 b2.1'),
+  ],
+  kettle: (l) => [1000, 4700].map((ohms) =>
+    more(l.start, [extra('p1', 'button'), extra('t1', 'transistor'), extra('r1', 'resistor', { ohms }), extra('h1', 'thermistor', { heat: 0 })],
+      'b1.0 p1.0', 'p1.1 k1.0', 'k1.4 k1.0', 'k1.1 t1.0', 't1.2 b1.1', 'b1.0 r1.0', 'r1.1 t1.1', 't1.1 h1.0', 'h1.1 b1.1')),
+  'star-code-lock': (l) => [more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('z1', 'buzzer')], 'k1.0 z1.0', 'z1.1 b1.1')],
   'star-safe-lamp': (l) => [{ parts: [...l.start.parts, { ...extra('k1', 'relay'), y: 180 }], wires: wires('b1.0 f1.0', 'f1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.3 l1.0', 'l1.1 b1.1') }],
   'star-one-way-fan': (l) => [
     make(l, ['g2', 'g3', 'g4'].map((id) => extra(id, 'diode')), 'b1.0 g1.0', 'g1.1 e1.0', 'e1.1 g2.0', 'g2.1 b1.1', 'b1.1 g3.0', 'g3.1 g1.1', 'g2.0 g4.0', 'g4.1 g1.0'),
