@@ -68,7 +68,8 @@ describe('browser translation', () => {
 
   it('finds every text alone in its element', () => {
     const engine = new Engine(levels.find((l) => l.id === 'blinker')!.start)
-    const own = ownLevel(examples[0].circuit)!
+    const own = ownLevel(examples[0].circuit, 'pcb')!
+    const plug = ownLevel(examples[0].circuit, 'plug')!
     expectAlone([
       <Home done={['first-light', 'main-switch', 'rails']} stars={['rails']} onInfo={nothing} />,
       ...(['play', 'play-board', 'play-pcb'] as const).map((place) => <PlayScreen {...looks} place={place} incoming={null} onPlay={nothing} />),
@@ -92,6 +93,8 @@ describe('browser translation', () => {
       <LevelScreen {...looks} level={own} own next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
       <WinCard heading={ui.ownDone} learned={own.learned} next={null} board={own.designs![0]} onPlay={nothing} onClose={nothing} />,
       <PrintSheet circuit={own.designs![0]} />,
+      <PrintSheet circuit={plug.designs![0]} />,
+      <LevelScreen {...looks} level={plug} own next={null} allDone={false} isLast={false} onDone={nothing} onPlay={nothing} />,
     ])
   })
 
@@ -100,7 +103,7 @@ describe('browser translation', () => {
       ...levels.map((level) => <LevelScreen {...looks} level={level} next={null} allDone isLast onDone={nothing} onPlay={nothing} />),
       ...levels.map((l) => (
         <GoalRows
-          rows={l.rows} roles={naturalRoles(l.start)} view="schematic" numbers={{}} active={0} safe={{ verdict: 'fail' }} layout={!!l.start.pcb}
+          rows={l.rows} roles={naturalRoles(l.start)} view="schematic" numbers={{}} active={0} safe={{ verdict: 'fail' }} layout={l.start.pcb ? 'pcb' : false}
           marks={evaluate(l.start, l.rows).rows.map((r) => r.verdict)}
         />
       )),
@@ -113,7 +116,7 @@ describe('browser translation', () => {
 
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), printText.ruler, printText.holes, printText.legs, ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)

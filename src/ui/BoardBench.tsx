@@ -90,8 +90,8 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
     if (next !== circuit) onEdit?.(next)
   }
 
-  function place(type: PartType, at?: Point) {
-    const next = addToBoard(circuit, type, at, plan)
+  function place(type: PartType, at?: Point, holes?: number[]) {
+    const next = addToBoard(circuit, type, at, plan, holes)
     edit(next)
     if (next !== circuit) setSelected(next.parts.at(-1)!.id)
   }
@@ -104,7 +104,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
       box.current!.focus({ preventScroll: true })
       return true
     },
-    add: (type) => place(type),
+    add: (type, holes) => place(type, undefined, holes),
     rest() {
       setPending(null)
       setSelected(null)

@@ -14,7 +14,7 @@ interface Props {
   repair?: { chapter: number; count: number; onNext: () => void; next?: string }
   /** The star of the level, or the next one after a star. */
   star?: { won: boolean; open?: string; next?: string | null }
-  /** An own circuit board that is ready to be printed. */
+  /** An own board that is ready to be printed. */
   board?: Circuit
   learned: string
   next: string | null
@@ -28,7 +28,7 @@ export const BigStar = () => <span className="big-star"><Star /></span>
 export function WinCard({ heading, completes, repair, star, board, learned, next, onPlay, onClose }: Props) {
   return (
     <section className="win" role="status">
-      <div className="win-lamp">{board ? <MiniTopic topic="pcb" view="picture" /> : repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : star?.won && completes === undefined ? <BigStar /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
+      <div className="win-lamp">{board ? <MiniTopic topic={board.pcb ? 'pcb' : 'board'} view="picture" /> : repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : star?.won && completes === undefined ? <BigStar /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
       <div className="win-text">
         {heading && <strong>{heading}</strong>}
         <p>{learned}</p>

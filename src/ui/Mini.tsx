@@ -205,10 +205,12 @@ export function MiniPcb({ view }: { view: View }) {
   )
 }
 
-/** What a circuit board is checked for: every pair of pads has its line, and different lines stay apart. */
-export function MiniLines({ apart }: { apart: boolean }) {
+/** What a board is checked for: every pair of pads or holes has its line, and different lines stay apart. */
+export function MiniLines({ apart, board }: { apart: boolean; board?: boolean }) {
+  const plate = board ? 'var(--plastic)' : 'var(--mask)'
+  const [first, second] = board ? ['var(--cable-0)', 'var(--cable-1)'] : ['var(--net-0)', 'var(--net-1)']
   const line = (y: number, color: string) => (
-    <g stroke={color} fill="var(--mask)" strokeWidth="6">
+    <g stroke={color} fill={plate} strokeWidth="6">
       <path d={`M-32 ${y}H32`} />
       <circle cx="-32" cy={y} r="7" />
       <circle cx="32" cy={y} r="7" />
@@ -216,8 +218,8 @@ export function MiniLines({ apart }: { apart: boolean }) {
   )
   return (
     <svg className="mini tight notranslate lines" viewBox="-54 -34 108 68" aria-hidden="true">
-      <rect x="-52" y="-32" width="104" height="64" rx="12" fill="var(--mask)" />
-      {apart ? <>{line(-14, 'var(--net-0)')}{line(14, 'var(--net-1)')}</> : line(0, 'var(--net-0)')}
+      <rect x="-52" y="-32" width="104" height="64" rx="12" fill={plate} stroke={board ? 'var(--faint)' : undefined} strokeWidth="2.5" />
+      {apart ? <>{line(-14, first)}{line(14, second)}</> : line(0, first)}
     </svg>
   )
 }

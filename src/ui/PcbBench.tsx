@@ -126,8 +126,8 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
     if (next !== circuit) onEdit?.(next)
   }
 
-  function place(type: PartType, at?: Point) {
-    const next = addToPcb(circuit, type, at, plan, kept)
+  function place(type: PartType, at?: Point, pads?: number[]) {
+    const next = addToPcb(circuit, type, at, plan, kept, pads)
     edit(next)
     // On small screens the toolbar would cover the probes, which come first.
     if (next !== circuit) setSelected(type === 'meter' && scale * PITCH < SMALL_STEP ? null : next.parts.at(-1)!.id)
@@ -141,7 +141,7 @@ export function PcbBench({ circuit, sim, side, plan, kept, onEdit, onOperate, on
       box.current!.focus({ preventScroll: true })
       return true
     },
-    add: (type) => place(type),
+    add: (type, pads) => place(type, undefined, pads),
     rest() {
       setPen(null)
       setPending(null)

@@ -4,6 +4,7 @@ import { historyReducer, spare, startHistory } from '../circuit/edit'
 import { checkPcb, runsOf, type Side } from '../circuit/pcb'
 import { isTimed } from '../circuit/simulate'
 import { PART_TYPES, type Circuit, type PartType } from '../circuit/types'
+import { compareWith } from '../levels/steps'
 import { reducedMotion } from '../parts/ticker'
 import { reasonText, ui, type InfoTopic } from '../texts'
 import { applyRow, evaluate, holdOf, naturalRoles, openParts, type Reason, type Verdict } from '../levels/evaluate'
@@ -86,7 +87,7 @@ const AT_SPEAKER: Reason[] = ['mustRest', 'onlyClicks', 'steady', 'toneStops', '
 const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLoud', 'noPulse', 'pulseFast', 'pulseSlow']
 
 /** The chapter that lends its color to somebody's own boards. */
-const BOARDS = chapters.findIndex((c) => c.badge === 'pcb')
+const BOARDS = { pcb: chapters.findIndex((c) => c.badge === 'pcb'), plug: chapters.findIndex((c) => c.badge === 'board') }
 
 /** From the chapter about voltage on, wires can show theirs. */
 const VOLTAGE = chapters.findIndex((c) => c.badge === 'V')
@@ -96,7 +97,7 @@ type Phase = 'idle' | 'testing' | 'failed' | 'won'
 export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, star, starred, own, last }: LevelProps & { level: Level }) {
   const { rows, introduces } = level
   const origin = (repair ?? breaking ?? star)?.origin ?? level
-  const chapter = own ? BOARDS : chapterOf(origin)
+  const chapter = own ? BOARDS[level.start.pcb ? 'pcb' : 'plug'] : chapterOf(origin)
   const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
   useEffect(() => {
     if (!introduces || wasIntroduced(introduces)) return
@@ -170,8 +171,10 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       await wait(states ? 300 : 200)
       if (!alive()) return
     }
+    // On a breadboard it takes longer to find out what is wrong, so that waits until somebody asks.
+    const off = report.layout && circuit.board && !report.passed ? compareWith(circuit, level.plan!) : null
     if (report.layout) {
-      setMarks((m) => [...m, report.layout!.connected, report.layout!.apart])
+      setMarks((m) => [...m, ...(off ? [off.missing || off.loose ? 'fail' : 'pass', off.joined ? 'fail' : 'pass'] as const : [report.layout!.connected, report.layout!.apart])])
       await wait(300)
       if (!alive()) return
     }
@@ -184,7 +187,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       setWon(isLast)
       onDone(level.id, circuit)
     } else {
-      const failure = report.failure ?? { row: 0, reason: 'unknown' as const }
+      const failure = off ? { row: Number(off.joined), reason: off.joined ? 'joined' as const : off.missing ? 'missing' as const : 'loose' as const } : report.failure ?? { row: 0, reason: 'unknown' as const }
       setActive(failure.row)
       setReason(failure.reason)
       setPhase('failed')
@@ -217,7 +220,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   /** On small phones the page scrolls. The whole bench is at its end. */
   const showBench = () => requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }))
   const add = (type: PartType) => {
-    bench.current?.add(type)
+    bench.current?.add(type, advice?.take === type ? advice.holes : undefined)
     showBench()
   }
   const step = (type: 'undo' | 'redo') => {
@@ -256,7 +259,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   // Safety joins the goals once the short-circuit level has shown what it means.
   // On circuit boards with a schematic two checks of the copper take its place.
   const copper = !!level.start.pcb
-  const layout = copper && !!level.plan
+  const layout = !!level.plan && (copper || rows.length === 0)
   /** While somebody breaks the circuit, the goals always show how it does. */
   const live = breaking && { safe: report.safe, marks: [...report.rows.map((r) => r.verdict), ...(report.layout ? [report.layout.connected, report.layout.apart] : [])] }
   const showSafe = layout ? reason === 'overload' : (levels.indexOf(origin) >= 3 && !!level.stock.battery) || safe === 'fail'
@@ -285,7 +288,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       <TopBar title={level.title} task={level.task} view={view} onView={onView} last={last} {...(level.start.board && { xray, onXray })} {...(level.start.pcb?.sides === 2 && { side, onSide: setSide })} />
       <aside className="goal" aria-label={ui.goal}>
         {level.plan && <PlanCard plan={level.plan} tall={planCells === 2} colored={layout} net={net} />}
-        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={live ? live.marks : marks} active={active} safe={showSafe ? { verdict: live ? live.safe : safe } : null} layout={layout} limit={report.limit} />
+        <GoalRows rows={rows} tints={tintsOf(origin)} roles={roles} view={view} numbers={badges} marks={live ? live.marks : marks} active={active} safe={showSafe ? { verdict: live ? live.safe : safe } : null} layout={layout && (copper ? 'pcb' : 'board')} limit={report.limit} />
         <div className={`actions${(cells + planCells) % 2 ? ' wide' : ''}`}>
           {breaking ? (
             <button type="button" className="primary test" onClick={() => breaking.onSend(circuit)} disabled={report.passed}>
@@ -306,7 +309,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
         <VoltView value={volts}>
         <Workbench
           ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} kept={kept} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
-          gaps={reason === 'gap' || reason === 'unconnected' ? openParts(shown, rows) : undefined} hint={advice?.hand ?? (!advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined)}
+          gaps={reason === 'gap' || reason === 'unconnected' || reason === 'loose' ? openParts(shown, rows) : undefined} hint={advice?.hand ?? (!advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined)}
         />
         </VoltView>
         </Hinted>
@@ -324,7 +327,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
             {won && <Confetti />}
             <WinCard
               learned={level.learned} next={next} onPlay={() => onPlay(circuit)} onClose={() => setCardOpen(false)}
-              heading={own ? ui.ownDone : repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
+              heading={own ? (copper ? ui.ownDone : ui.plugDone) : repair ? ui.repaired : star ? ui.starWon : allDone && (won || !next) ? ui.allDone : won ? ui.badge : undefined} completes={won ? chapter : undefined}
               star={star ? { won: true, next: star.next } : starred === undefined ? undefined : { won: starred, open: `#${STAR}${level.id}` }}
               repair={repair && { ...repair, chapter }} board={own ? circuit : undefined}
             />

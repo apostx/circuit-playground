@@ -146,6 +146,7 @@ a { color: inherit; text-decoration: none; }
 .stage:has(.toolbar, .reason, .advice, .win) > .volts { visibility: hidden; }
 /* On phones a board needs all the room, and the order of the colors is known from the card. */
 @media (max-width: 599px) { .stage:has(.on-board, .on-pcb) .volt-scale { display: none; } }
+.share-list .mini { width: 44px; margin: -4px 0; }
 .obstacle { position: absolute; right: 0; bottom: calc(100% + 8px); margin: 0; width: max-content; max-width: min(300px, 90vw); padding: 10px 16px; border-radius: 16px; background: var(--panel); box-shadow: var(--lift); font-weight: 600; text-align: center; pointer-events: none; }
 .share-list input { width: 220px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--field); color: var(--ink); font: inherit; }
 .studio { position: fixed; left: 0; top: 0; width: 800px; opacity: 0; pointer-events: none; }
@@ -663,7 +664,7 @@ a { color: inherit; text-decoration: none; }
     .play > .stage:has(.toolbar) ~ .extras { visibility: visible; }
     .extras > .round, .sharing > .round { background: var(--button); box-shadow: none; }
     .extras .popup { right: auto; left: 0; }
-    .obstacle { right: auto; left: 12px; }
+    .obstacle { right: auto; left: 0; }
   }
   .play .take { white-space: nowrap; touch-action: pan-x; }
   .play .take .long { font-size: .82em; letter-spacing: -.03em; }
@@ -900,6 +901,16 @@ a { color: inherit; text-decoration: none; }
   .sheet .solder .bore { fill: #fff; }
   .sheet-sides { display: flex; flex-wrap: wrap; gap: 6mm 12mm; margin-bottom: 6mm; }
   .sheet figure { margin: 0; break-inside: avoid; }
+  .sheet-top.plug > .paper { max-height: 128mm; }
+  .sheet .row-name { fill: #111; font-size: 11px; font-weight: 700; text-anchor: middle; }
+  .sheet .plastic { stroke: #444; stroke-width: 1.5; }
+  .sheet .holes { fill: #777; }
+  .sheet .column { display: none; }
+  .steps { columns: 2; column-gap: 10mm; margin-top: 2mm; }
+  .steps li { align-items: center; break-inside: avoid; padding: 1mm 0; }
+  .steps .box { width: 4mm; height: 4mm; flex: none; border: .4mm solid #111; border-radius: .8mm; }
+  .steps .where { margin-left: auto; font-weight: 700; }
+  .steps svg { width: 9mm; height: 3mm; flex: none; }
   .true-size, .ruler { display: block; }
   .true-size .edge { fill: none; stroke: #000; stroke-width: 1.2; }
   .true-size .line { fill: none; stroke: #000; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }

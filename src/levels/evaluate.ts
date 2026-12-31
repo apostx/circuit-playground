@@ -4,6 +4,7 @@ import { Engine, flashes, rateOf, type Sample } from '../circuit/engine'
 import { amountOf, modeFor, readingOf, type Reading } from '../circuit/meter'
 import { checkPcb } from '../circuit/pcb'
 import { FLOW_MIN, isTimed, partSim, simulate, UNSAFE, type Sim, type Status } from '../circuit/simulate'
+import { sameCircuit } from './match'
 import { SEGMENTS, SIGNS, type Circuit, type PartType } from '../circuit/types'
 
 /**
@@ -58,7 +59,7 @@ export interface Row {
 export type Verdict = 'pass' | 'fail' | 'unknown'
 export type Reason =
   | 'missing' | 'short' | 'overload' | 'polarity' | 'reversed' | 'gap' | 'blocked' | 'held' | 'bypass' | 'tooDim' | 'tooBright'
-  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'wrongMode' | 'swapped'
+  | 'tooShort' | 'staysOn' | 'noBlink' | 'tooFast' | 'together' | 'sameStrip' | 'unconnected' | 'touching' | 'loose' | 'joined' | 'wrongMode' | 'swapped'
   | 'tooMany' | 'crossed' | 'backwards' | 'noisy' | 'tooSoon' | 'tooQuiet' | 'tooLoud' | 'noPulse' | 'pulseFast' | 'pulseSlow' | 'mustRest' | 'onlyClicks' | 'steady' | 'toneStops' | 'tooLow' | 'tooHigh' | 'oneTone' | 'sirenSlow' | 'sirenFast' | 'turning' | 'wrongWay' | 'tooSlow' | 'fewBars' | 'manyBars' | 'minusLeg' | 'readsLow' | 'readsHigh' | 'around' | 'live' | 'hidden' | 'unknown'
 
 /** What a circuit must not have more of. Copper counts in steps from one grid point to the next. */
@@ -494,6 +495,12 @@ export function limitOf(c: Circuit, limits: Most): Limit {
 
 function compare(circuit: Circuit, rows: Row[], plan?: Circuit): Report {
   const report = operate(circuit, rows)
+  // A breadboard without other goals has to be the circuit of its schematic. Equal parts may change places.
+  if (circuit.board && plan && rows.length === 0) {
+    const same = sameCircuit(circuit, plan)
+    const verdict = same ? 'pass' : 'fail'
+    return { ...report, passed: same, failure: same ? null : { row: 0, reason: 'loose' }, layout: { connected: verdict, apart: verdict } }
+  }
   if (!circuit.pcb || !plan) return report
   const { rats, bridges, absent } = checkPcb(circuit, plan)
   const connected = rats.length === 0 && absent.length === 0

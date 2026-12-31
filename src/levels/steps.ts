@@ -3,14 +3,17 @@ import { canConnect, flipPart, valueOf } from '../circuit/edit'
 import { shapeOf, terminalPosition } from '../circuit/geometry'
 import { groups } from '../circuit/groups'
 import { covered, end, endNode, HOLE, holePosition, isStiff, pinNode, plugged, STRIPS, type Lead } from '../circuit/holes'
-import { addToPcb, canTouch, checkPcb, cut, draw, etch, extend, hasMetal, middleOf, moveOnPcb, netsOf, positionOf, runsOf, turnOf, turnOnPcb, type Check, type Rat, type Side } from '../circuit/pcb'
-import { isPolar, key, type Circuit, type Part, type PartType, type Point, type Terminal } from '../circuit/types'
+import { addToPcb, canStand, canTouch, checkPcb, cut, draw, etch, extend, hasMetal, middleOf, moveOnPcb, netsOf, positionOf, runsOf, turnOf, turnOnPcb, type Check, type Rat, type Side } from '../circuit/pcb'
+import { isPolar, key, type Circuit, type Part, type PartType, type Point, type Terminal, type Wire } from '../circuit/types'
+import { boardFor, type Clear } from './boarding'
 import { stockLeft, type Level } from './levels'
+import { sameCircuit } from './match'
 import { designsOf } from './solutions'
 
 /** One thing to do with the hands that brings the circuit closer to a solution. */
 export type Step =
-  | { kind: 'take'; type: PartType }
+  /** With `holes`, the part goes right to its place on a board. */
+  | { kind: 'take'; type: PartType; holes?: number[] }
   | { kind: 'remove' | 'flip' | 'turn'; part: string }
   | { kind: 'cut'; wire: string }
   | { kind: 'connect'; from: Terminal; to: Terminal }
@@ -186,25 +189,73 @@ interface Fit {
   missing: Part[]
 }
 
+/** With more ways than this to give out equal parts, trying all of them takes too long. */
+const MANY = 40
+
+/** How many ways there are to give the wanted parts to those on the bench. */
+function waysFor(wanted: Part[], here: Part[]): number {
+  let ways = 1
+  for (const first of wanted.filter((p, i) => wanted.findIndex((q) => suits(q, p)) === i)) {
+    const [some, many] = [wanted, here].map((list) => list.filter((p) => suits(p, first)).length).sort((a, b) => a - b)
+    for (let i = 0; i < some; i++) ways *= many - i
+  }
+  return ways
+}
+
+/** Starts from the names of the parts, and changes places or turns parts around as long as that helps. */
+function climb(wanted: Part[], here: Part[], options: Map<string, Turn[]>, readerFor: (roles: Map<string, Part>) => (turns: Map<string, Turn>) => Fit): Fit {
+  const roles = new Map<string, Part>()
+  const open = new Set(wanted)
+  const give = (p: Part, role?: Part) => role && (roles.set(p.id, role), open.delete(role))
+  for (const p of here) give(p, wanted.find((q) => q.id === p.id && suits(p, q)))
+  for (const p of here) if (!roles.has(p.id)) give(p, [...open].find((q) => suits(p, q)))
+  let now = readerFor(roles)(new Map([...roles.keys()].map((id) => [id, options.get(id)![0]])))
+  for (let better = true; better; ) {
+    better = false
+    const consider = (next: Fit) => {
+      if (next.cost >= now.cost - 1e-9) return
+      now = next
+      better = true
+    }
+    const ids = [...now.roles.keys()]
+    for (const id of ids) {
+      const other = options.get(id)!.find((t) => t !== now.turns.get(id))
+      if (other) consider(readerFor(now.roles)(new Map([...now.turns, [id, other]])))
+      const part = here.find((p) => p.id === id)!
+      for (const role of wanted.filter((q) => suits(part, q) && q !== now.roles.get(id))) {
+        const [before, holder] = [now.roles.get(id)!, [...now.roles].find(([, r]) => r === role)?.[0]]
+        const next = new Map([...now.roles, [id, role]])
+        if (holder) next.set(holder, before)
+        consider(readerFor(next)(now.turns))
+      }
+    }
+  }
+  return now
+}
+
 /** The cheapest way to read the circuit as an unfinished version of a solution. */
 function fitTo(c: Circuit, metal: Metal, wanted: Circuit): Fit {
   const nets = netsOf(wanted)
   // A pin without a wire has to stay free.
-  wanted.parts.forEach((p, i) => turnsOf(wanted, p)[0].pins.forEach((pin) => nets.has(`${p.id}.${pin}`) || nets.set(`${p.id}.${pin}`, -1 - 5 * i - pin)))
+  wanted.parts.forEach((p, i) => turnsOf(wanted, p)[0].pins.forEach((pin) => nets.has(`${p.id}.${pin}`) || nets.set(`${p.id}.${pin}`, -1 - 10 * i - pin)))
   const options = new Map(c.parts.map((p) => [p.id, turnsOf(c, p)]))
-  let best: Fit | null = null
-  for (const roles of assign(wanted.parts, c.parts)) {
+  const readerFor = (roles: Map<string, Part>) => {
     const missing = wanted.parts.filter((p) => ![...roles.values()].includes(p))
     const absent = missing.flatMap((p) => turnsOf(wanted, p)[0].pins.map((pin) => nets.get(`${p.id}.${pin}`)!))
     const fixed = missing.length + [...roles].reduce((sum, [id, role]) => {
       const now = c.parts.find((p) => p.id === id)!
       return sum + Math.abs(stepsBetween(now, role)) + Number(now.mode !== role.mode) + (id === role.id ? 0 : 0.01)
     }, 0)
-    const read = (turns: Map<string, Turn>): Fit => {
+    return (turns: Map<string, Turn>): Fit => {
       const labels = new Map([...roles].flatMap(([id, role]) => turns.get(id)!.pins.map((pin, i): [string, number] => [`${id}.${i}`, nets.get(`${role.id}.${pin}`)!])))
       const turned = [...turns.values()].reduce((sum, t) => sum + (t.by ? 1 : 0), 0)
       return { cost: fixed + turned + weigh(metal, labels, absent).cost, roles, turns, labels, absent, missing }
     }
+  }
+  if (waysFor(wanted.parts, c.parts) > MANY) return climb(wanted.parts, c.parts, options, readerFor)
+  let best: Fit | null = null
+  for (const roles of assign(wanted.parts, c.parts)) {
+    const read = readerFor(roles)
     let now = read(new Map([...roles.keys()].map((id) => [id, options.get(id)![0]])))
     const other = (turns: Map<string, Turn>, id: string) => new Map([...turns, [id, options.get(id)!.find((t) => t !== turns.get(id)) ?? turns.get(id)!]])
     const ids = [...roles.keys()].filter((id) => options.get(id)!.length > 1)
@@ -330,6 +381,69 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
   return stranger ? { kind: 'remove', part: stranger.id } : null
 }
 
+/** What the hints of each own breadboard lead to. */
+const goals = new WeakMap<Level, Circuit>()
+
+const endsOf = (w: Wire) => [w.a.pin, w.b.pin].sort((p, q) => p - q).join()
+const sameWire = (a: Wire, b: Wire) => endsOf(a) === endsOf(b)
+
+/** On somebody's own breadboard, only the schematic counts. So hints lead to a finished layout that keeps what is right already. */
+function stepOnOwnBoard(level: Level, c: Circuit, isClear: (hole: number) => boolean, clear: Clear): Step | null {
+  const plan = level.plan!
+  if (sameCircuit(c, plan)) return null
+  const metal = metalOf(c)
+  const { labels, absent, roles, turns } = fitTo(c, metal, plan)
+  const { misfits, wrong, extra } = weigh(metal, labels, absent)
+  const right = misfits.length + wrong.length + extra.length === 0 && roles.size === c.parts.length && ![...turns.values()].some((t) => t.by) && [...roles].every(([id, role]) => stepsBetween(c.parts.find((p) => p.id === id)!, role) === 0)
+  if (!right) {
+    const step = stepByHand(level, c, isClear)
+    // What cannot be moved to its place has to come off first.
+    const stuck = misfits[0]?.slice(0, misfits[0].lastIndexOf('.')) ?? extra[0]
+    return step ?? (stuck ? { kind: 'remove', part: stuck } : wrong.length > 0 ? { kind: 'cut', wire: wrong[0] } : null)
+  }
+  // The same board with the names of the plan.
+  const named = (some: Circuit): Circuit => ({
+    ...some,
+    parts: some.parts.map((p) => ({ ...roles.get(p.id)!, holes: turns.get(p.id)!.pins.map((_, pin) => p.holes![turns.get(p.id)!.pins.indexOf(pin)]) })),
+  })
+  const now = named(c)
+  const holds = (goal: Circuit) => now.parts.every((p) => goal.parts.find((q) => q.id === p.id)!.holes!.join() === p.holes!.join()) && now.wires.every((w) => goal.wires.some((v) => sameWire(v, w)))
+  const last = goals.get(level)
+  const goal = last && holds(last) ? last : boardFor(plan, now, clear)
+  if (!goal) {
+    // There is no room for the rest, so something has to make some.
+    const movable = c.parts.filter((p) => p.type !== 'battery')
+    const without = (id: string): Circuit => ({ ...c, parts: c.parts.filter((p) => p.id !== id) })
+    const best = movable.find((p) => boardFor(plan, named(without(p.id)), clear)) ?? movable.at(-1)
+    return best ? { kind: 'remove', part: best.id } : c.wires.length > 0 ? { kind: 'cut', wire: c.wires[0].id } : null
+  }
+  goals.set(level, goal)
+  const next = plan.parts.find((p) => !c.parts.some((q) => q.id === p.id))
+  if (next) {
+    const place = goal.parts.find((p) => !now.parts.some((q) => q.id === p.id) && suits(p, next) && valueOf(p)?.value === valueOf(next)?.value)!
+    return { kind: 'take', type: next.type, holes: place.holes }
+  }
+  const lacks = (some: Circuit | null) => some?.wires.filter((w) => !now.wires.some((v) => sameWire(v, w))) ?? []
+  const open = (w: Wire) => isClear(w.a.pin) || isClear(w.b.pin)
+  // All parts are there now, so it is certain what can be seen. Turned parts may hide other holes than expected.
+  const wires = lacks(goal).every(open) ? lacks(goal) : lacks(boardFor(plan, now, () => isClear))
+  const [wire] = wires
+  if (!wire) return lacks(goal).length > 0 ? { kind: 'remove', part: c.parts.findLast((p) => p.type !== 'battery')!.id } : null
+  const [from, to] = isClear(wire.a.pin) ? [wire.a.pin, wire.b.pin] : [wire.b.pin, wire.a.pin]
+  return { kind: 'plug', lead: null, from, to }
+}
+
+/** Compares a breadboard with its schematic: whether something is missing, and whether something is connected that must stay apart. */
+export function compareWith(c: Circuit, plan: Circuit): { missing: boolean; loose: boolean; joined: boolean } {
+  const metal = metalOf(c)
+  const { labels, absent, missing, turns } = fitTo(c, metal, plan)
+  const { misfits, wrong, extra, islands } = weigh(metal, labels, absent)
+  return {
+    missing: missing.length > 0, loose: [...islands.values()].some((pieces) => pieces.length > 1),
+    joined: misfits.length + wrong.length + extra.length > 0 || [...turns.values()].some((t) => t.by),
+  }
+}
+
 // The circuit board: every part has its name, and lines must not cross.
 
 /** A line goes around everything in its way if there is any way at all. */
@@ -413,8 +527,13 @@ function stepOnPcb(level: Level, c: Circuit): Step | null {
 
   const absent = design.parts.find((p) => !c.parts.some((q) => q.id === p.id))
   if (absent) {
+    // On somebody's own board, a part goes right to its place.
+    const pads = level.designs && place(absent.id)
+    if (pads && canStand(c, absent.type, pads)) return { kind: 'take', type: absent.type, holes: pads }
     const fits = (now: Circuit) => addToPcb(now, absent.type, undefined, level.plan) !== now
-    return (fits(c) ? null : makeRoom(movable, fits)) ?? { kind: 'take', type: absent.type }
+    if (fits(c)) return { kind: 'take', type: absent.type }
+    const astray = pads && movable.find((p) => place(p.id)!.join() !== p.pads!.join())
+    return makeRoom(movable, fits) ?? (astray ? settle(c, astray.id)?.step ?? { kind: 'remove', part: astray.id } : { kind: 'take', type: absent.type })
   }
 
   const crack = runsOf(c).find((r) => r.pieces.some((piece) => b.cracks?.includes(piece)))
@@ -473,8 +592,11 @@ function stepOnPcb(level: Level, c: Circuit): Step | null {
 
 /**
  * The next step from any circuit to a solution of its level, or null when only a new start helps.
- * `isClear` tells which holes of a breadboard are not hidden under a part.
+ * `clear` tells which holes of a breadboard are not hidden under a part.
  */
-export const nextStep = (level: Level, c: Circuit, isClear: (hole: number) => boolean = () => true): Step | null =>
-  c.pcb ? stepOnPcb(level, c) : stepByHand(level, c, isClear)
+export function nextStep(level: Level, c: Circuit, clear: Clear = () => () => true): Step | null {
+  if (c.pcb) return stepOnPcb(level, c)
+  const isClear = c.board ? clear(c) : () => true
+  return c.board && level.designs ? stepOnOwnBoard(level, c, isClear, clear) : stepByHand(level, c, isClear)
+}
 

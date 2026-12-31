@@ -17,7 +17,7 @@ export function follow(level: Level, c: Circuit, step: Step): Circuit {
   switch (step.kind) {
     case 'take':
       expect(stockLeft(level, c, step.type), `${level.id}: ${step.type}`).toBeGreaterThan(0)
-      return c.pcb ? addToPcb(c, step.type, undefined, level.plan, kept) : c.board ? addToBoard(c, step.type, undefined, level.plan) : addPart(c, step.type, 0, -140, undefined, kept)
+      return c.pcb ? addToPcb(c, step.type, undefined, level.plan, kept, step.holes) : c.board ? addToBoard(c, step.type, undefined, level.plan, step.holes) : addPart(c, step.type, 0, -140, undefined, kept)
     case 'remove':
       return c.pcb ? takeOff(c, step.part) : removePart(c, step.part)
     case 'flip':
@@ -50,7 +50,7 @@ export function follow(level: Level, c: Circuit, step: Step): Circuit {
 export function solve(level: Level, start: Circuit, limit: number) {
   const trail: string[] = []
   let c = start
-  const next = () => nextStep(level, c, c.board && clearHoles(c))
+  const next = () => nextStep(level, c, clearHoles)
   for (let step = next(); step; step = next()) {
     trail.push(JSON.stringify(step))
     const after = follow(level, c, step)
