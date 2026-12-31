@@ -56,6 +56,8 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 
 ![The printed plan for the same siren on a breadboard: a picture, and a list of all legs and wires with the names of their holes](docs/plug-plan.png)
 
+![The second page for a kettle: what to buy, how to tell the legs apart, and why the relay needs a diode](docs/real-parts.png)
+
 ![A blinking lamp with wires in the color of their voltage: the coil of the relay and its capacitor are halfway between − and +](docs/voltage.png)
 
 ![Two tilt switches on a breadboard: everything leans to the right, so one ball rests on its contacts and one lamp is on](docs/tilt.png)
@@ -76,7 +78,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **A free bench** with batteries, lamps, switches, push buttons, tilt switches, resistors, potentiometers, light sensors, heat sensors, diodes, LEDs, number displays, buzzers, motors, capacitors, relays, transistors, timer chips, speakers and multimeters. Any level can be copied there, and undo brings the previous bench back.
 - **A shelf for own circuits.** Up to 24 circuits from any of the three benches are kept with a picture and a name. They stay in the browser, and one that was taken away by mistake can be brought back.
 - **Examples to take apart.** Twelve finished circuits for free play, among them police lights, a mood light, a beeper that hurries in the sun and an alarm that guards a treasure.
-- **From the table to something real.** One button turns whatever is on the free table into a task: to build the same on a breadboard or on a circuit board. The page lays it out by itself first, so there is always a way, and hints lead to it from wherever somebody is. The finished plan can be printed. For a breadboard, it lists every leg and wire with the names of its holes, to tick off while building. For a circuit board, it shows both sides in their true size, with holes 2.54 mm apart, as on a real prototyping board.
+- **From the table to something real.** One button turns whatever is on the free table into a task: to build the same on a breadboard or on a circuit board. The page lays it out by itself first, so there is always a way, and hints lead to it from wherever somebody is. The finished plan can be printed. For a breadboard, it lists every leg and wire with the names of its holes, to tick off while building. For a circuit board, it shows both sides in their true size, with holes 2.54 mm apart, as on a real prototyping board. A second page is for real parts: what to buy, how to tell their legs apart, and what a picture does not show, such as the diode that protects a transistor from a relay.
 - **Circuits to share.** A link carries the whole circuit behind its `#`, so no server is needed, and whoever opens it can go on building. A circuit can also be saved as a picture.
 - **Two views of one circuit.** Switch between pictures and IEC symbols at any time. Wires, values and switch positions stay the same. Moving dots show the current, and more current means larger and faster dots.
 - **Voltage in colors.** One button gives every wire, strip and copper line the color of its voltage, from dark at − to yellow at +. So it can be seen that the color changes only across a part, that an open switch keeps the full voltage, and how a capacitor fills up. The button appears with the chapter about voltage, except where a multimeter has to find the answer.
@@ -155,6 +157,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/boarding.ts` | Lays out a breadboard for any circuit, also around parts that are there already. |
 | `src/levels/match.ts` | Tells whether two circuits are the same, although equal parts may change places. |
 | `src/ui/PrintSheet.tsx` | The plans of both kinds of boards on paper. |
+| `src/circuit/real.ts`, `src/ui/RealParts.tsx` | What a real circuit needs, although the simulation works without it. |
 | `src/share.ts` | Packs a circuit into a link, and lets nothing but a valid circuit out of one. |
 | `src/progress.ts` | Packs the solved levels into a link. It counts on the fixed numbers in `src/levels/numbers.ts`. |
 | `src/worker.ts` | The service worker: what is kept, and when the copy is used. `vite.config.ts` gives it the list of files. |

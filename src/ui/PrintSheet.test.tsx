@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
-import { pcb, part } from '../levels/levels'
+import { board, part, pcb } from '../levels/levels'
 import { PrintSheet } from './PrintSheet'
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }))
@@ -24,6 +24,24 @@ it('lists equal parts together', () => {
 /** How many black and pale lines the pictures of both sides have. */
 const lines = (html: string) => html.split('class="true-size"').slice(1).map((picture) =>
   ['line pale', 'line'].map((name) => picture.split(`<g class="${name}">`)[1].split('</g>')[0].split('<path').length - 1))
+
+it('tells what to buy, and how to find the right leg', () => {
+  const html = sheet(1)
+  expect(html).toContain('Three AA batteries in a holder.')
+  expect(html).toContain('The longer leg is +.')
+  expect(html).not.toContain('BC337')
+  expect(html).toContain('never a wall socket')
+})
+
+it('tells which way round a transistor and a chip stand on a breadboard', () => {
+  const on = (holes: string, chip: string) => renderToString(<PrintSheet circuit={board([part('b1', 'battery', 0, 0), part('t1', 'transistor', 0, 0), part('u1', 'timer', 0, 0)], ['+1 -1', holes, chip])} />)
+  const usual = on('b3 b4 b5', 'f6 f7 f8 f9 e9 e8 e7 e6')
+  expect(usual).toContain('flat side towards you')
+  expect(usual).toContain('notch on the left')
+  const turned = on('b5 b4 b3', 'e9 e8 e7 e6 f6 f7 f8 f9')
+  expect(turned).toContain('flat side away from you')
+  expect(turned).toContain('notch on the right')
+})
 
 it('puts the lines below the board when one side is enough for them', () => {
   expect(lines(sheet(1, '3,0 3,3'))).toEqual([[1, 0], [0, 1]])
