@@ -25,6 +25,9 @@ export const ChapterButton = ({ chapter, won, current, onPress }: ButtonProps) =
   )
 }
 
+/** Browsers take up to 300 ms to turn a tap into a click. */
+const CLICK_DELAY = 350
+
 interface Props {
   /** The chapters whose badge is won. */
   won: boolean[]
@@ -64,16 +67,23 @@ export function Jumps({ won, map, row }: Props) {
 
   /** A line that moves under a finger or a mouse would take the press away from its button. */
   const busy = useRef(false)
-  const hold = () => (busy.current = true)
-  const release = () => {
-    busy.current = false
-    follow()
+  const timer = useRef(0)
+  const hold = () => {
+    clearTimeout(timer.current)
+    busy.current = true
   }
-  const holding = {
-    onPointerEnter: hold, onPointerDown: hold, onPointerLeave: release, onPointerCancel: release,
-    // A mouse is still there after a press, a finger is not.
-    onPointerUp: (e: PointerEvent) => e.pointerType !== 'mouse' && release(),
+  const release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') {
+      busy.current = false
+      follow()
+    } else {
+      // The click comes after the finger is gone, and Safari then looks again at what lies there.
+      clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => (busy.current = false), CLICK_DELAY)
+    }
   }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const holding = { onPointerEnter: hold, onPointerDown: hold, onPointerLeave: release, onPointerCancel: release }
 
   const go = (chapter: number) => {
     const y = map.current!.getBoundingClientRect().top + scrollY + chapter * row - bar.current!.offsetHeight
