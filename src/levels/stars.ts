@@ -216,8 +216,8 @@ export function isStar(id: string, c: Circuit): boolean {
 /** The level that a star makes. It goes on with the learner's own circuit if that one works. */
 export function starLevel({ level, task, learned, rows, stock, most }: Star, own: Circuit | null = null): { origin: Level; level: Level } {
   const origin = levels.find((l) => l.id === level)!
-  const { title, plan } = origin
-  return { origin, level: { id: STAR + level, title, task, learned, start: toBreak(origin, own), stock: { ...origin.stock, ...stock }, rows: rows ?? origin.rows, plan, most } }
+  const { title, plan, tray } = origin
+  return { origin, level: { id: STAR + level, title, task, learned, start: toBreak(origin, own), stock: { ...origin.stock, ...stock }, rows: rows ?? origin.rows, plan, most, tray } }
 }
 
 /** The next star to win on the levels that are solved. */

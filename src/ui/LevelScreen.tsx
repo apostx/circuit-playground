@@ -373,7 +373,8 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
         {colors && <VoltSwitch sim={sim} onInfo={onInfo} />}
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} goal={curved} />}
-        {reason && <p className="reason" role="status">{reasonText[reason]}</p>}
+        {/* A gap without a loose end is not at any place: a switch, a relay or a sensor keeps the circuit open. */}
+        {reason && <p className="reason" role="status">{reasonText[reason === 'gap' && openParts(shown, rows).length === 0 ? 'idle' : reason]}</p>}
         {advice && !reason && !cardOpen && <AdviceText key={JSON.stringify(advice)} {...advice} />}
         {(!plain || history.past.length + history.future.length > 0) && <HistoryButtons
           canUndo={history.past.length > 0} canRedo={history.future.length > 0} onUndo={undo} onRedo={redo}

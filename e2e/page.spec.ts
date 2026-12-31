@@ -350,6 +350,21 @@ test('a multimeter in the wrong place is explained, and each setting has its own
   }
 })
 
+test('a gap that is at no certain place is told apart from a loose end', async ({ page }) => {
+  // The button is in the path, so the lamp only glows while it is pressed. It should be the other way round.
+  const level = levels.find((l) => l.id === 'fridge')!
+  const button = { id: 'p1', type: 'button', x: 0, y: 140, rot: 0 }
+  const start = { ...level.start, wires: level.start.wires.slice(0, 2) }
+  await remember(page, { introduced, done: solved, 'circuit:fridge': { parts: [...start.parts, button], wires: [...start.wires, ...wires('d1.1 p1.0', 'p1.1 b1.1').map((w) => ({ ...w, id: `x${w.id}` }))] } })
+  await page.goto('#level-fridge')
+  await page.locator('.test').dispatchEvent('click')
+  await expect(page.locator('.reason')).toHaveText('In this state, the circuit is open.')
+  await page.goto('#level-both')
+  await expect(page.locator('h1')).toHaveText('Two switches')
+  await page.locator('.test').dispatchEvent('click')
+  await expect(page.locator('.reason')).toHaveText('There are still parts in the tray.')
+})
+
 test('the workshop has something to repair', async ({ page }) => {
   await remember(page, { done: solved, introduced })
   await page.goto('#repair')
