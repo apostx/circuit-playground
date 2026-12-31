@@ -243,6 +243,28 @@ export function stripCurrents(c: Circuit, sim: Sim): Segment[] {
   return segments
 }
 
+/** The shortest set of wires that joins the pins of every net. */
+export function shortestWires(nets: Iterable<{ t: Terminal; at: Point }[]>): Wire[] {
+  const wires: Wire[] = []
+  for (const [first, ...rest] of nets) {
+    const joined = [first]
+    while (rest.length > 0) {
+      let pick = { from: joined[0], index: 0, length: Infinity }
+      for (const from of joined) {
+        rest.forEach((to, index) => {
+          const length = Math.abs(from.at.x - to.at.x) + Math.abs(from.at.y - to.at.y)
+          if (length < pick.length) pick = { from, index, length }
+        })
+      }
+      const [to] = rest.splice(pick.index, 1)
+      joined.push(to)
+      const [a, b] = [pick.from.t, to.t]
+      wires.push({ id: `${a.part}.${a.pin}-${b.part}.${b.pin}`, a, b, color: wires.length % 5 })
+    }
+  }
+  return wires
+}
+
 /**
  * The same circuit as a schematic. Parts keep their own place in the drawing, and every group of joined
  * strips or copper lines becomes the shortest set of lines between its pins. A misplaced leg shows up as a wrong line.
@@ -265,24 +287,7 @@ export function schematicOf(c: Circuit): Circuit {
     }
   })
 
-  const wires: Wire[] = []
-  for (const [first, ...rest] of nets.values()) {
-    const joined = [first]
-    while (rest.length > 0) {
-      let pick = { from: joined[0], index: 0, length: Infinity }
-      for (const from of joined) {
-        rest.forEach((to, index) => {
-          const length = Math.abs(from.at.x - to.at.x) + Math.abs(from.at.y - to.at.y)
-          if (length < pick.length) pick = { from, index, length }
-        })
-      }
-      const [to] = rest.splice(pick.index, 1)
-      joined.push(to)
-      const [a, b] = [pick.from.t, to.t]
-      wires.push({ id: `${a.part}.${a.pin}-${b.part}.${b.pin}`, a, b, color: wires.length % 5 })
-    }
-  }
-  return { parts, wires }
+  return { parts, wires: shortestWires(nets.values()) }
 }
 
 /** Adds the currents of its wires to such a schematic: whatever enters the pins on one side of a wire crosses it. */

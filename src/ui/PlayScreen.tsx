@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { noRoom } from '../circuit/board'
 import { historyReducer, startHistory } from '../circuit/edit'
 import { addToPcb, type Side } from '../circuit/pcb'
+import { tidy } from '../circuit/tidy'
 import { BOARD_PARTS, EMPTY, EMPTY_BOARD, EMPTY_PCB, PART_TYPES, type Circuit, type Part, type PartType } from '../circuit/types'
 import { partText, ui } from '../texts'
 import { board as onBoard, pcb as onPcb, wires } from '../levels/levels'
@@ -9,10 +10,11 @@ import { loadCircuit, saveCircuit } from '../storage'
 import type { BenchHandle } from './Bench'
 import { useDeviceLean } from './deviceLean'
 import { HistoryButtons, StatusChip } from './Extras'
-import { Copper, Holes, Table } from './Icons'
+import { Copper, Holes, Table, Tidy } from './Icons'
 import type { ScreenProps } from './LevelScreen'
 import { PlayTools } from './PlayTools'
-import { answer, isAudible, useSound } from './sound'
+import { announce } from './notice'
+import { answer, isAudible, play, useSound } from './sound'
 import { Free } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar } from './TopBar'
@@ -70,6 +72,13 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
     answer(circuit, c)
     dispatch({ type: 'edit', circuit: c })
   }
+  const order = () => {
+    bench.current?.rest()
+    const next = tidy(circuit)
+    if (next === circuit) return announce(ui.isTidy)
+    play('place')
+    dispatch({ type: 'edit', circuit: next })
+  }
   const undo = () => dispatch({ type: 'undo' })
   const redo = () => dispatch({ type: 'redo' })
   useHistoryKeys(undo, redo)
@@ -96,6 +105,7 @@ export function PlayScreen({ view, onView, xray, onXray, onInfo, place, incoming
         />
         </VoltView>
         <VoltSwitch sim={sim} onInfo={onInfo} />
+        {!board && !pcb && circuit.parts.length > 2 && <button type="button" className="round tidy" aria-label={ui.tidy} title={ui.tidy} onClick={order}><Tidy /></button>}
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={circuit} pace={pace} onPace={setPace} />}
         <HistoryButtons
