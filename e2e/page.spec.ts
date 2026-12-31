@@ -195,9 +195,14 @@ test('short sounds answer, and can be turned off', async ({ page }) => {
   await press(page, '.tile .take')
   await expect.poll(notes).toBeGreaterThan(0)
   await page.goto('#')
+  await expect(page.locator('.node').first()).toBeVisible()
   await press(page, '.themes > button')
-  await press(page, '.sounds')
-  await expect.poll(() => saved(page, 'sound')).toBe(false)
+  // The Firefox of these tests sometimes loses a click on GitHub. A real one never did in more than a hundred tries.
+  await expect(async () => {
+    if ((await page.locator('.sounds').getAttribute('aria-pressed')) === 'true') await press(page, '.sounds')
+    await expect(page.locator('.sounds')).toHaveAttribute('aria-pressed', 'false', { timeout: 2000 })
+  }).toPass()
+  expect(await saved(page, 'sound')).toBe(false)
   await page.goto('#play')
   await expect(page.locator('.stage .wire-core')).toHaveCount(3)
   const before = await notes()
