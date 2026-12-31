@@ -11,6 +11,7 @@ import { ArriveCard } from './ui/Devices'
 import { Home } from './ui/Home'
 import { InfoCard } from './ui/InfoCard'
 import { LevelScreen } from './ui/LevelScreen'
+import { onAnnounce } from './ui/notice'
 import { OwnScreen } from './ui/OwnBoard'
 import { isPlace, placeFor, PlayScreen } from './ui/PlayScreen'
 import { OWN } from './ui/PlayTools'
@@ -103,6 +104,7 @@ export function App() {
     fresh!.stars.forEach(onStar)
     location.replace('#')
   }
+  useEffect(() => onAnnounce(setNotice), [])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(''), NOTICE)

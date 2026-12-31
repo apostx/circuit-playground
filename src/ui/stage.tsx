@@ -187,6 +187,12 @@ export const HeatSlider = ({ part, onHeat }: { part: Part; onHeat: (heat: number
 export const LeanSlider = ({ lean, onLean }: { lean: number; onLean: (lean: number) => void }) =>
   <span className="shine lean"><LeanLeft /><Slider value={(lean + 1) / 2} label={ui.lean} spoken={(share) => leaning(2 * share - 1)} onSlide={(share) => onLean(2 * share - 1)} /><LeanRight /></span>
 
+/** The same button on the card that explains the part. */
+export function FollowButton() {
+  const on = useFollowing()
+  return canFollow() ? <button type="button" className="chunky" aria-label={ui.follow} title={ui.follow} aria-pressed={on} onClick={() => void followDevice(!on)}><Phone /></button> : null
+}
+
 /** Lets everything lean with the phone or tablet itself. */
 function FollowTool() {
   const on = useFollowing()

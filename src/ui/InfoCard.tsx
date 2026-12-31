@@ -10,12 +10,13 @@ import { formatValue, type View } from '../parts/art'
 import { turnTowards } from '../parts/knob'
 import { BoardLayers } from './BoardView'
 import { CircuitLayers, pathData, useRoutes } from './CircuitView'
+import { useDeviceLean } from './deviceLean'
 import { SoundButton } from './Extras'
 import { Close, Flip, Minus, Plus, Scissors, Unscrew, Xray } from './Icons'
 import { Mini, MiniTopic } from './Mini'
 import { PcbLayers, regionOf } from './PcbView'
 import { useSound } from './sound'
-import { HeatSlider, KnobSlider, LeanSlider, ShineSlider, Swatch } from './stage'
+import { FollowButton, HeatSlider, KnobSlider, LeanSlider, ShineSlider, Swatch } from './stage'
 import { usePress } from './usePress'
 import { useSim } from './useSim'
 import { VoltView } from './volts'
@@ -152,6 +153,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   const [xray, setXray] = useState(true)
   const { sim } = useSim(circuit)
   useSound(circuit, sim)
+  useDeviceLean(circuit, setCircuit)
   const mounted = !!circuit.board || !!circuit.pcb
   const drawn = mounted ? schematicOf(circuit) : circuit
   const routes = useRoutes(drawn)
@@ -245,7 +247,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     volts: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     sensor: sensor && <ShineSlider part={sensor} onShine={(to) => setCircuit(setShine(circuit, sensor.id, to))} />,
-    tilt: tilted && <><LeanSlider lean={tilted.lean!} onLean={(to) => setCircuit(setLean(circuit, to))} />{flip('f1')}</>,
+    tilt: tilted && <><LeanSlider lean={tilted.lean!} onLean={(to) => setCircuit(setLean(circuit, to))} />{flip('f1')}<FollowButton /></>,
     thermistor: heater && <HeatSlider part={heater} onHeat={(to) => setCircuit(setHeat(circuit, heater.id, to))} />,
     display: <>{count(-1)}<output translate="no">{digit}</output>{count(1)}</>,
     capacitor: <>{flick}{stepper('c1')}</>,
