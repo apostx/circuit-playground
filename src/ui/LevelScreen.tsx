@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import { selfShorted } from '../circuit/board'
 import { historyReducer, spare, startHistory } from '../circuit/edit'
 import { checkPcb, runsOf, type Side } from '../circuit/pcb'
-import { isTimed } from '../circuit/simulate'
+import { isTimed, simulate, UNSAFE } from '../circuit/simulate'
 import { PART_TYPES, type Circuit, type PartType } from '../circuit/types'
 import { compareWith } from '../levels/steps'
 import { reducedMotion } from '../parts/ticker'
@@ -99,9 +99,6 @@ const GUIDED = 5
 const IDLE_SECONDS = 8
 /** After this many tests that fail in a row, the button for hints waves. */
 const ENOUGH = 2
-/** Heat is the problem of the fourth level, and then again of LEDs. In between it only shows up when something gets hot. */
-const HOT = levels.findIndex((l) => l.id === 'short-circuit')
-const HOT_AGAIN = levels.findIndex((l) => l.id === 'dimmer')
 
 /** From the chapter about voltage on, wires can show theirs. */
 const VOLTAGE = chapters.findIndex((c) => c.badge === 'V')
@@ -112,7 +109,9 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const { rows, introduces } = level
   const origin = (repair ?? breaking ?? star)?.origin ?? level
   const chapter = own ? BOARDS[level.start.pcb ? 'pcb' : 'plug'] : friend ? 0 : chapterOf(origin)
-  const kept = useMemo(() => level.start.parts.filter((p) => p.unmarked || p.tint), [level])
+  const kept = useMemo(() => [...level.start.parts.filter((p) => p.unmarked || p.tint), ...(level.tray ?? [])], [level])
+  /** Heat is only worth a line of its own where something gets hot. */
+  const hot = useMemo(() => UNSAFE.includes(simulate(level.start).status), [level])
   useEffect(() => {
     if (!introduces || wasIntroduced(introduces)) return
     saveIntroduced(introduces)
@@ -232,7 +231,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     setAdvice(advise(origin, circuit, report))
   }
   useEffect(() => {
-    if (!guided || report.passed || phase === 'testing' || phase === 'won') return
+    if (!(guided || (level.shows && phase === 'failed')) || report.passed || phase === 'testing' || phase === 'won') return
     let timer = setTimeout(guide, phase === 'failed' ? 1200 : 1000 * IDLE_SECONDS)
     // Whoever is busy needs no help.
     const later = () => {
@@ -299,6 +298,8 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
 
   /** What the level shows on its own until somebody does something. */
   const opening = !advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined
+  /** The button that belongs to what the hand points at. */
+  const openingTool = opening?.kind === 'wire' || opening?.kind === 'part' ? advise(star ? level : origin, circuit, report).tool ?? null : null
 
   const trayTypes = PART_TYPES.filter((t) => (level.stock[t] ?? 0) > level.start.parts.filter((p) => p.type === t).length || stockLeft(level, shown, t) > 0)
   const marked = reason === 'reversed' || reason === 'polarity' ? shown.parts.filter((p) => p.type === (reason === 'polarity' ? 'capacitor' : 'led')).map((p) => p.id)
@@ -318,7 +319,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const layout = !!level.plan && (copper || rows.length === 0)
   /** While somebody breaks the circuit, the goals always show how it does. */
   const live = breaking && { safe: report.safe, marks: [...report.rows.map((r) => r.verdict), ...(report.layout ? [report.layout.connected, report.layout.apart] : [])] }
-  const showSafe = layout ? reason === 'overload' : ((friend || levels.indexOf(origin) === HOT || levels.indexOf(origin) >= HOT_AGAIN) && !!level.stock.battery) || safe === 'fail'
+  const showSafe = layout ? reason === 'overload' : hot || safe === 'fail'
   const timedLevel = !!(level.stock.capacitor || level.stock.relay) || (level.stock.transistor ?? 0) > 1
   // On phones the goals form two columns. The schematic takes two cells when there is room for it.
   const cells = rows.length + (layout ? 2 : 0) + Number(!!report.limit) + Number(showSafe) + 1
@@ -332,7 +333,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
     // An empty tile keeps the value it had.
     const planned = spare(shown, type, level.plan?.parts) ?? (left > 0 ? undefined : level.plan?.parts.findLast((p) => p.type === type))
     const back = spare(shown, type, kept)
-    return { type, left, ohms: planned?.ohms, uf: planned?.uf, tint: planned?.tint ?? back?.tint, unmarked: back?.unmarked }
+    return { type, left, ohms: planned?.ohms ?? (back?.unmarked ? undefined : back?.ohms), uf: planned?.uf, tint: planned?.tint ?? back?.tint, unmarked: back?.unmarked }
   })
   const placed = (copper || !!level.plan) && items.every((item) => item.left <= 0)
   const drawing = copper && placed
@@ -361,7 +362,7 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
         </div>
       </aside>
       <section className="stage">
-        <Hinted value={advice?.tool ?? (opening?.kind === 'wire' ? ui.cut : null)}>
+        <Hinted value={advice?.tool ?? openingTool}>
         <VoltView value={volts}>
         <Workbench
           ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} kept={kept} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}

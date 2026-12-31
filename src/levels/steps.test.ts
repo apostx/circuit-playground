@@ -7,9 +7,10 @@ import { cut, draw, extend, moveOnPcb, takeOff, touch, turnOnPcb, type Side } fr
 import { PART_TYPES, type Circuit } from '../circuit/types'
 import { follow, solve } from './follow'
 import { examples } from './examples'
-import { levels, stockLeft, type Level } from './levels'
+import { levels, stockLeft, wires, type Level } from './levels'
 import { ownLevel } from './maker'
 import { solutions } from './solutions'
+import { nextStep } from './steps'
 import { dice } from './workshop'
 
 /** How often every level is messed up. */
@@ -75,6 +76,15 @@ describe('hints', () => {
   }
 
   // Whoever has to invent a circuit should not also have to build all of it. A schematic makes longer work easy to follow.
+  it('take a wrong wire away before they turn a part around', () => {
+    const level = levels.find((l) => l.id === 'measure-current')!
+    const around = { ...level.start, wires: [...level.start.wires, ...wires('m1.0 l1.0', 'm1.1 l1.1').map((w) => ({ ...w, id: `x${w.id}` }))] }
+    expect(nextStep(level, around, () => () => true)?.kind).toBe('cut')
+    // Where nothing else is wrong, turning it around is the step.
+    const led = levels.find((l) => l.id === 'one-way')!
+    expect(nextStep(led, led.start, () => () => true)).toEqual({ kind: 'flip', part: 'd1' })
+  })
+
   it('are few in every level without a schematic, and very few at the beginning', () => {
     const long = levels.flatMap((level, i) => {
       const steps = solve(level, level.start, 60)

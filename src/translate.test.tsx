@@ -9,7 +9,7 @@ import { evaluate, naturalRoles } from './levels/evaluate'
 import { examples } from './levels/examples'
 import { ownLevel } from './levels/maker'
 import { stars } from './levels/stars'
-import { cautionText, obstacleText, partText, printText, realText, reasonText, statusText, stepText, taskText, ui, type InfoTopic } from './texts'
+import { cautionText, meterText, obstacleText, partText, printText, realText, reasonText, statusText, stepText, taskText, ui, type InfoTopic } from './texts'
 import { HistoryButtons, StatusChip } from './ui/Extras'
 import { GoalRows } from './ui/GoalCard'
 import { ArriveCard, DevicesCard } from './ui/Devices'
@@ -130,7 +130,7 @@ describe('browser translation', () => {
 
   it('has short whole sentences to translate', () => {
     const sentences = [
-      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), ...Object.values(taskText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, printText.safe, ...Object.values(cautionText), ...Object.values(realText).flatMap((r: { buy: string; legs?: string }) => [r.buy, ...(r.legs ? [r.legs] : [])]), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
+      ...Object.values(partText).flatMap((p) => [p.what, p.tryIt, p.more]), ...Object.values(reasonText), ...Object.values(stepText), ...Object.values(obstacleText), ...Object.values(taskText), ...Object.values(meterText), printText.ruler, printText.holes, printText.legs, printText.plan, printText.any, printText.safe, ...Object.values(cautionText), ...Object.values(realText).flatMap((r: { buy: string; legs?: string }) => [r.buy, ...(r.legs ? [r.legs] : [])]), ...[...levels, ...stars].flatMap((l) => [l.task, l.learned]),
     ].flatMap((text) => text.split(/(?<=[.!?]) /))
     for (const sentence of sentences) {
       expect(sentence).toMatch(/^[A-Z].*[.!?]$/)

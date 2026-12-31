@@ -305,9 +305,6 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
   const inTheWay = state.extra.find((id) => after(metalOf(c, id)) < state.cost) ?? strangers.find((p) => p.type === outOfStock?.type)?.id
   if (inTheWay) return { kind: 'remove', part: inTheWay }
 
-  const [turned] = [...fit.turns].filter(([, turn]) => turn.by)
-  if (turned) return { kind: turned[1].by!, part: turned[0] }
-
   const used = plugged(c)
   const under = covered(c)
   const freeIn = (strip: string) => STRIPS.get(strip)!.filter((h) => !used.has(h) && !under.has(h))
@@ -338,6 +335,9 @@ function stepByHand(level: Level, c: Circuit, isClear: (hole: number) => boolean
     ...state.wrong.map((wire) => ({ step: { kind: 'cut' as const, wire }, cost: after({ ...metal, wires: metal.wires.filter((w) => w.id !== wire) }), far: 0 })),
   ]
   const repair = lowest(repairs.filter((r) => r.cost < state.cost), (r) => r.cost + r.far / 1e4)
+  // Whatever is connected wrongly goes first. Until then, turning a part around looks like the wrong advice.
+  const [turned] = [...fit.turns].filter(([, turn]) => turn.by)
+  if (turned && repair?.step.kind !== 'cut') return { kind: turned[1].by!, part: turned[0] }
   if (repair) return repair.step
 
   if (fit.missing.length > 0) return { kind: 'take', type: fit.missing[0].type }
