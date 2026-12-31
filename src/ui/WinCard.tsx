@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Circuit } from '../circuit/types'
 import { ui } from '../texts'
 import { STAR } from '../levels/stars'
@@ -16,6 +17,8 @@ interface Props {
   star?: { won: boolean; open?: string; next?: string | null }
   /** An own board that is ready to be printed. */
   board?: Circuit
+  /** A button that shows a different solution. */
+  other?: ReactNode
   learned: string
   next: string | null
   onPlay: () => void
@@ -25,7 +28,7 @@ interface Props {
 /** A star that is won. */
 export const BigStar = () => <span className="big-star"><Star /></span>
 
-export function WinCard({ heading, completes, repair, star, board, learned, next, onPlay, onClose }: Props) {
+export function WinCard({ heading, completes, repair, star, board, other, learned, next, onPlay, onClose }: Props) {
   return (
     <section className="win" role="status">
       <div className="win-lamp">{board ? <MiniTopic topic={board.pcb ? 'pcb' : 'board'} view="picture" /> : repair ? <Medal chapter={repair.chapter} sign={String(repair.count)} /> : star?.won && completes === undefined ? <BigStar /> : completes === undefined ? <Mini tight type="lamp" view="picture" light="bright" /> : <Medal chapter={completes} />}</div>
@@ -44,6 +47,7 @@ export function WinCard({ heading, completes, repair, star, board, learned, next
         {star && !star.won
           ? <a className="round get-star" href={star.open} aria-label={ui.star} title={ui.star}><Star /></a>
           : <button type="button" className="round" aria-label={ui.tryFree} title={ui.tryFree} onClick={onPlay}><Flask /></button>}
+        {other}
         <button type="button" className="round" aria-label={ui.close} title={ui.close} onClick={onClose}><Close /></button>
       </div>
     </section>

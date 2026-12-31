@@ -71,6 +71,7 @@ Circuit Playground is a browser-based electronics playground for complete beginn
 - **144 levels in 36 chapters**: first circuits, switches, two lamps, resistors and LEDs, voltage, current, resistance, capacitors, relays, push buttons, motors, potentiometers, colored LEDs, transistors, light sensors, buzzers, logic, the breadboard, building on it from a schematic, measuring on it, putting knobs and transistors on it, light sensors on it, buzzers on it, circuit boards, repairing them, designing them, circuit boards with knobs and transistors, with light sensors and with buzzers, diodes, heat sensors, number displays, a timer chip, a speaker, a tilt switch, and four inventions that need a bit of everything. Every level is a problem to solve: build it, repair it or improve it. Goals are shown as pictures: this switch position gives this light.
 - **A hint whenever somebody is stuck.** The button next to Test shows the next step from the circuit as it is now, whatever has been built so far: a hand on the bench, a glowing part or tool, and one short sentence. Levels need no hint texts of their own, because every step is found by comparing the circuit with a working design.
 - **Thinking, not wiring.** A level without a schematic starts with whatever is not part of the problem, so no solution is longer than eight steps. A test keeps it that way.
+- **Another way.** Many problems have more than one solution. After solving such a level, somebody can put a different circuit next to their own and take either of them apart.
 - **A badge for every chapter.** Solving its fourth level brings confetti, and the badge then hangs on the map.
 - **47 stars for a second try.** After a level is solved, a star on the map asks for more with the same circuit: another goal, no wires on the breadboard, or less copper on the circuit board. A good enough design wins the star right away.
 - **A map that remembers.** It opens where somebody left off, and a line with all chapters at the top leads to any of them.
@@ -158,6 +159,7 @@ A service worker (`src/worker.ts`) keeps a copy of the page for times without a 
 | `src/levels/examples.ts` | The examples of free play. |
 | `src/levels/maker.ts` | Turns somebody's own circuit into a level with a breadboard or a circuit board. |
 | `src/levels/boarding.ts` | Lays out a breadboard for any circuit, also around parts that are there already. |
+| `src/levels/ways.ts` | Finds a solution that works differently from somebody's own. |
 | `src/levels/match.ts` | Tells whether two circuits are the same, although equal parts may change places. |
 | `src/ui/PrintSheet.tsx` | The plans of both kinds of boards on paper. |
 | `src/circuit/real.ts`, `src/ui/RealParts.tsx` | What a real circuit needs, although the simulation works without it. |

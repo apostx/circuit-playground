@@ -37,7 +37,8 @@ function soon(work: () => void) {
   return () => void waiting.delete(work)
 }
 
-function Still({ circuit }: { circuit: Circuit }) {
+/** A picture of a circuit with its lights on. */
+export function Still({ circuit }: { circuit: Circuit }) {
   const [sim, setSim] = useState(known.get(circuit) ?? RESTING)
   useEffect(() => {
     if (known.has(circuit)) return setSim(known.get(circuit)!)

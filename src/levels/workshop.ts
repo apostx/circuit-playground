@@ -117,7 +117,7 @@ const cracked: Fault = (c, roll) => {
 const TABLES = [{ x: 260, y: 160 }, { x: 340, y: 260 }, { x: 500, y: 400 }]
 
 /** Solutions only say what is connected. On the table, the parts that the learner adds still need a place, close to where their wires go. */
-function arrange(level: Level, c: Circuit): Circuit {
+export function arrange(level: Level, c: Circuit): Circuit {
   if (c.board || c.pcb) return c
   const isPlaced = (p: Part) => level.start.parts.some((q) => q.id === p.id)
   let parts = c.parts.filter(isPlaced)

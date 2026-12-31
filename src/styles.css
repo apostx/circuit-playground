@@ -162,6 +162,8 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .gallery :is(button, a):hover { filter: brightness(1.03); }
 .gallery .snapshot { border-radius: 15px; overflow: hidden; background: var(--canvas); }
 .gallery .snapshot > svg { height: 140px; }
+.examples.two .gallery { grid-template-columns: 1fr 1fr; }
+.examples.two .gallery .snapshot > svg { height: clamp(120px, 38vw, 300px); }
 .examples h2 { margin: 4px 18px 8px; }
 .examples header h2 { margin: 0; }
 .shelf li { position: relative; }
@@ -767,6 +769,9 @@ svg.sample path { fill: none; stroke-width: 6; stroke-linecap: round; }
 }
 /* A tap in the middle of a narrow tile means the part, not its question mark. */
 @media (max-width: 359px) {
+  .win-buttons { gap: 6px; }
+  .win-buttons:has(> :nth-child(4)) .round { width: 40px; height: 40px; }
+  .win-buttons:has(> :nth-child(4)) .primary { padding: 6px 14px; font-size: 16px; white-space: nowrap; }
   .ask { width: 28px; height: 28px; }
   .ask::after { inset: -2px; }
 }
