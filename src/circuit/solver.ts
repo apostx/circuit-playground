@@ -99,6 +99,8 @@ export interface Solution {
   /** Current through each wire from a to b, in amperes. */
   wires: Record<string, number>
   junction: Record<string, number>
+  /** The voltage of all metal that a battery or a charged capacitor reaches, seen from the lowest − there. */
+  volts: () => Record<string, number>
 }
 
 interface Conductor {
@@ -453,5 +455,24 @@ function analyse(circuit: Circuit, memory?: Memory, sending?: Set<string>): Solu
   for (const w of wireEnds) {
     wires[w.id] = conducts(w) ? (volts[w.a] - volts[w.b]) / WIRE_OHMS : 0
   }
-  return { ok: state !== null, parts, wires, junction }
+  const levels = () => {
+    const zero = new Map<number, number>()
+    const from = (island: number, v: number) => zero.set(island, Math.min(zero.get(island) ?? Infinity, v))
+    for (const p of circuit.parts) if (p.type === 'battery') from(find(pin(p, 1)), volts[pin(p, 1)])
+    const powered = new Set(zero.keys())
+    for (const p of circuit.parts) {
+      const island = find(pin(p, 0))
+      if (charging(p) && !powered.has(island) && Math.abs(volts[pin(p, 0)] - volts[pin(p, 1)]) > 0.05) from(island, Math.min(volts[pin(p, 0)], volts[pin(p, 1)]))
+    }
+    const known: Record<string, number> = {}
+    const read = (id: string, i: number) => {
+      const reference = zero.get(find(i))
+      if (reference !== undefined) known[id] = volts[i] - reference
+    }
+    for (const [id, i] of node) read(id, i)
+    // A schematic knows the legs, but not the holes or pads.
+    for (const p of circuit.parts) for (const t of pinsOf(p)) read(`${p.id}.${t.pin}`, pin(p, t.pin))
+    return known
+  }
+  return { ok: state !== null, parts, wires, junction, volts: levels }
 }

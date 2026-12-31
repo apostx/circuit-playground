@@ -137,6 +137,15 @@ a { color: inherit; text-decoration: none; }
 .sharing { position: relative; }
 .popup { bottom: calc(100% + 8px); }
 .share-list button { padding: 5px 18px 5px 12px; }
+.volts { position: absolute; left: calc(var(--inset) + 12px); bottom: 14px; z-index: 1; display: flex; align-items: center; border-radius: 22px; background: var(--panel); box-shadow: var(--lift); pointer-events: none; }
+.volts .round { background: none; pointer-events: auto; }
+.volts .round[aria-pressed='true'] { color: var(--action); }
+.volt-scale { display: flex; align-items: center; gap: 6px; padding: 0 14px 0 9px; font-size: 14px; white-space: nowrap; }
+.volt-scale i { width: 72px; height: 12px; border-radius: 6px; }
+/* What somebody has to read or press right now comes first. */
+.stage:has(.toolbar, .reason, .advice, .win) > .volts { visibility: hidden; }
+/* On phones a board needs all the room, and the order of the colors is known from the card. */
+@media (max-width: 599px) { .stage:has(.on-board, .on-pcb) .volt-scale { display: none; } }
 .obstacle { position: absolute; right: 0; bottom: calc(100% + 8px); margin: 0; width: max-content; max-width: min(300px, 90vw); padding: 10px 16px; border-radius: 16px; background: var(--panel); box-shadow: var(--lift); font-weight: 600; text-align: center; pointer-events: none; }
 .share-list input { width: 220px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--field); color: var(--ink); font: inherit; }
 .studio { position: fixed; left: 0; top: 0; width: 800px; opacity: 0; pointer-events: none; }
@@ -257,6 +266,11 @@ a { color: inherit; text-decoration: none; }
 .wire.marked .wire-edge { animation: mark 0.9s ease-in-out infinite alternate; }
 .schematic .wire.hot .wire-core { stroke-width: 10; }
 .wire.hot .wire-core { stroke: var(--hot) !important; animation: throb .3s linear infinite alternate; }
+.by-volts .wire-edge { stroke: #17122e !important; stroke-width: 12 !important; }
+.schematic.by-volts .wire-edge { stroke-width: 8.5 !important; }
+.schematic.by-volts .wire-core { stroke: var(--cable); stroke-width: 5.5; }
+.breadboard.by-volts .wire-edge, .pcb.by-volts .wire-edge { stroke-width: 9 !important; }
+.by-volts .wire .flow-dots, .by-volts > g > .flow .flow-dots { stroke: var(--dots); }
 .junction { fill: var(--ink); }
 .picture .junction { fill: var(--copper); }
 .pin-ring { fill: var(--copper); }
@@ -774,6 +788,8 @@ a { color: inherit; text-decoration: none; }
   .stage { --inset: 236px; --time-bar: 0px; grid-column: 1 / 3; }
   /* The controls for time move to the bottom, where they cover less, and the toolbar makes room for them. */
   .time { top: auto; bottom: 12px; }
+  .stage:has(.time) > .volts { bottom: 72px; }
+  .stage:has(.time) .volt-scale { display: none; }
   .tapes { width: 100px; }
   .screen:has(.plan) .tapes { display: none; }
   .stage:has(.time) :is(.toolbar, .reason, .advice) { left: auto; right: 12px; transform: none; }

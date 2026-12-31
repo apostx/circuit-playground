@@ -58,6 +58,8 @@ export interface Sim {
   status: Status
   parts: Record<string, PartSim>
   wires: Record<string, WireSim>
+  /** The voltage of legs, holes and pads, by their names in the calculation. Worked out only when somebody looks. */
+  volts?: () => Record<string, number>
 }
 
 export const FLOW_MIN = 0.0002
@@ -182,7 +184,7 @@ export function simulate(circuit: Circuit): Sim {
   for (const p of circuit.parts) parts[p.id] = burn(readPart(p, solution.parts[p.id], backwardsLimit(circuit)))
   const wires: Sim['wires'] = {}
   for (const w of circuit.wires) wires[w.id] = readWire(solution.wires[w.id] ?? 0)
-  return { status: statusOf(circuit, parts), parts, wires }
+  return { status: statusOf(circuit, parts), parts, wires, volts: solution.volts }
 }
 
 /** Leaves out the pins that a part can do without: a relay may well have spare contacts, a number display dark bars, a timer chip legs that nobody uses, and a potentiometer works with two of its three legs. */

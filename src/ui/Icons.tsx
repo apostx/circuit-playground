@@ -50,6 +50,7 @@ export const Xray = icon(<><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10
 export const Holes = icon(<><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M8 8.5v.01M12 8.5v.01M16 8.5v.01M8 15.5v.01M12 15.5v.01M16 15.5v.01" strokeWidth="3" /><path d="M3 12h18" strokeWidth="1.5" /></>)
 export const Copper = icon(<><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 9h3.5l3 3v1" strokeWidth="1.8" /><circle cx="7.5" cy="9" r="1.6" /><circle cx="15.5" cy="15" r="1.6" /></>)
 export const ToCopper = icon(<><path d="M12.5 5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6" /><path d="M18.5 2.5v6M15.5 5.5h6" /><path d="M9 11h2.5l3 3v.5" strokeWidth="1.8" /><circle cx="7.5" cy="11" r="1.6" /><circle cx="14.5" cy="16" r="1.6" /></>)
+export const Voltage = icon(<path d="M5 4.5l7 14 7-14" strokeWidth="3" />)
 export const Printer = icon(<><path d="M7 8.5V3.5h10v5M7 17H4.5A1.5 1.5 0 0 1 3 15.5V10a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 10v5.5a1.5 1.5 0 0 1-1.5 1.5H17" /><path d="M7 13.5h10v7H7z" /></>)
 export const TopSide = icon(<><path d="M12 4l9 4.5-9 4.5-9-4.5z" fill="currentColor" /><path d="M3 15.5l9 4.5 9-4.5" /></>)
 export const BottomSide = icon(<><path d="M12 4l9 4.5-3 1.5M12 4L3 8.5 6 10" /><path d="M12 11l9 4.5-9 4.5-9-4.5z" fill="currentColor" /></>)

@@ -17,6 +17,7 @@ import { useSound } from './sound'
 import { HeatSlider, KnobSlider, ShineSlider, Swatch } from './stage'
 import { usePress } from './usePress'
 import { useSim } from './useSim'
+import { VoltView } from './volts'
 
 const part = (id: string, type: PartType, x: number, y: number, rot: Rotation = 0, more: Partial<Part> = {}): Part => ({ id, type, x, y, rot, ...more })
 const battery = part('b1', 'battery', -120, 0, 90)
@@ -34,6 +35,10 @@ const DEMO: Record<InfoTopic, Circuit> = {
   battery: { parts: [battery, lamp], wires: wires('b1.0 l1.0', 'l1.1 b1.1') },
   lamp: { parts: [battery, lamp], wires: wires('b1.0 l1.0', 'l1.1 b1.1') },
   wire: { parts: [battery, lamp], wires: wires('b1.0 l1.0', 'l1.1 b1.1') },
+  volts: {
+    parts: [battery, part('v1', 'potentiometer', 0, 0, 90, { ohms: 50, knob: 0.4 }), part('l1', 'lamp', 140, 0, 90)],
+    wires: wires('b1.0 v1.0', 'v1.2 b1.1', 'v1.1 l1.0', 'l1.1 b1.1'),
+  },
   switch: {
     parts: [battery, part('s1', 'switch', 0, -120, 0, { closed: false }), lamp],
     wires: wires('b1.0 s1.0', 's1.1 l1.0', 'l1.1 b1.1'),
@@ -231,6 +236,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     motor: flip('e1'),
     diode: flip('g1'),
     resistor: stepper('r1'),
+    volts: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     sensor: sensor && <ShineSlider part={sensor} onShine={(to) => setCircuit(setShine(circuit, sensor.id, to))} />,
     thermistor: heater && <HeatSlider part={heater} onHeat={(to) => setCircuit(setHeat(circuit, heater.id, to))} />,
@@ -267,6 +273,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
 
         <p className="what">{copy.what}</p>
 
+        <VoltView value={topic === 'volts'}>
         <div className={`demo ${look}`}>
           {circuit.pcb && look === 'picture' ? (
             <svg viewBox={demoBox} role="img" aria-label={copy.name}><PcbLayers circuit={circuit} sim={sim} side={0} check={null} parts={xray ? 'solid' : 'hidden'} /></svg>
@@ -282,6 +289,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
             </svg>
           )}
         </div>
+        </VoltView>
         <div className="try">
           <p>{copy.tryIt}</p>
           <div className="controls">{controls[topic]}</div>

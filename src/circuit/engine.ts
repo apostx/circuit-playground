@@ -1,6 +1,6 @@
 import { beatOf, isOn, type Beat } from './beat'
 import { backwardsLimit, burn, readPart, readWire, SPEAKER_FULL_AMPS, statusOf, type PartSim, type Sim, type Status } from './simulate'
-import { solve, type Memory } from './solver'
+import { solve, type Memory, type Solution } from './solver'
 import type { Circuit } from './types'
 
 export const STEP = 0.004
@@ -17,6 +17,8 @@ const HALO_LAG = 0.2
 const CURRENT_LAG = 0.03
 const MOTOR_LAG = 0.12
 const CLICK_LAG = 0.03
+// Colors change softly, so that a fast chip does not make them flicker.
+const COLOR_LAG = 0.15
 
 // Up to here the ear hears single clicks, and from here on a tone. High above it, there is nothing to hear any more.
 const TONE_SECONDS = 0.04
@@ -94,6 +96,9 @@ export class Engine {
   private sinceBeat = 0
   /** The last current through each speaker. */
   private pushes: Record<string, number> = {}
+  private levels: Solution['volts'] = () => ({})
+  /** The voltages as they were last shown. */
+  private seen: { time: number; volts: Record<string, number> } = { time: 0, volts: {} }
 
   constructor(private circuit: Circuit) {
     this.load(circuit)
@@ -165,6 +170,7 @@ export class Engine {
     }
     this.time += dt
     memory.junction = solution.junction
+    this.levels = solution.volts
     const follow = (from: number, to: number, lag: number) => from + (to - from) * (1 - Math.exp(-dt / lag))
 
     const surges = this.circuit.parts.some((p) => p.type === 'capacitor')
@@ -269,6 +275,15 @@ export class Engine {
     now.light = Math.max(push, (was?.tone ? 0 : (was?.light ?? 0)) * Math.exp(-dt / CLICK_LAG))
   }
 
+  private volts = () => {
+    const share = 1 - Math.exp(-(this.time - this.seen.time) / COLOR_LAG)
+    if (share > 0 || Object.keys(this.seen.volts).length === 0) {
+      const was = this.seen.volts
+      this.seen = { time: this.time, volts: Object.fromEntries(Object.entries(this.levels()).map(([id, v]) => [id, id in was ? was[id] + (v - was[id]) * share : v])) }
+    }
+    return this.seen.volts
+  }
+
   private publish() {
     const { rattling } = this
     const parts = Object.fromEntries(
@@ -288,6 +303,6 @@ export class Engine {
         return [w.id, { ...wire, hot: wire.hot && short }]
       }),
     )
-    this.sim = { status, parts, wires }
+    this.sim = { status, parts, wires, volts: this.volts }
   }
 }

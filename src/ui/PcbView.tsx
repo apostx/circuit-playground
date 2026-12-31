@@ -1,11 +1,13 @@
 import { middleOf, PITCH, positionOf, runsOf, turnOf, type Check, type Side } from '../circuit/pcb'
 import { pinPosition, type Box } from '../circuit/geometry'
+import { endNode } from '../circuit/holes'
 import { partSim, type Sim } from '../circuit/simulate'
 import { isPolar, type Circuit, type Part, type Pcb, type Point } from '../circuit/types'
 import { formatValue, PartArt } from '../parts/art'
 import { bezier, Body, KNOB_HALF, Leads, METER_HALF, METER_ROOM, meterAt, straight, type MeterSide, type Placement } from './BoardView'
 import { CABLES, Halos, relayFlow } from './CircuitView'
 import { Flow } from './Flow'
+import { metalIn, useVoltColor } from './volts'
 
 /** Bare board around the outermost grid points. */
 const RIM = 22
@@ -149,6 +151,8 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
   const solid = placed.filter(({ part }) => part.type !== 'meter')
   const runs = runsOf(circuit)
   const wrong = check?.bridges ?? []
+  const paint = useVoltColor(sim)
+  const ends = paint && new Map(circuit.wires.map((w) => [w.id, endNode(w.a)]))
   const [across, down] = [frame.width / 2 - 9, frame.height / 2 - 9]
 
   const copper = (on: Side) =>
@@ -157,7 +161,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
       const { current = 0, hot = false } = sim.wires[r.id] ?? {}
       const flags = [hot && 'hot', wrong.includes(r.id) && 'wrong', selected === r.id && 'selected', marked.includes(r.id) && 'marked'].filter(Boolean)
       return (
-        <g key={r.id} style={{ '--cable': netColor(check?.runs.get(r.id)) } as React.CSSProperties} className={['wire', ...flags].join(' ')}>
+        <g key={r.id} style={paint ? metalIn(paint(ends!.get(r.id)!)) : ({ '--cable': netColor(check?.runs.get(r.id)) } as React.CSSProperties)} className={['wire', ...flags].join(' ')}>
           <path className="wire-edge" d={d} />
           <path className="wire-core" d={d} />
           <Flow d={d} length={r.pieces.length * PITCH} current={current} hot={hot} />
@@ -166,7 +170,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
     })
 
   return (
-    <g className={`circuit notranslate pcb${side === 1 ? ' bottom' : ''} ${parts}`}>
+    <g className={`circuit notranslate pcb${side === 1 ? ' bottom' : ''} ${parts}${paint ? ' by-volts' : ''}`}>
       <rect className="part-shadow" x={frame.x + 4} y={frame.y + 9} width={frame.width} height={frame.height} rx="12" />
       <rect className="mask" x={frame.x} y={frame.y} width={frame.width} height={frame.height} rx="12" />
       {[-1, 1].flatMap((x) => [-1, 1].map((y) => <circle key={`${x}${y}`} className="drill" cx={x * across} cy={y * down} r="4" />))}
@@ -189,7 +193,7 @@ export function PcbLayers({ circuit, sim, side, check, selected, badges, marked 
       {circuit.parts.flatMap((part) => (part.pads ?? []).map((point, pin) => {
         const { x, y } = positionOf(b, point)
         return (
-          <g key={`${part.id}.${pin}`} className="solder" style={{ '--cable': netColor(check?.pads.get(point)) } as React.CSSProperties}>
+          <g key={`${part.id}.${pin}`} className="solder" style={{ '--cable': paint?.(`${part.id}.${pin}`) ?? netColor(check?.pads.get(point)) } as React.CSSProperties}>
             <circle cx={x} cy={y} r="8.5" />
             <circle className="bore" cx={x} cy={y} r="3.6" />
           </g>

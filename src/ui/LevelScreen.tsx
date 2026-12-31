@@ -26,6 +26,7 @@ import { Hinted, roomFor } from './stage'
 import { TimeBar } from './TimeBar'
 import { TopBar, type ViewProps } from './TopBar'
 import { Tray } from './Tray'
+import { VoltSwitch, VoltView, useVoltsOn } from './volts'
 import { useHistoryKeys } from './useHistoryKeys'
 import { useSim, type Pace } from './useSim'
 import { WinCard } from './WinCard'
@@ -87,6 +88,9 @@ const AT_BUZZER: Reason[] = ['backwards', 'noisy', 'tooSoon', 'tooQuiet', 'tooLo
 /** The chapter that lends its color to somebody's own boards. */
 const BOARDS = chapters.findIndex((c) => c.badge === 'pcb')
 
+/** From the chapter about voltage on, wires can show theirs. */
+const VOLTAGE = chapters.findIndex((c) => c.badge === 'V')
+
 type Phase = 'idle' | 'testing' | 'failed' | 'won'
 
 export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, onXray, onInfo, onDone, onPlay, repair, breaking, star, starred, own, last }: LevelProps & { level: Level }) {
@@ -120,6 +124,9 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
   const run = useRef(0)
   const solved = useRef(false)
   const bench = useRef<BenchHandle>(null)
+  // Where somebody should measure, colors would give the answer away.
+  const colors = chapter >= VOLTAGE && !level.stock.meter
+  const volts = useVoltsOn() && colors
 
   const shown = staged ?? circuit
   const [pace, setPace] = useState<Pace>('normal')
@@ -296,11 +303,14 @@ export function LevelScreen({ level, next, allDone, isLast, view, onView, xray, 
       </aside>
       <section className="stage">
         <Hinted value={advice?.tool ?? null}>
+        <VoltView value={volts}>
         <Workbench
           ref={bench} circuit={shown} sim={sim} view={view} xray={xray} side={side} onNet={setNet} plan={level.plan} kept={kept} onEdit={edit} onOperate={operate} onInfo={onInfo} badges={badges} marked={marked} timed={timedLevel}
           gaps={reason === 'gap' || reason === 'unconnected' ? openParts(shown, rows) : undefined} hint={advice?.hand ?? (!advice && !edited && phase === 'idle' && circuit.wires.length === level.start.wires.length ? level.hint : undefined)}
         />
+        </VoltView>
         </Hinted>
+        {colors && <VoltSwitch sim={sim} onInfo={onInfo} />}
         <StatusChip status={sim.status} rate={rate} />
         {engine && <TimeBar engine={engine} circuit={shown} badges={badges} pace={pace} onPace={setPace} />}
         {reason && <p className="reason" role="status">{reasonText[reason]}</p>}

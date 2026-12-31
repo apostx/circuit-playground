@@ -81,6 +81,7 @@ export const ui = {
   copied: 'Link copied',
   savePicture: 'Save a picture',
   makeBoard: 'Make a circuit board from this',
+  volts: 'Show the voltage in colors',
   ownDone: 'Your own circuit board!',
   print: 'Print the plan',
   badLink: 'This link does not work.',
@@ -384,6 +385,12 @@ export const partText = {
     'A wire is a metal path for electric current. It connects two parts, so current can pass from one to the other.',
     'Cut the marked wire. The circuit is open now, so the lamp goes dark.',
     'Drag from one contact to another to add a wire. Double-click a wire to cut it. If a wire connects + directly to −, far too much current flows and the battery overheats. This is a short circuit.',
+  ),
+  volts: explain(
+    'Voltage',
+    'Voltage is the push that moves the current. Here, each wire has the color of its voltage, from dark at − to yellow at +.',
+    'Turn the knob. The color changes only where a part is in the way. Along a wire, it stays the same.',
+    'Voltage is measured in volts (V), always between two points. Here, the second point is the − end of the battery. A lamp shines when its two wires have different colors. If both have the same color, nothing pushes a current through it. A gray wire is not connected to a battery.',
   ),
   board: explain(
     'Breadboard',

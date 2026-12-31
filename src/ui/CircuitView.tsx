@@ -1,11 +1,13 @@
 import { useId, useMemo } from 'react'
 import { pinPosition, pinsOf, shapeOf } from '../circuit/geometry'
+import { endNode } from '../circuit/holes'
 import { route, type Routes } from '../circuit/router'
 import { intake, isTimed, partSim, type PartSim, type Sim } from '../circuit/simulate'
-import { key, TINTS, type Circuit, type Part, type Point } from '../circuit/types'
+import { key, TINTS, type Circuit, type Part, type Point, type Wire } from '../circuit/types'
 import { glow, PartArt, tintClass, type View } from '../parts/art'
 import { contactAt, SLIDE, TRACK } from '../parts/knob'
 import { Flow } from './Flow'
+import { metalIn, useVoltColor } from './volts'
 
 /** The last one is for circuit boards only, where every connection needs its own color. */
 export const CABLES = ['var(--cable-0)', 'var(--cable-1)', 'var(--cable-2)', 'var(--cable-3)', 'var(--cable-4)', 'var(--cable-5)']
@@ -66,17 +68,19 @@ interface Props {
 
 export function CircuitLayers({ circuit, sim, routes, view, selected, badges, marked = [], lit = [] }: Props) {
   const picture = view === 'picture'
+  const paint = useVoltColor(sim)
+  const colorOf = (w: Wire) => paint?.(endNode(w.a)) ?? CABLES[w.color]
   const radius = picture ? 14 : 0
   const plugs = new Map<string, { p: Point; color: string }>()
   for (const w of circuit.wires) {
     const path = routes.paths[w.id]
     if (!path) continue
-    plugs.set(key(w.a), { p: path[0], color: CABLES[w.color] })
-    plugs.set(key(w.b), { p: path[path.length - 1], color: CABLES[w.color] })
+    plugs.set(key(w.a), { p: path[0], color: colorOf(w) })
+    plugs.set(key(w.b), { p: path[path.length - 1], color: colorOf(w) })
   }
 
   return (
-    <g className={`circuit notranslate ${view}${isTimed(circuit) ? ' live' : ''}`}>
+    <g className={`circuit notranslate ${view}${isTimed(circuit) ? ' live' : ''}${paint ? ' by-volts' : ''}`}>
       <Halos parts={circuit.parts} sim={sim} strength={picture ? 1 : 0.65} />
       {circuit.wires.map((w) => {
         const path = routes.paths[w.id]
@@ -84,7 +88,7 @@ export function CircuitLayers({ circuit, sim, routes, view, selected, badges, ma
         const d = pathData(path, radius)
         const { current = 0, hot = false } = sim.wires[w.id] ?? {}
         return (
-          <g key={w.id} style={{ '--cable': CABLES[w.color] } as React.CSSProperties} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}${lit.includes(w.id) ? ' picked-out' : ''}`}>
+          <g key={w.id} style={paint ? metalIn(colorOf(w)) : ({ '--cable': colorOf(w) } as React.CSSProperties)} className={`wire${hot ? ' hot' : ''}${selected === w.id ? ' selected' : ''}${marked.includes(w.id) ? ' marked' : ''}${lit.includes(w.id) ? ' picked-out' : ''}`}>
             <path className="wire-edge" d={d} />
             <path className="wire-core" d={d} />
             {picture && <path className="wire-shine" d={d} />}
