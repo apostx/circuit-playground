@@ -272,7 +272,7 @@ export function BoardBench({ circuit, sim, xray, plan, onEdit, onOperate, onInfo
 
   const typeOf = (id: string) => circuit.parts.find((p) => p.id === id)?.type
   // These are operated with taps, often quickly one after the other, so two taps never remove them.
-  const isOperated = (id: string) => ['switch', 'button', 'tilt', 'sensor', 'thermistor'].includes(typeOf(id)!)
+  const isOperated = (id: string) => ['solar', 'switch', 'button', 'tilt', 'sensor', 'thermistor'].includes(typeOf(id)!)
 
   function tapPart(id: string) {
     setPending(null)

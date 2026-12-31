@@ -63,8 +63,8 @@ describe('examples do what their names promise', () => {
     expect(after(tap(c, 's1')!)).toBeLessThan(0.05)
     expect(after(c)).toBeLessThan(0.05)
   })
-  it('Solar fan needs the sun', () => {
-    const speed = (shine: number) => Math.abs(watch(setShine(find('Solar fan'), 'o1', shine), 1).sims.at(-1)!.parts.e1.speed ?? 0)
+  it('Sunny fan needs the sun', () => {
+    const speed = (shine: number) => Math.abs(watch(setShine(find('Sunny fan'), 'o1', shine), 1).sims.at(-1)!.parts.e1.speed ?? 0)
     expect(speed(1)).toBeGreaterThan(0.5)
     expect(speed(0)).toBeLessThan(0.1)
   })

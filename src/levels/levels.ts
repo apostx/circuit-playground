@@ -2649,6 +2649,68 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: 'Solar power',
+    badge: 'solar',
+    levels: [
+      {
+        id: 'sun-fan',
+        title: 'Fan in the sun',
+        task: 'The fan must turn right, without any battery.',
+        learned: 'A solar cell makes current from light. Like a battery, it has a + side that decides the direction.',
+        introduces: 'solar',
+        start: { parts: [part('y1', 'solar', -200, 0, 270, { shine: 1 }), part('e1', 'motor', 200, 0, 90)], wires: [] },
+        stock: { solar: 1, motor: 1 },
+        rows: [{ sun: 1, motors: ['right'] }, { sun: 0, motors: ['still'] }],
+        hint: { kind: 'connect', from: ['y1', 0], to: ['e1', 0] },
+      },
+      {
+        id: 'two-cells',
+        title: 'Two cells',
+        task: 'One cell is too weak. Make the lamp bright.',
+        learned: 'Side by side, the currents of both cells add up. One behind the other, only their voltages would.',
+        start: {
+          parts: [part('y1', 'solar', -220, 0, 90, { shine: 1 }), part('l1', 'lamp', 220, 0, 90)],
+          wires: wires('y1.0 l1.0', 'l1.1 y1.1'),
+        },
+        stock: { solar: 2, lamp: 1 },
+        rows: [{ sun: 1, lamps: ['bright'] }, { sun: 0, lamps: ['dark'] }],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'saved-sun',
+        title: 'Saved sunshine',
+        task: 'The light must stay on for a while after sunset.',
+        learned: 'At night, the capacitor would empty through the dark solar cell. The diode closes that way back.',
+        start: {
+          parts: [
+            part('y1', 'solar', -300, 0, 90, { shine: 1 }), part('c1', 'capacitor', 0, 0, 90, { uf: 10000 }),
+            part('r1', 'resistor', 140, -140, 0, { ohms: 470 }), part('d1', 'led', 280, 0, 90),
+          ],
+          wires: wires('y1.0 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 c1.1', 'c1.1 y1.1'),
+        },
+        stock: { solar: 1, capacitor: 1, resistor: 1, led: 1, diode: 1 },
+        rows: [{ sun: 1, leds: ['lit'] }, { sun: 0, leds: ['fading'], glow: 3 }],
+        hint: { kind: 'tray' },
+      },
+      {
+        id: 'garden-light',
+        title: 'Garden light',
+        task: 'The light burns all day. It must only shine at night.',
+        learned: 'By day, the solar cell pulls the voltage at the base below zero. So the transistor stays closed until sunset.',
+        start: {
+          parts: [
+            part('b1', 'battery', -300, 0, 90), part('r1', 'resistor', -60, -140, 0, { ohms: 1000 }), part('t1', 'transistor', 160, 120),
+            part('r2', 'resistor', 180, -200, 90, { ohms: 100 }), part('d1', 'led', 180, -40, 90),
+          ],
+          wires: wires('b1.0 r1.0', 'r1.1 t1.1', 'b1.0 r2.0', 'r2.1 d1.0', 'd1.1 t1.0', 't1.2 b1.1'),
+        },
+        stock: { battery: 1, resistor: 2, transistor: 1, led: 1, solar: 1 },
+        rows: [{ sun: 1, leds: ['dark'] }, { sun: 0, leds: ['lit'] }],
+        hint: { kind: 'tray' },
+      },
+    ],
+  },
 ]
 
 export const levels: Level[] = chapters.flatMap((c) => c.levels)

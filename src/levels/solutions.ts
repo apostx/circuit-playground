@@ -585,6 +585,20 @@ export const solutions: Record<string, (l: Level) => Circuit[]> = {
   kettle: (l) => [1000, 4700].map((ohms) =>
     more(updatePart(l.start, 'r1', (p) => ({ ...p, ohms })), [extra('p1', 'button'), extra('h1', 'thermistor', { heat: 0 })],
       'b1.0 p1.0', 'p1.1 k1.0', 'k1.4 k1.0', 'k1.1 t1.0', 't1.1 h1.0', 'h1.1 b1.1')),
+  'sun-fan': (l) => [make(l, [], 'y1.0 e1.0', 'e1.1 y1.1')],
+  'two-cells': (l) => [more(l.start, [extra('y2', 'solar', { shine: 1 })], 'y1.0 y2.0', 'y2.1 y1.1')],
+  'saved-sun': (l) => [
+    make(l, [extra('g1', 'diode')], 'y1.0 g1.0', 'g1.1 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 c1.1', 'c1.1 y1.1'),
+    make(l, [{ ...extra('g1', 'diode'), rot: 180 }], 'y1.0 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 c1.1', 'c1.1 g1.0', 'g1.1 y1.1'),
+  ],
+  'garden-light': (l) => [
+    more(l.start, [extra('y1', 'solar', { shine: 1 })], 't1.1 y1.1', 'y1.0 t1.2'),
+    make(l, [extra('y1', 'solar', { shine: 1 })], 'b1.0 r1.0', 'r1.1 y1.0', 'y1.1 t1.1', 'b1.0 r2.0', 'r2.1 d1.0', 'd1.1 t1.0', 't1.2 b1.1'),
+  ],
+  'star-saved-sun': (l) => [
+    make(l, [extra('r2', 'resistor', { ohms: 220 })], 'y1.0 g1.0', 'g1.1 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 y1.0', 'c1.1 y1.1', 'y1.0 r2.0', 'r2.1 y1.1'),
+    make(l, [], 'y1.0 g1.0', 'g1.1 c1.0', 'c1.0 r1.0', 'r1.1 d1.0', 'd1.1 y1.0', 'c1.1 y1.1'),
+  ],
   'star-code-lock': (l) => [more({ ...l.start, wires: l.start.wires.map((w) => ({ ...w, id: `y${w.id}` })) }, [extra('z1', 'buzzer')], 'k1.0 z1.0', 'z1.1 b1.1')],
   'star-safe-lamp': (l) => [{ parts: [...l.start.parts, { ...extra('k1', 'relay'), y: 180 }], wires: wires('b1.0 f1.0', 'f1.1 k1.0', 'k1.1 b1.1', 'b1.0 k1.2', 'k1.3 l1.0', 'l1.1 b1.1') }],
   'star-one-way-fan': (l) => [

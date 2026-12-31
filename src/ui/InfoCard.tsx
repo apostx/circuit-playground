@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { schematicOf, schematicSim } from '../circuit/board'
-import { flipPart, nextTint, removeWire, setHeat, setShine, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { flipPart, nextTint, removeWire, setHeat, setShine, setSun, stepValue, tap, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { toPart } from '../circuit/geometry'
 import { setLean } from '../circuit/tilt'
 import { DISPLAY, SIGNS, type Circuit, type Part, type PartType, type Rotation } from '../circuit/types'
@@ -73,6 +73,7 @@ const DEMO: Record<InfoTopic, Circuit> = {
     parts: [lampLeft, part('v1', 'potentiometer', 0, -60, 0, { ohms: 50, knob: 0.3 }), part('b1', 'battery', 140, 0, 90)],
     wires: wires('b1.0 v1.2', 'v1.1 l1.0', 'l1.1 b1.1'),
   },
+  solar: { parts: [part('y1', 'solar', -120, 0, 90, { shine: 1 }), part('e1', 'motor', 120, 0, 90)], wires: wires('y1.0 e1.0', 'e1.1 y1.1') },
   sensor: {
     parts: [battery, part('o1', 'sensor', 0, -120, 0, { shine: 1 }), part('d1', 'led', 120, 0, 90)],
     wires: wires('b1.0 o1.0', 'o1.1 d1.0', 'd1.1 b1.1'),
@@ -183,8 +184,9 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
   const knob = circuit.parts.find((p) => p.type === 'potentiometer')
   const sensor = circuit.parts.find((p) => p.type === 'sensor')
   const tilted = circuit.parts.find((p) => p.type === 'tilt')
+  const cell = circuit.parts.find((p) => p.type === 'solar')
   const heater = circuit.parts.find((p) => p.type === 'thermistor')
-  const operable = topic === 'lamp' ? 'l1' : topic === 'button' ? 'p1' : (switched ?? sensor ?? heater ?? tilted)?.id
+  const operable = topic === 'lamp' ? 'l1' : topic === 'button' ? 'p1' : (switched ?? sensor ?? heater ?? tilted ?? cell)?.id
   const operate = (id: string) => {
     if (id === operable && topic !== 'button') setCircuit(topic === 'lamp' ? toggleBulb(circuit, id) : tap(circuit, id)!)
   }
@@ -246,6 +248,7 @@ export function InfoCard({ topic, view, onClose }: { topic: InfoTopic; view: Vie
     resistor: stepper('r1'),
     volts: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
     potentiometer: knob && <KnobSlider part={knob} onTurn={(to) => setCircuit(turnKnob(circuit, knob.id, to))} />,
+    solar: cell && <ShineSlider part={cell} onShine={(to) => setCircuit(setSun(circuit, to))} />,
     sensor: sensor && <ShineSlider part={sensor} onShine={(to) => setCircuit(setShine(circuit, sensor.id, to))} />,
     tilt: tilted && <><LeanSlider lean={tilted.lean!} onLean={(to) => setCircuit(setLean(circuit, to))} />{flip('f1')}<FollowButton /></>,
     thermistor: heater && <HeatSlider part={heater} onHeat={(to) => setCircuit(setHeat(circuit, heater.id, to))} />,

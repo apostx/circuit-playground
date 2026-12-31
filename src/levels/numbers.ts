@@ -18,4 +18,5 @@ export const NUMBERS: readonly string[] = [
   'blue-or-red', 'too-early', 'pcb-fire-alarm', 'two-or-three', 'one-to-seven',
   'two-digits', 'pcb-cold-hot', 'first-chip', 'take-turns-chip', 'stairway-light', 'pcb-chip-alarm', 'click-to-tone', 'light-organ', 'three-notes', 'siren', 'lean-right', 'safe-lamp',
   'which-way', 'bike-alarm', 'code-lock', 'night-guard', 'curtain', 'kettle',
+  'sun-fan', 'two-cells', 'saved-sun', 'garden-light',
 ]

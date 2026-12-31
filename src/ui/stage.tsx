@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { flipPart, nextTint, setHeat, setMode, setShine, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
+import { flipPart, nextTint, setHeat, setMode, setShine, setSun, stepValue, toggleBulb, turnKnob, valueOf } from '../circuit/edit'
 import { halfExtents, type Box } from '../circuit/geometry'
 import { readingOf } from '../circuit/meter'
 import type { Routes } from '../circuit/router'
@@ -224,6 +224,7 @@ export function PartTools({ circuit, part, onEdit, onOperate }: { circuit: Circu
       )}
       {part.type === 'potentiometer' && <KnobSlider part={part} onTurn={(knob) => onOperate?.(turnKnob(circuit, part.id, knob))} />}
       {part.type === 'sensor' && <ShineSlider part={part} onShine={(shine) => onOperate?.(setShine(circuit, part.id, shine))} />}
+      {part.type === 'solar' && <ShineSlider part={part} onShine={(shine) => onOperate?.(setSun(circuit, shine))} />}
       {part.type === 'tilt' && <LeanSlider lean={part.lean!} onLean={(lean) => onOperate?.(setLean(circuit, lean))} />}
       {part.type === 'tilt' && onOperate && <FollowTool />}
       {part.type === 'thermistor' && <HeatSlider part={part} onHeat={(heat) => onOperate?.(setHeat(circuit, part.id, heat))} />}

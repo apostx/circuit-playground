@@ -55,6 +55,7 @@ const SHAPES: Record<PartType, Shape> = {
   buzzer: TWO_PINS,
   speaker: TWO_PINS,
   motor: TWO_PINS,
+  solar: TWO_PINS,
   capacitor: TWO_PINS,
   relay: {
     pins: [

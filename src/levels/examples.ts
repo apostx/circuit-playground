@@ -40,7 +40,7 @@ export const examples: Example[] = [
     },
   },
   {
-    title: 'Solar fan',
+    title: 'Sunny fan',
     circuit: {
       parts: [
         part('b1', 'battery', -240, 0, 90), part('o1', 'sensor', -100, -100, 0, { shine: 1 }), part('r1', 'resistor', 20, -40, 0, { ohms: 1000 }),

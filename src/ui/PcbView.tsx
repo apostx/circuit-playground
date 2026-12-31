@@ -74,6 +74,8 @@ export function placementOn(b: Pcb, part: Part, meters: MeterSide = 'right', hel
       return { body: mid, half: { x: 16, y: 18 }, light: { x: mid.x, y: mid.y + 7 }, angle: 0, leads: legs(6) }
     case 'motor':
       return { body: mid, half: { x: 21, y: 21 }, light: mid, angle: 0, leads: legs(6) }
+    case 'solar':
+      return { body: mid, half: upright ? { x: 20, y: 26 } : { x: 26, y: 20 }, light: mid, angle, leads: legs(16) }
     case 'speaker':
       return { body: mid, half: { x: 20, y: 20 }, light: mid, angle, leads: legs(16) }
     case 'button':
